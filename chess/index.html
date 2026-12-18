@@ -208,7 +208,7 @@ h3{font-size:15px;margin:18px 0 8px}
   <div class="player" id="pBot"></div>
   <div class="ctrl">
    <button id="back" aria-label="Previous move">‹ Back</button>
-   <button id="play" class="primary">Pause</button>
+   <button id="play" class="primary">Play</button>
    <button id="next" aria-label="Next move">Next ›</button>
    <label class="f sp">Speed<select id="spd">
     <option value="11000">Slow — lots of reading time</option>
@@ -1053,7 +1053,7 @@ function newGame(){
  clearTimeout(timer);
  const w=$('selW').value,b=$('selB').value;
  G={w,b,lw:+$('lvW').value,lb:+$('lvB').value,op:chooseOpening(w,b,$('selO').value),hist:[],over:null,book:true,planned:{},endplan:{}};
- resetPos();view=0;playing=true;render();schedule();
+ resetPos();view=0;playing=false;render();schedule();
 }
 function resetPos(){P=startPos();POS=[clone(P)];seen={[key(P)]:1}}
 function replay(){resetPos();for(const h of G.hist){const m=legal(P).find(x=>uci(x)===h.u);make(P,m);POS.push(clone(P));const k=key(P);seen[k]=(seen[k]||0)+1}}
@@ -1196,9 +1196,9 @@ function render(anim){
  if(!h){
   $('who').innerHTML=`<div class="av" style="background:${W.col}">${W.name[0]}</div><span>${W.name} vs ${B.name}</span>`;
   $('tag').innerHTML=`Opening: <a href="#op-${G.op}">${esc(O.name)}</a>`;
-  $('head').textContent='Ready when you are';
+  $('head').textContent='Press Play to start';
   $('lines').innerHTML=[`<b>${W.name}</b> (White, moves first, playing at about ${G.lw||1600}) ${W.blurb}.`,`<b>${B.name}</b> (Black, playing at about ${G.lb||1600}) ${B.blurb}.`,`They'll start with the ${O.name}, ${O.blurb}`,
-   `After every move, the player who made it explains their thinking. The teal arrow is the move just played, red arrows are threats, and the dashed blue arrow is the reply they expect.`].map(x=>`<p>${x}</p>`).join('');
+   `Nothing moves until you press <b>Play</b> (or <b>Next</b> to go one move at a time). After every move, the player who made it explains their thinking. The teal arrow is the move just played, red arrows are threats, and the dashed blue arrow is the reply they expect.`].map(x=>`<p>${x}</p>`).join('');
   for(const id of['plan','coach','altbox','crit','why','ahead'])$(id).style.display='none';$('chips').innerHTML='';
  }else{
   const pl=PL[G[h.side]],n=Math.ceil(view/2);

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games</title>
+<meta name="theme-color" content="#14100f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14100f);--ink:light-dark(#1c1613,#f2ece6);--mute:light-dark(#6d625b,#ab9f96);--line:light-dark(#e3d9d0,#3a302b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:clamp(28px,6vw,72px) max(5vw,16px)}
+h1{font:700 clamp(36px,6vw,56px)/1.05 Fraunces,Georgia,serif;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 32px;max-width:56ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+a.g{display:flex;flex-direction:column;gap:12px;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:20px;padding:20px;transition:transform .15s,box-shadow .15s}
+a.g:hover,a.g:focus-visible{transform:translateY(-2px);box-shadow:0 12px 28px -14px rgba(0,0,0,.4)}
+a.g:focus-visible{outline:3px solid #0b8a80;outline-offset:2px}
+a.g img{width:72px;height:72px;border-radius:18px}
+a.g b{font:700 24px/1.1 Fraunces,Georgia,serif}
+a.g span{color:var(--mute);font-size:15px}
+.note{margin-top:32px;color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){a.g{transition:none}}
+</style>
+</head>
+<body>
+<main>
+ <h1>Games</h1>
+ <p class="sub">Each game runs in your browser. Open one, then use Share › Add to Home Screen to keep it on your iPad like an app.</p>
+ <div class="grid">
+  <a class="g" href="chess/"><img src="chess/icons/icon-192.png" alt=""><b>Chess, explained</b><span>Two computer players with different styles play each other and explain every move, with an opening guide and coaching FAQ.</span></a>
+  <a class="g" href="skyward/"><img src="skyward/icons/icon-192.png" alt=""><b>Skyward</b><span>Build a tower, fill it with tenants, and keep them happy.</span></a>
+  <a class="g" href="nfl-sim/"><img src="nfl-sim/icons/icon-192.png" alt=""><b>Front Office</b><span>Watch games and advance a whole league, season by season.</span></a>
+ </div>
+ <p class="note">Once you've opened a game with internet, it also works offline.</p>
+</main>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101624">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Skyward">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Skyward — Tower Tycoon</title>
+<link rel="stylesheet" href="css/style.css?v=6">
+</head>
+<body>
+<div id="hud">
+  <div class="brand">Skyward</div>
+  <div class="stat money" id="sMoney"></div>
+  <div class="stat" id="sTime"></div>
+  <div class="stat stars" id="sStars"></div>
+  <div class="stat" id="sPop"></div>
+  <div class="speeds" id="speeds">
+    <button data-speed="0" aria-label="Pause">⏸</button>
+    <button data-speed="1" aria-label="Normal speed">▶</button>
+    <button data-speed="2" aria-label="Fast">▶▶</button>
+    <button data-speed="3" aria-label="Fastest">▶▶▶</button>
+  </div>
+  <button class="hbtn" id="bAuto" title="Autopilot">🤖</button>
+  <button class="hbtn" id="bView" title="Rating view">🌡️</button>
+  <button class="hbtn" id="bGoals" title="Goals and finances">📊</button>
+  <button class="hbtn" id="bHelp" title="How to play">❓</button>
+</div>
+<canvas id="cv"></canvas>
+<div id="hint"></div>
+<div id="pricebar" class="hidden"></div>
+<div id="tools"></div>
+<div id="panel" class="hidden"></div>
+<div id="modal" class="hidden"><div class="box" id="modalBox"></div></div>
+<div id="toasts"></div>
+<script src="js/game.js?v=6"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
+</body>
+</html>

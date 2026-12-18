@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess, explained</title>
+<meta name="claude:search" content="A self-playing chess board where two computer players with different personalities and openings play full games against each other and explain every move in plain language. Set each player's rating from about 600 to 1800 and pick from 28 openings, each explained in an opening guide with plans and traps, plus a coaching FAQ. Watch, pause, step back and forward, get coach's notes on mistakes, see the moves each player considered, and read about the chess ideas each move shows. Like an engine match with a built-in teacher, for learning chess from scratch.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chess">
+<meta name="theme-color" content="#5a1621">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14100f);--ink:light-dark(#1c1613,#f2ece6);--mute:light-dark(#6d625b,#ab9f96);
+--panel:light-dark(#f6f1ec,#1f1917);--line:light-dark(#e3d9d0,#3a302b);
+--band:light-dark(#5a1621,#3b0e16);--bandink:#fff3ee;
+--lt:#efd9b5;--dk:#b3835a;
+--acc:light-dark(#0b8a80,#3cc6b8);--hot:light-dark(#c9361f,#ff6a4d);--exp:#3d5fd9;--best:#d99a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:auto}
+header{background:var(--band);color:var(--bandink)}
+header .in{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+h1{font:700 clamp(32px,5vw,52px)/1.05 Fraunces,Georgia,serif;margin:0}
+header p{margin:.5em 0 0;max-width:58ch;opacity:.9}
+.setup{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.f{display:grid;gap:4px;font-size:13px;font-weight:600}
+select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
+select{padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+header select{background:#fff3ee;color:#2a0b10;border:0}
+button{cursor:pointer;border:0;padding:0 16px;font-weight:600;background:var(--panel);color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.primary{background:var(--acc);color:#fff}
+header .primary{background:#fff3ee;color:#5a1621}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main.in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+@media(max-width:860px){main.in{grid-template-columns:minmax(0,1fr)}}
+.player{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:56px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none;font-size:18px}
+.player b{display:block;line-height:1.2}.player small{color:var(--mute);font-size:13px}
+.player .cap{margin-left:auto;font:22px/1 "Noto Sans Symbols 2","Segoe UI Symbol",serif;color:var(--mute);text-align:right}
+.player .cap em{font:600 13px Inter,sans-serif;font-style:normal;margin-left:6px;color:var(--ink)}
+.player.on .av{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
+.think{font-size:13px;color:var(--acc);font-weight:600;display:none}
+.player.busy .think{display:block}
+.bw{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px}
+#evalbar{background:#2a201c;border-radius:7px;overflow:hidden;position:relative}
+#evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4efe8;transition:height .6s}
+#board{position:relative;aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:8px;overflow:hidden;container-type:inline-size;box-shadow:0 12px 30px -14px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none}
+.sq{position:relative;background:var(--lt);display:grid;place-items:center;cursor:pointer}
+.sq.d{background:var(--dk)}
+.sq.hl{background-image:linear-gradient(rgba(20,170,155,.42),rgba(20,170,155,.42))}
+.sq.sel{background-image:linear-gradient(rgba(61,95,217,.45),rgba(61,95,217,.45))}
+.sq.chk{background-image:radial-gradient(circle,rgba(230,40,20,.9),rgba(230,40,20,0) 72%)}
+.sq .c{position:absolute;font-size:max(9px,2.1cqw);font-weight:700;color:var(--dk);line-height:1}
+.sq.d .c{color:var(--lt)}
+.sq .fl{right:3%;bottom:3%}.sq .rk{left:4%;top:4%}
+.pc{font-family:"Noto Sans Symbols 2","Segoe UI Symbol","Apple Symbols",serif;font-size:10cqw;line-height:1;z-index:2;position:relative}
+.pc.w{color:#fffaf2;text-shadow:1px 0 0 #1a1310,-1px 0 0 #1a1310,0 1px 0 #1a1310,0 -1px 0 #1a1310,1px 1px 0 #1a1310,-1px -1px 0 #1a1310,1px -1px 0 #1a1310,-1px 1px 0 #1a1310,0 3px 4px rgba(0,0,0,.35)}
+.pc.b{color:#1d1512;text-shadow:0 0 1px rgba(255,255,255,.35),0 3px 4px rgba(0,0,0,.35)}
+.pc.mv{transition:transform .38s cubic-bezier(.3,.7,.3,1)}
+.dot::before{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(25,20,18,.32);z-index:3}
+.dot.cp::before{width:84%;height:84%;background:none;border:max(3px,.6cqw) solid rgba(25,20,18,.32)}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.ctrl .sp{margin-left:auto}
+#tip{margin:12px 0 0;color:var(--mute);font-size:15px;min-height:1.5em}
+#tip b{color:var(--ink)}
+.card{background:var(--panel);border-radius:18px;padding:clamp(16px,2.4vw,26px)}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.who .av{width:34px;height:34px;font-size:15px}
+.tag{font-size:13px;font-weight:600;color:var(--acc);margin:14px 0 2px}
+#head{font:700 clamp(26px,3.2vw,34px)/1.1 Fraunces,Georgia,serif;margin:0 0 8px}
+#head .mv{color:var(--acc)}
+#lines p{margin:0 0 .7em;max-width:68ch}
+#coach{display:none;background:light-dark(#fff4d6,#3a2c0a);border-radius:12px;padding:12px 14px;margin:6px 0 14px;font-size:15px}
+#coach b{color:light-dark(#8a5a00,#ffc94d)}
+#plan{border-left:4px solid var(--acc);padding:6px 0 6px 14px;margin:6px 0 14px;font-weight:500;display:none}
+h3{font-size:15px;margin:18px 0 8px}
+.alt{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.alt .an{font-weight:700}
+.alt .ab{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.alt .ab i{display:block;height:100%;background:var(--mute);border-radius:6px}
+.alt.me .ab i{background:var(--acc)}
+.alt .aw{color:var(--mute);font-size:13px;text-align:right}
+.alt .why{grid-column:2/4;color:var(--mute);font-size:13px;margin-top:-4px}
+#expect{margin:14px 0 0;font-size:15px}
+#expect b{color:var(--exp)}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chip{min-height:34px;padding:0 12px;border-radius:17px;font-size:14px;background:var(--bg);border:1px solid var(--line)}
+#timer{height:4px;background:var(--line);border-radius:2px;margin-top:16px;overflow:hidden}
+#timer i{display:block;height:100%;width:0;background:var(--acc)}
+.over{margin-top:14px;padding:14px;border-radius:12px;background:var(--band);color:var(--bandink)}
+.over b{display:block;font:700 22px/1.2 Fraunces,Georgia,serif}
+#evaltext{margin:14px 2px 0;font-size:15px}
+#evaltext b{font-variant-numeric:tabular-nums}
+#log{position:relative;list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto;border-top:1px solid var(--line)}
+#log button{width:100%;display:grid;grid-template-columns:3.2em 4.4em minmax(0,1fr);gap:8px;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:400;font-size:14px;min-height:40px;padding:0 6px;align-items:center}
+#log button.cur{background:var(--panel)}
+#log .n{color:var(--mute)}#log .s{font-weight:700}#log .h{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.learn{background:var(--panel)}
+.learn h2{font:700 clamp(26px,3.4vw,38px)/1.1 Fraunces,Georgia,serif;margin:0 0 6px}
+.learn .sub{margin:0 0 20px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:12px;margin-bottom:40px}
+.gc,.pk{background:var(--bg);border-radius:14px;padding:16px;border:1px solid var(--line);transition:border-color .3s,box-shadow .3s}
+.pk .g{font:44px/1 "Noto Sans Symbols 2","Segoe UI Symbol",serif}
+.pk b,.gc b{display:block;font-size:16px;margin:6px 0 2px}
+.pk .v{font-size:13px;font-weight:600;color:var(--acc)}
+.pk p,.gc p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.gc .ct{float:right;font-size:13px;font-weight:600;color:var(--mute)}
+.gc.seen{border-color:var(--acc)}
+.gc.seen .ct{color:var(--acc)}
+.gc.flash{box-shadow:0 0 0 4px var(--acc)}
+.jump{display:flex;flex-wrap:wrap;gap:6px 18px;width:100%;order:3;font-size:15px}
+.jump a{color:var(--bandink);opacity:.85;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.jump a:hover{opacity:1}
+#tag a{color:inherit}
+.guide h2,#faq h2{font:700 clamp(26px,3.4vw,38px)/1.1 Fraunces,Georgia,serif;margin:0 0 6px}
+.guide .sub,#faq .sub{margin:0 0 16px;color:var(--mute)}
+.ofil{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px}
+#oq{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;flex:1 1 260px;max-width:420px}
+.fb{display:flex;flex-wrap:wrap;gap:6px}
+.fb button{min-height:40px;border-radius:20px;font-size:14px;padding:0 14px;border:1px solid var(--line);background:var(--bg)}
+.fb button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.oc{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;scroll-margin-top:20px}
+.oc:target{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc)}
+.oc h3{font:700 22px/1.15 Fraunces,Georgia,serif;margin:0}
+.ot{display:flex;flex-wrap:wrap;gap:6px}
+.ot span{font-size:13px;font-weight:600;padding:2px 10px;border-radius:12px;background:var(--panel)}
+.ot .lv1{background:light-dark(#dff3ef,#123a35);color:light-dark(#075e57,#7fe0d4)}
+.ot .lv3{background:light-dark(#fbe3dd,#4a1a12);color:light-dark(#a02a14,#ff9c86)}
+.om{font:600 14px/1.5 ui-monospace,Consolas,monospace;background:var(--panel);border-radius:10px;padding:8px 10px;overflow-wrap:anywhere}
+.oc p{margin:0;font-size:15px}
+.oc dl{margin:0;display:grid;gap:6px;font-size:15px}
+.oc dt{font-weight:700;font-size:13px;color:var(--mute)}
+.oc dd{margin:0}
+.oc .warn dd{color:light-dark(#8a2a14,#ffb3a3)}
+.oc .by{font-size:13px;color:var(--mute)}
+.oc button{align-self:flex-start;margin-top:auto}
+.faq{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px 32px}
+.faq h3{font-size:17px;margin:0 0 4px}
+.faq p{margin:0;color:var(--ink);max-width:68ch}
+@media(prefers-reduced-motion:reduce){.pc.mv,#evalfill,.gc{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="in">
+  <div>
+   <h1>Chess, explained</h1>
+   <p>Two computer players with different styles play each other. Every move, the player who made it tells you what they saw, what else they considered, and why.</p>
+  </div>
+  <nav class="jump"><a href="#board-view">Board</a><a href="#openings">Opening guide</a><a href="#faq">Coaching FAQ</a><a href="#basics">Pieces and ideas</a></nav>
+  <div class="setup">
+   <label class="f">White<select id="selW"></select></label>
+   <label class="f">Black<select id="selB"></select></label>
+   <label class="f">White strength<select id="lvW"></select></label>
+   <label class="f">Black strength<select id="lvB"></select></label>
+   <label class="f">Opening<select id="selO"></select></label>
+   <button class="primary" id="go">New game</button>
+  </div>
+ </div>
+</header>
+
+<main class="band in" id="board-view">
+ <section>
+  <div class="player" id="pTop"></div>
+  <div class="bw">
+   <div id="evalbar" title="Who's better: white part grows when White is better"><div id="evalfill"></div></div>
+   <div id="board"></div>
+  </div>
+  <div class="player" id="pBot"></div>
+  <div class="ctrl">
+   <button id="back" aria-label="Previous move">‹ Back</button>
+   <button id="play" class="primary">Pause</button>
+   <button id="next" aria-label="Next move">Next ›</button>
+   <label class="f sp">Speed<select id="spd">
+    <option value="11000">Slow — lots of reading time</option>
+    <option value="6500" selected>Steady</option>
+    <option value="3000">Quick</option>
+    <option value="1000">Blitz</option>
+   </select></label>
+  </div>
+  <p id="tip">Tap any piece to see where it can move. Arrow keys step through moves; space pauses.</p>
+ </section>
+
+ <section>
+  <article class="card" id="now">
+   <div class="who" id="who"></div>
+   <div class="tag" id="tag"></div>
+   <h2 id="head"></h2>
+   <div id="lines"></div>
+   <div id="plan"></div>
+   <div id="coach"></div>
+   <div id="altbox"><h3>Moves I considered</h3><div id="alts"></div></div>
+   <p id="expect"></p>
+   <div id="chips"></div>
+   <div id="overbox"></div>
+   <div id="timer"><i></i></div>
+  </article>
+  <p id="evaltext"></p>
+  <h3>Game so far</h3>
+  <ol id="log"></ol>
+ </section>
+</main>
+
+<section class="band guide" id="openings">
+ <div class="in">
+  <h2>Opening guide</h2>
+  <p class="sub">All 28 openings the players know: the moves, the main idea, each side's plan, and the trap or mistake to watch for. Press "Watch this opening" to see two players play it.</p>
+  <div class="ofil">
+   <input id="oq" type="search" placeholder="Search openings, e.g. gambit or f7" aria-label="Search openings">
+   <div class="fb" id="ofb"></div>
+  </div>
+  <p id="ocount" class="sub"></p>
+  <div class="ogrid" id="ogrid"></div>
+ </div>
+</section>
+
+<section class="band" id="faq">
+ <div class="in">
+  <h2>Coaching FAQ</h2>
+  <p class="sub">Common questions from people learning chess from scratch.</p>
+  <div class="faq" id="faqs"></div>
+ </div>
+</section>
+
+<section class="band learn" id="basics">
+ <div class="in">
+  <h2>How the pieces move</h2>
+  <p class="sub">Each piece has a rough value in pawns. Players add these up to see who is ahead.</p>
+  <div class="pcs" id="pcs"></div>
+  <h2>Ideas you'll meet</h2>
+  <p class="sub">Highlighted cards have come up in the game you're watching, with a count of how often.</p>
+  <div class="grid" id="gloss"></div>
+ </div>
+</section>
+
+<script>
+{
+/* ================= Rules ================= */
+const FILES='abcdefgh';
+const sqn=i=>FILES[i&7]+(8-(i>>3));
+const VAL={p:100,n:320,b:330,r:500,q:900,k:20000};
+const PV={p:1,n:3,b:3,r:5,q:9};
+const NAME={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const GLY={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const lo=p=>p.toLowerCase();
+const colr=p=>p?(p<'a'?'w':'b'):'';
+const other=c=>c==='w'?'b':'w';
+const INF=1e9,MATE=100000;
+
+const DR=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+const KN=[],KG=[],RAY=[];
+const inb=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+for(let i=0;i<64;i++){const r=i>>3,c=i&7;
+ KN[i]=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].filter(([a,b])=>inb(r+a,c+b)).map(([a,b])=>(r+a)*8+c+b);
+ KG[i]=DR.filter(([a,b])=>inb(r+a,c+b)).map(([a,b])=>(r+a)*8+c+b);
+ RAY[i]=DR.map(([a,b])=>{const o=[];let y=r+a,x=c+b;while(inb(y,x)){o.push(y*8+x);y+=a;x+=b}return o});
+}
+const MASK=Array(64).fill(15);MASK[60]=12;MASK[63]=14;MASK[56]=13;MASK[4]=3;MASK[7]=11;MASK[0]=7;
+
+function startPos(){const b=Array(64).fill('');const back='rnbqkbnr';
+ for(let c=0;c<8;c++){b[c]=back[c];b[8+c]='p';b[48+c]='P';b[56+c]=back[c].toUpperCase()}
+ return{b,t:'w',c:15,ep:-1,h:0,f:1,wk:60,bk:4}}
+const clone=P=>({...P,b:P.b.slice()});
+const kingOf=(P,c)=>c==='w'?P.wk:P.bk;
+const key=P=>P.b.map(p=>p||'.').join('')+P.t+P.c+P.ep;
+const uci=m=>sqn(m.f)+sqn(m.t)+(m.pr||'');
+const dist=(a,b)=>Math.max(Math.abs((a>>3)-(b>>3)),Math.abs((a&7)-(b&7)));
+
+function scanAttack(P,sq,by,all){
+ const b=P.b,r=sq>>3,c=sq&7,o=[];
+ if(by==='w'){if(r<7){if(c>0&&b[sq+7]==='P')o.push(sq+7);if(c<7&&b[sq+9]==='P')o.push(sq+9)}}
+ else{if(r>0){if(c>0&&b[sq-9]==='p')o.push(sq-9);if(c<7&&b[sq-7]==='p')o.push(sq-7)}}
+ if(o.length&&!all)return o;
+ const w=by==='w',N=w?'N':'n',K=w?'K':'k',R=w?'R':'r',B=w?'B':'b',Q=w?'Q':'q';
+ for(const s of KN[sq])if(b[s]===N){o.push(s);if(!all)return o}
+ for(const s of KG[sq])if(b[s]===K){o.push(s);if(!all)return o}
+ for(let d=0;d<8;d++){const ray=RAY[sq][d];for(let k=0;k<ray.length;k++){const p=b[ray[k]];if(p){if(p===Q||(d<4?p===R:p===B)){o.push(ray[k]);if(!all)return o}break}}}
+ return o;
+}
+const attackedBy=(P,sq,by)=>scanAttack(P,sq,by,false).length>0;
+const attackers=(P,sq,by)=>scanAttack(P,sq,by,true);
+const inCheck=(P,c)=>attackedBy(P,kingOf(P,c),other(c));
+
+function gen(P,caps){
+ const b=P.b,me=P.t,ms=[],white=me==='w';
+ const add=(f,t,p,x,fl,pr)=>ms.push({f,t,p,x:x||'',fl:fl||'',pr:pr||''});
+ for(let i=0;i<64;i++){const p=b[i];if(!p||colr(p)!==me)continue;const t=lo(p),r=i>>3,c=i&7;
+  if(t==='p'){const dir=white?-8:8,start=white?6:1,last=white?0:7,one=i+dir;
+   const push=(to,x,fl)=>{if((to>>3)===last){for(const q of 'qrbn')add(i,to,p,x,fl,q)}else add(i,to,p,x,fl)};
+   if(!b[one]&&(!caps||(one>>3)===last)){push(one,'');if(!caps&&r===start&&!b[one+dir])add(i,one+dir,p,'','dp')}
+   for(const dc of[-1,1]){const cc=c+dc;if(cc<0||cc>7)continue;const to=one+dc,q=b[to];
+    if(q&&colr(q)!==me)push(to,q);else if(to===P.ep)add(i,to,p,white?'p':'P','ep')}
+  }else if(t==='n'||t==='k'){
+   for(const s of(t==='n'?KN:KG)[i]){const q=b[s];if(q&&colr(q)===me)continue;if(caps&&!q)continue;add(i,s,p,q)}
+   if(t==='k'&&!caps){const o=white?'b':'w';
+    if(white&&i===60){
+     if(P.c&1&&!b[61]&&!b[62]&&b[63]==='R'&&!attackedBy(P,60,o)&&!attackedBy(P,61,o)&&!attackedBy(P,62,o))add(60,62,p,'','ck');
+     if(P.c&2&&!b[59]&&!b[58]&&!b[57]&&b[56]==='R'&&!attackedBy(P,60,o)&&!attackedBy(P,59,o)&&!attackedBy(P,58,o))add(60,58,p,'','cq');}
+    if(!white&&i===4){
+     if(P.c&4&&!b[5]&&!b[6]&&b[7]==='r'&&!attackedBy(P,4,o)&&!attackedBy(P,5,o)&&!attackedBy(P,6,o))add(4,6,p,'','ck');
+     if(P.c&8&&!b[3]&&!b[2]&&!b[1]&&b[0]==='r'&&!attackedBy(P,4,o)&&!attackedBy(P,3,o)&&!attackedBy(P,2,o))add(4,2,p,'','cq');}
+   }
+  }else{const ds=t==='r'?[0,1,2,3]:t==='b'?[4,5,6,7]:[0,1,2,3,4,5,6,7];
+   for(const d of ds)for(const s of RAY[i][d]){const q=b[s];if(q){if(colr(q)!==me)add(i,s,p,q);break}if(!caps)add(i,s,p,'')}}
+ }
+ return ms;
+}
+function make(P,m){
+ const b=P.b,u={m,c:P.c,ep:P.ep,h:P.h,x:b[m.t]};
+ b[m.t]=m.pr?(P.t==='w'?m.pr.toUpperCase():m.pr):m.p;b[m.f]='';
+ if(m.fl==='ep'){const cs=m.t+(P.t==='w'?8:-8);u.epc=cs;u.x=b[cs];b[cs]=''}
+ else if(m.fl==='ck'){b[m.f+1]=b[m.f+3];b[m.f+3]=''}
+ else if(m.fl==='cq'){b[m.f-1]=b[m.f-4];b[m.f-4]=''}
+ if(m.p==='K')P.wk=m.t;else if(m.p==='k')P.bk=m.t;
+ P.c&=MASK[m.f]&MASK[m.t];
+ P.ep=m.fl==='dp'?(m.f+m.t)>>1:-1;
+ P.h=(lo(m.p)==='p'||u.x)?0:P.h+1;
+ if(P.t==='b')P.f++;
+ P.t=other(P.t);
+ return u;
+}
+function unmake(P,u){
+ const m=u.m,b=P.b;P.t=other(P.t);if(P.t==='b')P.f--;
+ b[m.f]=m.p;
+ if(m.fl==='ep'){b[m.t]='';b[u.epc]=u.x}else b[m.t]=u.x;
+ if(m.fl==='ck'){b[m.f+3]=b[m.f+1];b[m.f+1]=''}
+ else if(m.fl==='cq'){b[m.f-4]=b[m.f-1];b[m.f-1]=''}
+ if(m.p==='K')P.wk=m.f;else if(m.p==='k')P.bk=m.f;
+ P.c=u.c;P.ep=u.ep;P.h=u.h;
+}
+function legal(P){const me=P.t;return gen(P).filter(m=>{const u=make(P,m);const ok=!attackedBy(P,kingOf(P,me),P.t);unmake(P,u);return ok})}
+function san(P,m,ls){
+ let s;const t=lo(m.p);
+ if(m.fl==='ck')s='O-O';else if(m.fl==='cq')s='O-O-O';
+ else if(t==='p'){s=m.x?FILES[m.f&7]+'x'+sqn(m.t):sqn(m.t);if(m.pr)s+='='+m.pr.toUpperCase()}
+ else{s=t.toUpperCase();const o=ls.filter(x=>x.f!==m.f&&x.p===m.p&&x.t===m.t);
+  if(o.length){const sf=o.some(x=>(x.f&7)===(m.f&7)),sr=o.some(x=>(x.f>>3)===(m.f>>3));s+=!sf?FILES[m.f&7]:!sr?String(8-(m.f>>3)):sqn(m.f)}
+  if(m.x)s+='x';s+=sqn(m.t)}
+ const u=make(P,m);if(inCheck(P,P.t))s+=legal(P).length?'+':'#';unmake(P,u);
+ return s;
+}
+
+/* ================= Evaluation ================= */
+const PST={
+p:[0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0],
+n:[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
+b:[-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
+r:[0,0,0,0,0,0,0,0,5,10,10,10,10,10,10,5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0],
+q:[-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
+k:[-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20],
+ke:[-50,-40,-30,-20,-20,-30,-40,-50,-30,-20,-10,0,0,-10,-20,-30,-30,-10,20,30,30,20,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,30,40,40,30,-10,-30,-30,-10,20,30,30,20,-10,-30,-30,-30,0,0,0,0,-30,-30,-50,-30,-30,-30,-30,-30,-30,-50]};
+const PB=[0,100,60,35,20,12,6,0];
+function phaseOf(P){let ph=0;for(const p of P.b){if(!p)continue;const t=lo(p);if(t==='n'||t==='b')ph++;else if(t==='r')ph+=2;else if(t==='q')ph+=4}return Math.min(ph,24)}
+function shelter(b,k,wh){const r=k>>3,c=k&7,home=wh?7:0;if(Math.abs(r-home)>1)return -3;if(c>=3&&c<=4)return -2;
+ let n=0;const pr=wh?r-1:r+1,pp=wh?'P':'p';
+ for(let f=Math.max(0,c-1);f<=Math.min(7,c+1);f++){if(pr>=0&&pr<8&&b[pr*8+f]===pp)n++;else{const r2=wh?pr-1:pr+1;if(r2>=0&&r2<8&&b[r2*8+f]===pp)n+=.5}}
+ return n}
+function evaluate(P,w){
+ const b=P.b;let s=0;const wpc=Array(8).fill(0),bpc=Array(8).fill(0),wMax=Array(8).fill(-1),bMin=Array(8).fill(8);
+ let wb=0,bb=0,wm=0,bm=0;const ph=phaseOf(P),mg=ph/24;
+ for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const c=i&7,r=i>>3;
+  if(p==='P'){wpc[c]++;if(r>wMax[c])wMax[c]=r}else if(p==='p'){bpc[c]++;if(r<bMin[c])bMin[c]=r}
+  else if(p==='B')wb++;else if(p==='b')bb++}
+ for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const t=lo(p),wh=p<'a',c=i&7,r=i>>3,idx=wh?i:i^56;let v;
+  if(t==='k'){v=PST.k[idx]*mg+PST.ke[idx]*(1-mg);s+=wh?v:-v;continue}
+  v=VAL[t]*w.mat+PST[t][idx];if(wh)wm+=VAL[t];else bm+=VAL[t];
+  if(t==='p'){
+   if(wh&&(i===35||i===36))v+=w.cen;if(!wh&&(i===27||i===28))v+=w.cen;
+   const own=wh?wpc:bpc;if(own[c]>1)v-=10*w.str;
+   if((c===0||!own[c-1])&&(c===7||!own[c+1]))v-=12*w.str;
+   let passed=true;for(let f=Math.max(0,c-1);f<=Math.min(7,c+1);f++){if(wh?bMin[f]<r:wMax[f]>r){passed=false;break}}
+   if(passed)v+=(wh?PB[r]:PB[7-r])*w.pas*(1.4-mg*.8);
+  }else{
+   const ek=wh?P.bk:P.wk;if(dist(ek,i)<=2)v+=w.atk*(t==='q'?5:t==='r'?3:2)*mg;
+   if(t==='r'){const own=wh?wpc:bpc,op=wh?bpc:wpc;if(!own[c])v+=w.rook*(op[c]?.5:1)}
+  }
+  s+=wh?v:-v}
+ if(wb>=2)s+=w.bp;if(bb>=2)s-=w.bp;
+ if(mg>.4)s+=(shelter(b,P.wk,true)-shelter(b,P.bk,false))*w.shel*mg*1.5;
+ const diff=wm-bm;
+ if(mg<.35&&Math.abs(diff)>=300){const st=diff>0?1:-1,lk=st>0?P.bk:P.wk,lr=lk>>3,lc=lk&7;
+  const cd=Math.max(3-lr,lr-4)+Math.max(3-lc,lc-4),kd=Math.abs((P.wk>>3)-(P.bk>>3))+Math.abs((P.wk&7)-(P.bk&7));
+  s+=st*(cd*12+(14-kd)*5)}
+ return s;
+}
+
+/* ================= Search ================= */
+let nodes=0,deadline=0;
+function order(ms){for(const m of ms)m.o=(m.x?VAL[lo(m.x)]*10-VAL[lo(m.p)]/10:0)+(m.pr==='q'?8000:0)+(m.fl==='ck'||m.fl==='cq'?50:0);ms.sort((a,b)=>b.o-a.o)}
+function qs(P,a,bt,w,d){
+ if((++nodes&2047)===0&&Date.now()>deadline)throw 'T';
+ const sp=evaluate(P,w)*(P.t==='w'?1:-1);
+ if(sp>=bt)return bt;if(sp>a)a=sp;if(d>5)return a;
+ const me=P.t,ms=gen(P,true);order(ms);
+ for(const m of ms){const u=make(P,m);if(attackedBy(P,kingOf(P,me),P.t)){unmake(P,u);continue}
+  const s=-qs(P,-bt,-a,w,d+1);unmake(P,u);if(s>=bt)return bt;if(s>a)a=s}
+ return a}
+function search(P,dep,a,bt,ply,w){
+ if((++nodes&2047)===0&&Date.now()>deadline)throw 'T';
+ if(P.h>=100)return 0;
+ const me=P.t,chk=attackedBy(P,kingOf(P,me),other(me));
+ if(chk&&ply<8)dep++;
+ if(dep<=0)return qs(P,a,bt,w,0);
+ const ms=gen(P);order(ms);let n=0;
+ for(const m of ms){const u=make(P,m);if(attackedBy(P,kingOf(P,me),P.t)){unmake(P,u);continue}n++;
+  const s=-search(P,dep-1,-bt,-a,ply+1,w);unmake(P,u);if(s>=bt)return bt;if(s>a)a=s}
+ if(!n)return chk?-MATE+ply:0;
+ return a}
+// Strength levels: how deep a player looks, how loosely it picks among good moves, and how often it simply overlooks something.
+const LV={
+ 600:{name:'Beginner',d:1,t:220,bl:.25,ms:300},
+ 800:{name:'Casual',d:2,t:130,bl:.15,ms:400},
+ 1000:{name:'Improving',d:2,t:75,bl:.08,ms:500},
+ 1200:{name:'Intermediate',d:3,t:40,bl:.04,ms:800},
+ 1400:{name:'Club player',d:3,t:18,bl:.01,ms:1000},
+ 1600:{name:'Strong club',d:4,t:6,bl:0,ms:1400},
+ 1800:{name:'Expert',d:5,t:0,bl:0,ms:2600}};
+function think(P0,w,lv,seen){
+ const P=clone(P0),root=legal(P);if(!root.length)return null;
+ order(root);let list=root.map(m=>({m,s:0}));deadline=Date.now()+lv.ms;nodes=0;
+ for(let d=1;d<=lv.d;d++){const part=d<=3?list:list.slice(0,d===4?8:4),out=[];
+  try{for(const o of part){const u=make(P,o.m);const s=-search(P,d-1,-INF,INF,1,w);unmake(P,u);out.push({m:o.m,s})}}
+  catch(e){if(e!=='T')throw e;break}
+  out.sort((a,b)=>b.s-a.s);list=out.concat(list.slice(part.length))}
+ if(seen)for(const o of list){const u=make(P0,o.m),k=key(P0);unmake(P0,u);const n=seen[k]||0;if(n>=2)o.s=0;else if(n>=1&&o.s>0)o.s-=30}
+ list.sort((a,b)=>b.s-a.s);
+ const best=list[0].s;let pick=list[0].m;
+ if(Math.abs(best)<MATE-1000){
+  const safe=list.filter(o=>o.s>-(MATE-1000));
+  if(lv.bl&&Math.random()<lv.bl&&safe.length>1)pick=safe[Math.floor(Math.random()*Math.min(8,safe.length))].m;
+  else{const c=list.filter(o=>o.s>=best-w.tol-lv.t);pick=c[Math.floor(Math.random()**1.7*c.length)].m}}
+ return{list,pick}}
+const lvOf=side=>LV[(side==='w'?G.lw:G.lb)||1600];
+
+/* ================= Players & openings ================= */
+const PL={
+ tempo:{name:'Tempo',style:'The classicist',col:'#0b8a80',blurb:'follows the textbook: center, development, castle, then open lines',
+  w:{mat:1,atk:5,shel:6,cen:12,str:1,pas:1,bp:30,rook:18,tol:14},W:['italian','ruy','qgd','evans','scotch','two-knights','qga'],B:['italian','ruy','qgd','sicilian','petrov','nimzo','slav','grunfeld'],
+  plan:'My plan: finish developing, connect my rooks, and fight for the center and the open files.'},
+ sage:{name:'Sage',style:'The strategist',col:'#2f6db5',blurb:'plays slow, solid chess and collects small advantages like healthy pawns and the bishop pair',
+  w:{mat:1,atk:2,shel:8,cen:10,str:1.7,pas:1.2,bp:45,rook:20,tol:10},W:['qgd','london','english','ruy','catalan','reti'],B:['caro','french','qgd','slav','nimzo','petrov','qga'],
+  plan:'My plan: keep my pawns healthy, improve my worst piece one step at a time, and wait for you to create a weakness I can attack.'},
+ blaze:{name:'Blaze',style:'The attacker',col:'#d6452b',blurb:'loves gambits and going after the king, and will give up material for activity',
+  w:{mat:.92,atk:10,shel:3,cen:6,str:.5,pas:.8,bp:15,rook:12,tol:28},W:['kings-gambit','evans','italian','danish','vienna','two-knights'],B:['sicilian','scandi','kid','dragon','budapest','dutch','alekhine','grunfeld'],
+  plan:'My plan: point every piece at your king, open lines with pawn breaks, and give up material if that breaks through.'},
+ bastion:{name:'Bastion',style:'The defender',col:'#8a6447',blurb:'keeps the king safe and waits for the opponent to overreach, then strikes back',
+  w:{mat:1.04,atk:3,shel:12,cen:6,str:1.3,pas:1,bp:25,rook:12,tol:12},W:['london','english','qgd','reti','catalan'],B:['caro','french','kid','scandi','pirc','dutch','slav','petrov'],
+  plan:'My plan: keep my king safe and every piece protected. If you overreach, I\'ll counterattack.'}
+};
+const ENDPLAN='We\'re in the endgame now. Kings come out to fight, and every pawn could become a queen, so I\'ll push passed pawns and activate my king.';
+const E4='I push my king\'s pawn two squares. It grabs the center and opens lines for my queen and light-squared bishop.';
+const D4='I push my queen\'s pawn two squares. It\'s protected by my queen, so it\'s a very stable central pawn.';
+const OP={
+ italian:{name:'Italian Game',blurb:'an old, classical opening where both sides develop quickly and aim bishops at the weak f-pawn.',m:[
+  ['e2e4',E4],['e7e5','I copy you: my pawn claims the center and stops yours from advancing.'],
+  ['g1f3','My knight develops toward the center and attacks your e5 pawn straight away.'],
+  ['b8c6','I defend e5 with my knight, developing a piece at the same time. Defending while developing is efficient.'],
+  ['f1c4','This is the Italian Game. My bishop aims at f7, the weakest square in your camp, because only your king protects it.'],
+  ['f8c5','I copy the idea: my bishop eyes f2, your weak spot, and gets out of the way so I can castle.'],
+  ['c2c3','I prepare d2-d4 to build a big pawn center. This pawn will support it.'],
+  ['g8f6','I develop my other knight and attack your e4 pawn. Counterattacking keeps you busy.'],
+  ['d2d3','I calmly protect e4. This slower setup keeps everything solid.'],
+  ['d7d6','I support my e5 pawn and open a diagonal for my light-squared bishop.'],
+  ['e1g1','I castle. My king tucks into the corner and my rook comes toward the center.'],
+  ['e8g8','I castle too. Both kings are safe, so the real middlegame begins.']]},
+ ruy:{name:'Ruy Lopez',blurb:'a deep strategic opening where White puts slow pressure on Black\'s center.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center with my own pawn.'],
+  ['g1f3','My knight develops and attacks your e5 pawn.'],['b8c6','I defend e5 by developing my knight.'],
+  ['f1b5','The Ruy Lopez, one of the oldest openings. My bishop pressures the knight that defends e5, which is indirect pressure on your center.'],
+  ['a7a6','I ask your bishop a question: retreat, or trade itself for my knight?'],
+  ['b5a4','I keep the bishop and its pressure by stepping back along the same diagonal.'],
+  ['g8f6','I develop and attack your e4 pawn.'],
+  ['e1g1','I castle. My e4 pawn looks loose, but grabbing it would open the e-file toward your own king.'],
+  ['f8e7','I develop my bishop modestly so I can castle soon.'],
+  ['f1e1','My rook moves to e1 to protect e4. Rooks belong on central files.'],
+  ['b7b5','I chase your bishop away, gaining time while I expand on the queenside.'],
+  ['a4b3','My bishop retreats to b3, where it still aims at f7.'],
+  ['d7d6','I reinforce e5 and open a line for my light-squared bishop.'],
+  ['c2c3','I prepare d2-d4 and give my bishop a retreat square on c2.'],
+  ['e8g8','I castle. Both sides are set for a long strategic battle.']]},
+ qgd:{name:'Queen\'s Gambit Declined',blurb:'White offers a pawn for central control; Black declines and builds a rock-solid center.',m:[
+  ['d2d4',D4],['d7d5','I meet you in the center with my own pawn.'],
+  ['c2c4','The Queen\'s Gambit. I offer a pawn to lure your d5 pawn away from the center. It isn\'t a real sacrifice, because I can usually win it back.',['gambit']],
+  ['e7e6','I decline. My e6 pawn supports d5 so my center stays strong. The cost: my light-squared bishop is shut in for now.'],
+  ['b1c3','My knight develops and adds pressure to d5.'],['g8f6','I defend d5 a second time and develop.'],
+  ['c1g5','I pin your knight to your queen: if the knight moved, your queen would be exposed.',['pin']],
+  ['f8e7','I break the pin by putting my bishop between them, and get ready to castle.'],
+  ['e2e3','I open a path for my light-squared bishop and make d4 rock solid.'],
+  ['e8g8','I castle early. Safety first.'],
+  ['g1f3','My last kingside piece develops toward the center.'],
+  ['h7h6','I ask your bishop on g5 to decide: retreat or trade.']]},
+ sicilian:{name:'Sicilian Defense',blurb:'Black\'s most fighting reply to 1.e4, creating an unbalanced game.',m:[
+  ['e2e4',E4],['c7c5','The Sicilian Defense. Instead of copying you, I fight for d4 from the side. It creates an unbalanced game, which is great for playing to win.'],
+  ['g1f3','I develop and prepare to push d4.'],['d7d6','I control e5 and open a line for my bishop.'],
+  ['d2d4','I open the center. I\'m ahead in development, so open lines favor me.'],
+  ['c5d4','I trade my side pawn for your center pawn. Good deal: I\'ll have two center pawns to your one.'],
+  ['f3d4','I take back with my knight, which now sits proudly in the center.'],
+  ['g8f6','I develop with a threat: your e4 pawn is attacked.'],
+  ['b1c3','I defend e4 and develop another piece.'],
+  ['a7a6','This is the Najdorf. A small move that keeps your pieces off b5 and prepares to expand with ...e5 or ...b5.']]},
+ french:{name:'French Defense',blurb:'Black builds a solid pawn chain and counterattacks White\'s center later.',m:[
+  ['e2e4',E4],['e7e6','The French Defense. I prepare ...d5 so I can challenge your center with a pawn that\'s backed up by another pawn.'],
+  ['d2d4','I take the whole center with two pawns side by side.'],['d7d5','I strike at your e4 pawn. You must defend it, trade it, or push it.'],
+  ['b1c3','I defend e4 with my knight.'],['g8f6','I attack e4 a second time.'],
+  ['c1g5','I pin your knight to your queen, which takes pressure off e4.',['pin']],
+  ['f8e7','I break the pin by putting my bishop in between.'],
+  ['e4e5','I push with tempo, kicking your knight away and gaining space.'],
+  ['f6d7','My knight steps back, but from d7 it can later hit your e5 pawn together with ...c5 and ...f6.']]},
+ caro:{name:'Caro-Kann Defense',blurb:'a solid defense where Black\'s light bishop escapes before the pawn chain closes.',m:[
+  ['e2e4',E4],['c7c6','The Caro-Kann. Like the French, I prepare ...d5, but this way my light-squared bishop stays free.'],
+  ['d2d4','I build a broad center with two pawns.'],['d7d5','Now I challenge e4, with my c6 pawn backing up d5.'],
+  ['b1c3','I protect e4 by developing my knight.'],['d5e4','I trade my d-pawn for your e-pawn to shrink your center.'],
+  ['c3e4','I take back with my knight, which is now centralized.'],
+  ['c8f5','Here\'s the point of the Caro-Kann: my bishop comes out before I play ...e6, so it won\'t get locked in.'],
+  ['e4g3','My knight attacks your bishop, gaining time.'],['f5g6','My bishop steps back but stays on its active diagonal.']]},
+ 'kings-gambit':{name:'King\'s Gambit',blurb:'a romantic, risky attacking opening where White sacrifices a pawn on move two.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center with my own pawn.'],
+  ['f2f4','The King\'s Gambit! I offer a pawn to rip open the f-file and take over the center. Risky, but full of attacking chances.',['gambit']],
+  ['e5f4','I accept and grab the pawn. Now I\'m a pawn up, and the question is whether you get enough activity for it.'],
+  ['g1f3','I develop and stop your queen from checking me on h4.'],
+  ['g7g5','I protect my extra pawn on f4 with another pawn.'],
+  ['f1c4','My bishop aims at f7. With the f-file about to open, this is the heart of my attack.'],
+  ['f8g7','My bishop goes to the long diagonal, where it supports my pawns and eyes the center.'],
+  ['e1g1','I castle, and my rook lands on the f-file pointing right at your position.'],
+  ['d7d6','I open a line for my other bishop and support my pawns.']]},
+ evans:{name:'Evans Gambit',blurb:'a sharp gambit where White gives a pawn to win time for a fast attack.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center with my own pawn.'],
+  ['g1f3','My knight develops and attacks e5.'],['b8c6','I defend e5 while developing.'],
+  ['f1c4','My bishop aims at f7, the weak point next to your king.'],['f8c5','My bishop mirrors yours and eyes f2.'],
+  ['b2b4','The Evans Gambit. I offer a pawn to drag your bishop away and win time to build a big center.',['gambit']],
+  ['c5b4','I take the free pawn. Material is material.'],
+  ['c2c3','I attack your bishop, and this pawn will support my coming d4 push.'],
+  ['b4a5','My bishop retreats but keeps an eye on your c3 pawn.'],
+  ['d2d4','I strike in the center. My pieces will come out fast while yours are scattered.'],
+  ['e5d4','I take another pawn. Greedy, but I\'ll have to watch my king carefully.'],
+  ['e1g1','I castle and bring my rook into play. I\'m two pawns down, but my pieces are far more active.']]},
+ london:{name:'London System',blurb:'a sturdy setup for White that looks almost the same in every game.',m:[
+  ['d2d4',D4],['d7d5','I meet you in the center with my own pawn.'],
+  ['c1f4','The London System. My dark-squared bishop comes out early, before e3 would shut it in.'],
+  ['g8f6','I develop my knight and control e4.'],['e2e3','I support d4 and open my other bishop.'],
+  ['e7e6','I build a solid chain and open my bishop.'],['g1f3','My knight develops and controls e5.'],
+  ['c7c5','I challenge your d4 pawn from the side, the most active way to fight the London.'],
+  ['c2c3','I support d4 with another pawn, making a strong triangle.'],['b8c6','I add more pressure to d4.'],
+  ['b1d2','My knight goes to d2, supporting e4 and leaving c3 for my pawn.'],
+  ['f8d6','I offer to trade bishops. Your London bishop is your best piece, so swapping it off weakens your setup.']]},
+ kid:{name:'King\'s Indian Defense',blurb:'Black lets White take the center, then strikes back and attacks the king.',m:[
+  ['d2d4',D4],['g8f6','I develop and control e4 without committing my pawns yet.'],
+  ['c2c4','I grab more space.'],['g7g6','The King\'s Indian. My bishop will go to g7, and I\'ll let you build a big center so I can attack it later.'],
+  ['b1c3','I develop and prepare e4.'],['f8g7','My bishop takes the long diagonal, aimed at your center.'],
+  ['e2e4','I take the whole center with three pawns. Space is an advantage.'],
+  ['d7d6','I keep your e-pawn from advancing and prepare ...e5.'],
+  ['g1f3','I develop and protect d4.'],['e8g8','I castle. My king is safe behind the bishop on g7.'],
+  ['f1e2','I develop calmly and get ready to castle.'],['e7e5','Now I hit back at your center. This is the classic King\'s Indian strike.']]},
+ scandi:{name:'Scandinavian Defense',blurb:'Black challenges e4 on move one and brings the queen out early.',m:[
+  ['e2e4',E4],['d7d5','The Scandinavian. I challenge your e4 pawn immediately.'],
+  ['e4d5','I take the pawn.'],['d8d5','I take back with my queen. Moving the queen early is usually risky, but here it wins the pawn back at once.'],
+  ['b1c3','I develop with tempo: my knight attacks your queen, so you have to spend a move.'],
+  ['d5a5','My queen steps to a5, out of harm\'s way but still active.'],
+  ['d2d4','I take the center while your queen is off on the edge.'],['g8f6','I bring my knight to its best square.'],
+  ['g1f3','I develop again. I\'m ahead in development, which is my reward for your early queen move.'],
+  ['c8f5','I bring my bishop out before playing ...e6, so it won\'t be locked in.']]},
+ slav:{name:'Slav Defense',blurb:'Black supports d5 with the c-pawn, keeping the light bishop free.',m:[
+  ['d2d4',D4],['d7d5','I meet you in the center with my own pawn.'],
+  ['c2c4','I offer a pawn to pull your d5 pawn away from the center.',['gambit']],
+  ['c7c6','The Slav. I support d5 with my c-pawn instead of the e-pawn, so my light-squared bishop can still get out.'],
+  ['g1f3','I develop and keep an eye on e5.'],['g8f6','I develop and defend d5 again.'],
+  ['b1c3','My knight adds pressure on d5.'],
+  ['d5c4','Now I take the pawn. My c6 pawn means I may be able to hold on to it with ...b5.'],
+  ['a2a4','I stop ...b5, so you can\'t protect the extra pawn easily.'],
+  ['c8f5','My bishop comes out before ...e6 shuts it in. That\'s the whole idea of the Slav.'],
+  ['e2e3','I open my bishop\'s path so it can win back the c4 pawn.'],['e7e6','I open my dark-squared bishop and solidify.'],
+  ['f1c4','I win my pawn back. Material is even again.'],['f8b4','I pin your knight to your king and develop with a purpose.',['pin']],
+  ['e1g1','I castle, which also gets my king off the pinned line.'],['e8g8','I castle too. A calm, balanced position.']]},
+ qga:{name:'Queen\'s Gambit Accepted',blurb:'Black takes the offered pawn, then gives it back to develop freely.',m:[
+  ['d2d4',D4],['d7d5','I meet you in the center with my own pawn.'],
+  ['c2c4','The Queen\'s Gambit. I offer a pawn to lure your d5 pawn away from the center.',['gambit']],
+  ['d5c4','I accept. I won\'t try to keep the pawn; I just want my pieces to come out easily.'],
+  ['g1f3','I develop and stop ...e5, which would free your game.'],['g8f6','I develop and control the center.'],
+  ['e2e3','I open my bishop so it can take back on c4.'],['e7e6','I open my own bishop and get ready to castle.'],
+  ['f1c4','I win the pawn back with a developing move.'],['c7c5','I challenge your d4 pawn from the side.'],
+  ['e1g1','I castle and get my king safe before the center opens.'],['a7a6','I prepare ...b5 to gain space and kick your bishop.']]},
+ nimzo:{name:'Nimzo-Indian Defense',blurb:'Black pins White\'s knight right away and fights for e4 with pieces.',m:[
+  ['d2d4',D4],['g8f6','I develop and control e4 without committing my pawns.'],
+  ['c2c4','I grab space on the queenside.'],['e7e6','I open a path for my dark-squared bishop.'],
+  ['b1c3','I develop and prepare e4.'],
+  ['f8b4','The Nimzo-Indian. I pin your knight so it can\'t help you push e4. I\'m happy to trade bishop for knight and damage your pawns.',['pin']],
+  ['e2e3','I calmly open my bishop and support d4.'],['e8g8','I castle early. My king is safe and my rook is ready.'],
+  ['f1d3','My bishop develops toward your king and covers e4.'],['d7d5','I claim my share of the center.'],
+  ['g1f3','I develop and protect d4.'],['c7c5','I hit d4 from the side.'],['e1g1','I castle. Everything is developed and safe.']]},
+ grunfeld:{name:'Grünfeld Defense',blurb:'Black invites a huge White center, then attacks it with pieces from a distance.',m:[
+  ['d2d4',D4],['g8f6','I develop and control e4.'],['c2c4','I grab space.'],
+  ['g7g6','I prepare to put my bishop on the long diagonal.'],['b1c3','I develop and support e4.'],
+  ['d7d5','The Grünfeld. I strike at the center right away instead of waiting.'],
+  ['c4d5','I take the pawn.'],['f6d5','I take back with my knight.'],
+  ['e2e4','I kick your knight and build a big pawn center.'],
+  ['d5c3','I trade knights. Your pawns will be big but they\'ll be targets.'],
+  ['b2c3','I take back toward the center, making my center even larger.'],
+  ['f8g7','My bishop on g7 aims straight at your center pawns. That\'s the Grünfeld idea.'],
+  ['f1c4','My bishop develops actively and eyes f7.'],['c7c5','I add a second attacker on your d4 pawn.'],
+  ['g1e2','My knight goes to e2 so it can\'t be pinned and can protect d4.'],['b8c6','A third attacker on d4.'],
+  ['c1e3','I defend d4 again.'],['e8g8','I castle. The fight over d4 is on.']]},
+ dutch:{name:'Dutch Defense',blurb:'Black grabs e4 with the f-pawn, aiming for a kingside attack.',m:[
+  ['d2d4',D4],['f7f5','The Dutch. My f-pawn controls e4 and prepares a kingside attack. It slightly weakens my own king, so I must be careful.'],
+  ['g2g3','I prepare to put my bishop on g2, aiming at the long diagonal and your weakened kingside.'],
+  ['g8f6','I develop and control e4 again.'],['f1g2','My bishop takes the long diagonal.'],
+  ['e7e6','I open my bishop and cover the weak light squares.'],['g1f3','I develop and prepare to castle.'],
+  ['f8e7','I develop and get ready to castle.'],['e1g1','I castle.'],['e8g8','I castle too.'],
+  ['c2c4','I grab space on the queenside.'],['d7d6','I prepare ...e5 to claim the center later.']]},
+ pirc:{name:'Pirc Defense',blurb:'Black lets White build a center, keeps everything compact, and counterattacks later.',m:[
+  ['e2e4',E4],['d7d6','The Pirc. I keep my pawns back and plan to attack your center later.'],
+  ['d2d4','I take the whole center with two pawns.'],['g8f6','I develop and attack your e4 pawn.'],
+  ['b1c3','I defend e4.'],['g7g6','I prepare to put my bishop on g7.'],
+  ['f1e2','I develop calmly and get ready to castle.'],['f8g7','My bishop takes the long diagonal, aimed at your center.'],
+  ['g1f3','I develop and protect d4.'],['e8g8','I castle. My position is compact and safe.'],
+  ['e1g1','I castle too.'],['c7c6','I prepare ...b5 or ...e5 to challenge you.']]},
+ alekhine:{name:'Alekhine Defense',blurb:'Black provokes White\'s pawns forward to make them targets.',m:[
+  ['e2e4',E4],['g8f6','The Alekhine. I attack your pawn right away to tempt it forward.'],
+  ['e4e5','I chase your knight and gain space.'],['f6d5','My knight steps to the center. Your pawn on e5 is now far from home.'],
+  ['d2d4','I support e5 and take more of the center.'],['d7d6','I attack your advanced pawn.'],
+  ['g1f3','I develop and protect e5.'],['c8g4','I pin your knight to your queen, so it can\'t defend e5 freely.',['pin']],
+  ['f1e2','I break the pin by putting my bishop in the way.'],['e7e6','I open my other bishop.'],
+  ['e1g1','I castle.'],['f8e7','I develop and get ready to castle.']]},
+ scotch:{name:'Scotch Game',blurb:'White opens the center on move three for quick, open play.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center.'],['g1f3','My knight develops and attacks e5.'],['b8c6','I defend e5 while developing.'],
+  ['d2d4','The Scotch. I open the center immediately.'],['e5d4','I take the pawn.'],
+  ['f3d4','I take back with my knight, which is now strong in the center.'],['g8f6','I develop and attack your e4 pawn.'],
+  ['d4c6','I trade knights to double your pawns.'],['b7c6','I take back toward the center. My pawns are doubled but they control d5.'],
+  ['e4e5','I chase your knight away.'],['d8e7','I pin your pawn to your king and attack it.',['pin']],
+  ['d1e2','I protect e5 and block the pin with my queen.'],['f6d5','My knight jumps to a strong central square.'],
+  ['c2c4','I kick your knight again and gain space.']]},
+ petrov:{name:'Petrov Defense',blurb:'Black copies White\'s attack on e5 with a solid, symmetrical defense.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center.'],['g1f3','My knight attacks e5.'],
+  ['g8f6','The Petrov. Instead of defending, I attack your e4 pawn back.'],
+  ['f3e5','I take the pawn.'],['d7d6','I chase your knight first. Taking on e4 right away can run into traps.'],
+  ['e5f3','My knight retreats.'],['f6e4','Now I win my pawn back.'],
+  ['d2d4','I take the center.'],['d6d5','I support my knight on e4 with a pawn.'],
+  ['f1d3','My bishop develops and attacks your knight.'],['b8c6','I develop and pressure d4.'],
+  ['e1g1','I castle.'],['f8e7','I develop and get ready to castle.']]},
+ vienna:{name:'Vienna Game',blurb:'White develops the queen\'s knight first, then pushes the f-pawn to attack.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center.'],
+  ['b1c3','The Vienna. I develop my queen\'s knight first and keep my f-pawn free to advance.'],
+  ['g8f6','I develop and attack e4.'],['f2f4','I push my f-pawn to attack your center, like a King\'s Gambit with an extra piece out.',['gambit']],
+  ['d7d5','I hit back in the center. Counterattacking is the best answer to a wing attack.'],
+  ['f4e5','I take your pawn and chase your knight.'],['f6e4','My knight jumps to a strong central square.'],
+  ['g1f3','I develop and prepare to castle.'],['f8e7','I develop and get ready to castle.']]},
+ 'two-knights':{name:'Two Knights Defense',blurb:'Black counterattacks early, and White goes straight for f7.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center.'],['g1f3','My knight attacks e5.'],['b8c6','I defend while developing.'],
+  ['f1c4','My bishop aims at f7.'],['g8f6','The Two Knights. I counterattack your e4 pawn instead of mirroring you.'],
+  ['f3g5','I attack f7 twice, with knight and bishop. Only your king defends it.'],
+  ['d7d5','I block the bishop\'s line to f7.'],['e4d5','I take the pawn.'],
+  ['c6a5','Rather than take back, I attack your bishop. I\'m giving a pawn for quick development.',['gambit']],
+  ['c4b5','Check! My bishop escapes with tempo.'],['c7c6','I block the check and attack your bishop again.'],
+  ['d5c6','I take the pawn. Now I\'m two pawns ahead for the moment.'],['b7c6','I take back and attack your bishop again.'],
+  ['b5e2','My bishop retreats to safety.'],['h7h6','I kick your knight away.'],
+  ['g5f3','My knight retreats.'],['e5e4','I push forward and chase the knight again. My pieces are much more active.'],
+  ['f3e5','My knight finds a good central square.']]},
+ dragon:{name:'Sicilian Dragon',blurb:'Black fianchettoes a bishop on the long diagonal; both sides often attack opposite kings.',m:[
+  ['e2e4',E4],['c7c5','The Sicilian. I fight for d4 from the side.'],
+  ['g1f3','I develop and prepare d4.'],['d7d6','I control e5 and open my bishop.'],
+  ['d2d4','I open the center.'],['c5d4','I swap my side pawn for your center pawn.'],
+  ['f3d4','My knight takes back and stands in the center.'],['g8f6','I develop and attack e4.'],
+  ['b1c3','I defend e4.'],['g7g6','The Dragon. My bishop is going to g7, where it breathes fire down the long diagonal.'],
+  ['c1e3','I develop my bishop and protect d4.'],['f8g7','My dragon bishop is in place.'],
+  ['f2f3','I stop your knight jumping to g4 and prepare to push my kingside pawns.'],['e8g8','I castle.'],
+  ['d1d2','I connect my queen and bishop, planning to castle queenside and attack your king.'],
+  ['b8c6','I develop and pressure your knight on d4.']]},
+ catalan:{name:'Catalan Opening',blurb:'White combines the Queen\'s Gambit with a bishop on g2 aimed at the queenside.',m:[
+  ['d2d4',D4],['g8f6','I develop and control e4.'],['c2c4','I grab space.'],['e7e6','I prepare ...d5 and open my bishop.'],
+  ['g2g3','The Catalan. My bishop is heading to g2, where it will aim at your queenside.'],
+  ['d7d5','I claim the center.'],['f1g2','My bishop takes the long diagonal.'],['f8e7','I develop and get ready to castle.'],
+  ['g1f3','I develop and get ready to castle.'],['e8g8','I castle.'],['e1g1','I castle.'],
+  ['d5c4','I take the c4 pawn. Holding on to it will be hard, but it opens lines for me.'],
+  ['d1c2','My queen goes after the c4 pawn to win it back.'],['a7a6','I prepare ...b5 to try to keep the extra pawn.']]},
+ danish:{name:'Danish Gambit',blurb:'White sacrifices two pawns for two bishops raking the board.',m:[
+  ['e2e4',E4],['e7e5','I meet you in the center.'],
+  ['d2d4','I offer a trade in the center.'],['e5d4','I take.'],
+  ['c2c3','The Danish Gambit. I offer a second pawn to open lines for my bishops.',['gambit']],
+  ['d4c3','I accept.'],['f1c4','I develop instead of taking back. Every move counts in a gambit.'],
+  ['c3b2','I take a second pawn.'],['c1b2','I take back with my bishop. My two bishops now aim at your king. I\'m two pawns down but far ahead in development.'],
+  ['d7d5','I give a pawn back to block one of your bishops and free my game. That\'s the classic way to defuse the attack.'],
+  ['c4d5','I take the pawn with my bishop.'],['g8f6','I develop and attack your bishop.']]},
+ reti:{name:'Réti Opening',blurb:'White controls the center from a distance with knights and bishops instead of pawns.',m:[
+  ['g1f3','The Réti. I develop a knight first and keep my pawn plans flexible.'],
+  ['d7d5','I take central space.'],['c2c4','I attack your d5 pawn from the side.'],
+  ['e7e6','I support d5.'],['g2g3','I prepare to fianchetto my bishop.'],['g8f6','I develop.'],
+  ['f1g2','My bishop takes the long diagonal.'],['f8e7','I develop and get ready to castle.'],
+  ['e1g1','I castle.'],['e8g8','I castle.'],['b2b3','I prepare a second fianchetto on b2. Both bishops will aim at the center.'],
+  ['c7c5','I grab more of the center.']]},
+ budapest:{name:'Budapest Gambit',blurb:'Black sacrifices a pawn on move two for quick piece play.',m:[
+  ['d2d4',D4],['g8f6','I develop.'],['c2c4','I grab space.'],
+  ['e7e5','The Budapest Gambit! I offer a pawn to get my pieces out fast.',['gambit']],
+  ['d4e5','I accept.'],['f6g4','I attack the pawn right away to win it back.'],
+  ['c1f4','I defend the pawn.'],['b8c6','I attack it again.'],['g1f3','I defend it again.'],
+  ['f8b4','Check! I develop with tempo.',['check']],['b1d2','I block the check.'],
+  ['d8e7','A third attacker on e5.'],['e2e3','I open my bishop. I can\'t hold the pawn forever.'],
+  ['g4e5','I win my pawn back. Material is even and my pieces are active.']]},
+ english:{name:'English Opening',blurb:'a flexible opening that fights for the center from the side.',m:[
+  ['c2c4','The English Opening. I control d5 from the side and keep my options flexible.'],
+  ['e7e5','I take central space directly.'],['b1c3','My knight joins the fight for d5.'],
+  ['g8f6','I develop and eye d5 and e4.'],['g1f3','I develop and attack your e5 pawn.'],
+  ['b8c6','I defend e5 by developing.'],
+  ['g2g3','I prepare to put my bishop on g2, called a fianchetto, aiming down the long diagonal.'],
+  ['d7d5','I strike in the center now that I have the chance.'],
+  ['c4d5','I trade my side pawn for your center pawn.'],['f6d5','I take back with my knight, which sits well in the center.'],
+  ['f1g2','My bishop on g2 now pressures your knight on d5 and the whole long diagonal.'],
+  ['d5b6','I move my knight out of the bishop\'s line before it gets into trouble.']]}
+};
+
+/* ================= Teaching content ================= */
+const GL=[
+ ['opening','Opening principles','In the first 10 or so moves: control the center, bring out knights and bishops, castle, and don\'t move the same piece twice without a reason.'],
+ ['develop','Development','Moving pieces off their starting squares so they can join the fight. A piece still on its home square isn\'t helping.'],
+ ['center','The center','The squares d4, e4, d5 and e5. Pieces there reach more squares, and controlling them cramps your opponent.'],
+ ['castle','Castling','The king moves two squares toward a rook and the rook jumps over it. Allowed only if neither has moved, the squares between are empty, and the king isn\'t in or passing through check.'],
+ ['material','Piece values','Pawn 1, knight 3, bishop 3, rook 5, queen 9. Add them up to see who\'s ahead.'],
+ ['trade','Trading','Swapping pieces of equal value. The side that\'s ahead usually wants trades; the side that\'s behind wants to keep pieces on the board.'],
+ ['hanging','Hanging piece','A piece that can be taken for free because nothing defends it. Before every move, ask: what\'s undefended?'],
+ ['threat','Threats','A move that attacks something. After every opponent move, check what it threatens before you carry on with your own plan.'],
+ ['fork','Fork','One piece attacking two targets at once. Knights are famous for it. The opponent can usually save only one.'],
+ ['pin','Pin','A piece that can\'t safely move because a more valuable piece behind it would be exposed. Bishops, rooks and queens make pins.'],
+ ['check','Check','The king is attacked. You must respond right away: move the king, block, or capture the attacker.'],
+ ['mate','Checkmate','Check with no escape. That ends the game, and it\'s the whole point of chess.'],
+ ['sacrifice','Sacrifice','Giving up material on purpose to get something bigger: an attack, a checkmate, or a winning position.'],
+ ['gambit','Gambit','An opening sacrifice, usually a pawn, offered for faster development or an attack.'],
+ ['attack','King attack','Bringing several pieces close to the enemy king. More attackers than defenders often leads to a breakthrough.'],
+ ['activity','Piece activity','A piece that controls many squares is worth more than one stuck behind its own pawns. Improve your worst piece.'],
+ ['structure','Pawn structure','How the pawns are arranged. Pawns that protect each other are strong; doubled or isolated pawns can become targets.'],
+ ['open-file','Open file','A column with no pawns of your own on it. Rooks love these because they can travel the whole length of the board.'],
+ ['passed','Passed pawn','A pawn with no enemy pawns ahead of it on its own or neighbouring files. It threatens to run to the end and become a queen.'],
+ ['promotion','Promotion','A pawn that reaches the last row turns into any piece you like, almost always a queen.'],
+ ['endgame-king','Active king','With few pieces left, the king is safe enough to fight. Bring it toward the center and the pawns.'],
+ ['enpassant','En passant','If a pawn jumps two squares and lands beside an enemy pawn, that enemy pawn may capture it as if it had moved one square, but only on the very next move.'],
+ ['draw','Draws','A game is drawn by stalemate (no legal move but not in check), the same position three times, 50 moves with no capture or pawn move, or too little material to mate.']];
+const GLN=Object.fromEntries(GL.map(g=>[g[0],g[1]]));
+const PIECES=[['k','King','Priceless','One square in any direction. It must never be left in check.'],
+ ['q','Queen','9 pawns','Any distance in a straight line or diagonal. The strongest piece.'],
+ ['r','Rook','5 pawns','Any distance up, down, left or right.'],
+ ['b','Bishop','3 pawns','Any distance diagonally. Each bishop stays on one square colour all game.'],
+ ['n','Knight','3 pawns','Jumps in an L: two squares one way, then one to the side. The only piece that can hop over others.'],
+ ['p','Pawn','1 pawn','Moves forward one square (two on its first move) but captures diagonally. At the far side it promotes.']];
+
+/* ================= Analysis helpers ================= */
+function hanging(P,col){const o=[],opp=other(col);
+ for(let i=0;i<64;i++){const p=P.b[i];if(!p||colr(p)!==col||lo(p)==='k')continue;
+  const at=attackers(P,i,opp);if(!at.length)continue;const df=attackers(P,i,col);
+  const minA=Math.min(...at.map(s=>VAL[lo(P.b[s])]));if(!df.length||minA<VAL[lo(p)])o.push(i)}
+ return o}
+function attacksFrom(P,i){const p=P.b[i],t=lo(p),wh=p<'a',r=i>>3,c=i&7,o=[];
+ if(t==='p'){const rr=wh?r-1:r+1;if(rr>=0&&rr<8){if(c>0)o.push(rr*8+c-1);if(c<7)o.push(rr*8+c+1)}}
+ else if(t==='n')o.push(...KN[i]);else if(t==='k')o.push(...KG[i]);
+ else{const ds=t==='r'?[0,1,2,3]:t==='b'?[4,5,6,7]:[0,1,2,3,4,5,6,7];for(const d of ds)for(const s of RAY[i][d]){o.push(s);if(P.b[s])break}}
+ return o}
+const mob=(P,i)=>attacksFrom(P,i).filter(s=>colr(P.b[s])!==colr(P.b[i])).length;
+function findPins(P,i){const p=P.b[i],t=lo(p),me=colr(p),o=[];const ds=t==='r'?[0,1,2,3]:t==='b'?[4,5,6,7]:[0,1,2,3,4,5,6,7];
+ for(const d of ds){let a=-1;for(const s of RAY[i][d]){const q=P.b[s];if(!q)continue;if(colr(q)===me)break;
+  if(a<0){a=s;if(lo(q)==='k')break;continue}
+  const A=lo(P.b[a]),B=lo(q);if(B==='k'||VAL[B]>VAL[A]+50)o.push({a,b:s,an:NAME[A],bn:NAME[B]});break}}
+ return o}
+function isPassed(P,i){const p=P.b[i],wh=p==='P',r=i>>3,c=i&7,en=wh?'p':'P';
+ for(let f=Math.max(0,c-1);f<=Math.min(7,c+1);f++)for(let rr=0;rr<8;rr++){if(P.b[rr*8+f]===en&&(wh?rr<r:rr>r))return false}
+ return true}
+const matCount=(P,c)=>P.b.reduce((s,p)=>s+(p&&colr(p)===c&&lo(p)!=='k'?VAL[lo(p)]:0),0);
+const verdict=d=>d<=15?'just as good':d<=60?'slightly worse':d<=150?'worse':d<=400?'a clear mistake':'a blunder';
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+
+function explain(P,m,res,book,prevH,ls,expect){
+ const me=P.t,opp=other(me),t=lo(m.p),pn=NAME[t],L=[],C=new Set(),arrows=[[m.f,m.t,'acc']];let head='';
+ const say=(txt,c,h)=>{L.push(txt);if(c)C.add(c);if(!head&&h)head=h};
+ const danger=hanging(P,me),mobB=(t!=='p'&&t!=='k')?mob(P,m.f):0,lead=matCount(P,me)-matCount(P,opp);
+ const kdB=dist(m.f,kingOf(P,opp)),xFree=m.x&&m.fl!=='ep'&&!attackers(P,m.t,opp).length;
+ const u=make(P,m);
+ const ok=kingOf(P,opp),chk=attackedBy(P,ok,me),replies=legal(P),mate=chk&&!replies.length;
+ const tg=attacksFrom(P,m.t),direct=tg.includes(ok);
+ const threats=tg.filter(s=>P.b[s]&&colr(P.b[s])===opp&&lo(P.b[s])!=='k'&&(VAL[lo(P.b[s])]>VAL[t]||!attackers(P,s,opp).length))
+  .map(s=>({s,n:NAME[lo(P.b[s])],free:!attackers(P,s,opp).length}));
+ const meHang=hanging(P,me),pins='brq'.includes(t)?findPins(P,m.t):[];
+ const mobA=(t!=='p'&&t!=='k')?mob(P,m.t):0,passed=t==='p'&&!m.pr&&isPassed(P,m.t),ph=phaseOf(P),kdA=dist(m.t,ok);
+ const fileOwn=P.b.some((q,i)=>(i&7)===(m.t&7)&&q===(me==='w'?'P':'p'));
+ const chain=t==='p'&&attackers(P,m.t,me).some(s=>lo(P.b[s])==='p');
+ const savedNames=danger.filter(s=>s!==m.f&&!meHang.includes(s)).map(s=>({s,n:NAME[lo(P.b[s])]}));
+ unmake(P,u);
+
+ if(mate)say(`Checkmate! Your king is in check, has no safe square, can't block, and can't capture the attacker. Game over.`,'mate','Checkmate');
+ if(m.fl==='ck'||m.fl==='cq')say(`I castle ${m.fl==='ck'?'kingside':'queenside'}. In one move my king tucks in behind its pawns and my rook steps toward the center.`,'castle','King to safety');
+ if(m.x){const xt=lo(m.x),xn=NAME[xt];
+  if(m.fl==='ep')say(`I capture en passant. Your pawn jumped two squares right past mine, so I'm allowed to take it as if it had moved only one.`,'enpassant','En passant');
+  else if(prevH&&prevH.t===m.t&&prevH.x)say(`You just captured on ${sqn(m.t)}, so I take back. That keeps the material even.`,'trade','Taking back');
+  else if(xFree)say(`Your ${xn} on ${sqn(m.t)} had no defenders, so I take it for free.`,'hanging','Free material');
+  else if(VAL[xt]>VAL[t]+50)say(`I take your ${xn} (worth ${PV[xt]}) with my ${pn} (worth ${PV[t]}). Even if you take back, I come out ahead.`,'material','Winning material');
+  else if(Math.abs(VAL[xt]-VAL[t])<=50)say(`I trade my ${pn} for your ${xn}, equal value.${lead>=200?' I\'m ahead, and every trade makes my extra material count for more.':''}`,'trade','Trading pieces');
+  else say(`I give up my ${pn} (worth ${PV[t]}) for your ${xn} (worth ${PV[xt]}). On paper that loses material, but I've calculated that it pays off.`,'sacrifice','A sacrifice');
+ }
+ if(danger.includes(m.f)&&!meHang.includes(m.t)&&!m.x)say(`My ${pn} on ${sqn(m.f)} was under attack, so I move it somewhere safe.`,'threat','Getting out of danger');
+ if(savedNames.length)say(`This also protects my ${savedNames[0].n} on ${sqn(savedNames[0].s)}, which was in danger.`,'threat','Defending');
+ if(!mate){
+  const forkT=threats.map(x=>`your ${x.n}`);if(chk&&direct)forkT.unshift('your king');
+  if(forkT.length>=2){say(`Fork! My ${pn} attacks ${andList(forkT)} at the same time. You can't save everything.`,'fork','A fork');
+   if(chk&&direct)arrows.push([m.t,ok,'hot']);threats.forEach(x=>arrows.push([m.t,x.s,'hot']))}
+  else if(chk&&!direct){say(`Discovered check! Moving my ${pn} uncovers an attack on your king from the piece behind it.`,'check','Discovered check')}
+  else if(chk){say(`Check! My ${pn} attacks your king, so you have to deal with that before anything else.`,'check','Check');arrows.push([m.t,ok,'hot'])}
+  else if(threats.length){const x=threats[0];say(`Now my ${pn} attacks your ${x.n} on ${sqn(x.s)}${x.free?', which has no defender':''}.`,'threat','Making a threat');arrows.push([m.t,x.s,'hot'])}
+ }
+ if(pins.length){const p=pins[0];say(`Your ${p.an} on ${sqn(p.a)} is pinned: if it moves, my ${pn} hits your ${p.bn} behind it.`,'pin','Setting up a pin');arrows.push([m.t,p.b,'hot'])}
+ if(m.pr)say(`My pawn reaches the last row and becomes a ${NAME[m.pr]}!`,'promotion','Promotion');
+ if((t==='n'||t==='b')&&(m.f>>3)===(me==='w'?7:0)&&P.f<=15)say(`I develop my ${pn} off its starting square. Getting knights and bishops into play is the main job of the opening.`,'develop','Developing a piece');
+ if(t==='p'&&[27,28,35,36].includes(m.t)&&!m.x)say(`My pawn takes a central square, claiming space and controlling the squares in front of it.`,'center','Fighting for the center');
+ if(passed)say(`My passed pawn steps forward. None of your pawns can stop it, so you'll have to tie down a piece to block it.`,'passed','Pushing a passed pawn');
+ if(t==='r'&&!fileOwn&&(m.f&7)!==(m.t&7))say(`My rook moves to the ${FILES[m.t&7]}-file, where none of my pawns block it. From there it can reach deep into your position.`,'open-file','Rook to an open file');
+ if(t==='k'&&ph<=8&&!m.fl&&!m.x)say(`With most pieces traded, my king is safe enough to fight. I bring it toward the action.`,'endgame-king','Activating the king');
+ if(t!=='p'&&t!=='k'&&kdA<kdB&&kdA<=3&&!mate)say(`My ${pn} moves closer to your king.${G[me]==='blaze'?' The more pieces I bring, the harder you are to defend.':' That puts extra pressure on your defenses.'}`,'attack','Building an attack');
+ if(meHang.includes(m.t)&&!chk&&!(m.x&&VAL[lo(m.x)]>=VAL[t])){
+  const takes=expect&&expect.t===m.t;
+  say(takes?`I'm leaving my ${pn} where you can take it. I've looked ahead, and I think grabbing it gives me something better in return.`:`My ${pn} looks loose on ${sqn(m.t)}, but taking it would cost you more than it gains.`,'sacrifice','A calculated risk')}
+ if(chain&&L.length<2)say(`This pawn is protected by another pawn. Chains like that are hard to break and give me space.`,'structure','Building a pawn chain');
+ if(t!=='p'&&t!=='k'&&mobA>mobB+1&&L.length<2)say(`On ${sqn(m.f)} my ${pn} controlled ${mobB} squares; on ${sqn(m.t)} it controls ${mobA}. Active pieces win games.`,'activity','Activating a piece');
+ if(!L.length){
+  if(t==='p')say(`A quiet pawn move that gains a little space and gives my pieces more room.`,'structure','A useful pawn move');
+  else if(t==='k')say(`I step my king to a safer square, away from possible checks.`,'castle','King safety');
+  else say(`I reposition my ${pn} to ${sqn(m.t)}, where it works better with my other pieces.`,'activity','Improving a piece');
+ }
+ let lines=L;
+ if(book){lines=[book.txt];head='Opening theory';(book.cc||[]).forEach(c=>C.add(c));C.add('opening');for(const c of['mate','sacrifice','fork'])C.delete(c)}
+
+ // alternatives
+ const best=res.list[0].s,mine=res.list.find(o=>o.m===m);
+ let top=res.list.slice(0,4);if(!top.includes(mine))top=[...top.slice(0,3),mine];
+ const alts=top.map(o=>{let why='';if(o.m!==m){const u2=make(P,o.m);if(hanging(P,me).includes(o.m.t))why=`would leave my ${NAME[lo(o.m.p)]} unprotected`;unmake(P,u2)}
+  return{san:san(P,o.m,ls),d:best-o.s,me:o.m===m,why}});
+ const gap=best-mine.s;let coach='';
+ if(!book&&gap>5&&gap<=60&&!mate)lines.push(`${alts[0].san} scored a touch higher, but ${san(P,m,ls)} fits my style better.`);
+ if(!book&&gap>60&&!mate&&best<MATE-1000){
+  coach=`This move is ${verdict(gap)}. ${alts[0].san} was better by about ${(Math.min(gap,2000)/100).toFixed(1)} pawns' worth.`;
+  if(meHang.includes(m.t)&&!m.x)coach+=` It leaves the ${pn} on ${sqn(m.t)} without enough protection.`;
+  else if(danger.length&&!danger.includes(m.f))coach+=` It ignores the threat to the ${NAME[lo(P.b[danger[0]])]} on ${sqn(danger[0])}.`;
+  else if(expect&&expect.x)coach+=` It lets the opponent take on ${sqn(expect.t)}.`;
+  coach+=' Lower-rated players make moves like this when they don\'t look far enough ahead.'}
+ else if(!book&&best>=MATE-1000&&mine.s<MATE-1000)coach=`There was a forced checkmate here with ${alts[0].san}, and this move misses it.`;
+ if(!mate&&best>MATE-1000&&mine.s>MATE-1000){lines.push(`I can see a forced checkmate in ${Math.ceil((MATE-mine.s)/2)} move${Math.ceil((MATE-mine.s)/2)>1?'s':''}.`);C.add('mate')}
+ if(best<-(MATE-1000)){lines.push(`I'm in deep trouble: I can see you have a forced checkmate. I'll make it as hard as I can.`);C.add('mate')}
+ if(coach&&!book)arrows.push([res.list[0].m.f,res.list[0].m.t,'best']);
+ return{head:head||'Making a move',lines,alts,concepts:[...C],arrows,coach};
+}
+
+/* ================= Opening guide & FAQ ================= */
+// lv: how demanding it is; ty: character; idea; w/b: typical plans; trap: what to watch out for
+const OG={
+ italian:{lv:'Beginner friendly',ty:'Classical',idea:'Both sides develop fast and aim a bishop at the weakest square next to the enemy king (f7 or f2).',
+  w:'Build a center with c3 and d4, or play slowly with d3, Re1 and a knight trip Nbd2–f1–g3.',b:'Develop the same way, castle, then free the position with ...d5 when it is safe.',
+  trap:'If Black plays ...Nf6 early, White\'s Ng5 attacks f7 twice. Know how to defend f7 before you play this.'},
+ ruy:{lv:'Intermediate',ty:'Classical',idea:'White pressures the knight on c6 that guards e5, so the pressure on Black\'s center is indirect and long-lasting.',
+  w:'Push c3 and d4 for a strong center, then reroute the queen\'s knight to the kingside.',b:'Kick the bishop with ...a6 and ...b5, hold on to e5, then strike with ...c5 or ...d5.',
+  trap:'Swapping the bishop on c6 and then grabbing e5 does not win a pawn: Black\'s queen comes to d4 and takes it back.'},
+ qgd:{lv:'Beginner friendly',ty:'Solid',idea:'Black keeps a rock-solid pawn on d5 and accepts a passive light-squared bishop in return.',
+  w:'Push the b-pawn toward b5 (the "minority attack") to leave Black with a weak pawn, or attack on the kingside.',b:'Free the position with ...c5 or ...e5, and find a job for the c8 bishop, often via ...b6 and ...Bb7.',
+  trap:'The Elephant Trap: after 4.Bg5 Nbd7 5.cxd5 exd5, taking the pawn with 6.Nxd5?? loses a piece to 6...Nxd5! 7.Bxd8 Bb4+.'},
+ sicilian:{lv:'Sharp',ty:'Fighting',idea:'Black trades a side pawn for White\'s center pawn and gets an unbalanced game with chances for both sides.',
+  w:'Castle queenside and storm the kingside with pawns, or develop calmly and use the space advantage.',b:'Counterattack on the queenside with ...b5 and pressure down the half-open c-file.',
+  trap:'Black often castles late. When the center opens suddenly, an uncastled king can be mated fast.'},
+ french:{lv:'Intermediate',ty:'Solid',idea:'Black builds a pawn chain (e6–d5) and attacks White\'s chain at its base later.',
+  w:'Use the extra space on the kingside and keep the e5 pawn strong.',b:'Hit d4 with ...c5 and the e5 pawn with ...f6. Attack the base of the chain.',
+  trap:'Black\'s c8 bishop is often stuck behind its own pawns. Plan to trade it or reroute it early.'},
+ caro:{lv:'Beginner friendly',ty:'Solid',idea:'Like the French, but Black brings the light-squared bishop out before closing the pawn chain.',
+  w:'Grab space and chase the f5 bishop with h4–h5.',b:'Finish with ...e6, ...Nd7, ...Ngf6 and castle. Endgames are often comfortable.',
+  trap:'A famous quick mate: 4...Nd7 5.Qe2 Ngf6?? 6.Nd6#. The e7 pawn can\'t capture the knight because White\'s queen pins it, and Black\'s own pieces box the king in.'},
+ 'kings-gambit':{lv:'Sharp',ty:'Gambit',idea:'White gives the f-pawn to open the f-file and take the center.',
+  w:'Push d4, develop the bishop to c4, castle, and aim everything at f7. Win back the f4 pawn later.',b:'Keep the pawn with ...g5, or give it back with ...d5 for fast, safe development.',
+  trap:'White\'s king is exposed after f4. If Nf3 is delayed, ...Qh4+ can be very unpleasant.'},
+ evans:{lv:'Sharp',ty:'Gambit',idea:'White offers the b-pawn to deflect Black\'s bishop and gain time for a big center.',
+  w:'Push c3 and d4 quickly, castle, and attack f7 and the black king.',b:'Take the pawn, then give material back at the right moment to finish developing.',
+  trap:'Black\'s king often stays in the center. Watch for Bxf7+ tricks and a fast Qb3.'},
+ london:{lv:'Beginner friendly',ty:'System',idea:'White plays the same setup in almost every game: d4, Bf4, e3, Nf3, c3, Nbd2, Bd3.',
+  w:'Put a knight on e5 and attack the kingside, or just play solid, simple moves.',b:'Challenge with ...c5 and ...Qb6 against b2, or trade off the f4 bishop with ...Bd6.',
+  trap:'Don\'t play the setup on autopilot. If Black\'s queen attacks b2, deal with it (Qb3 or Qc1).'},
+ kid:{lv:'Sharp',ty:'Hypermodern',idea:'Black lets White build a big center, then strikes at it with ...e5 and attacks the king.',
+  w:'Expand on the queenside with b4 and c5 and break through there.',b:'Close the center, then storm the kingside with ...Nh5, ...f5, ...f4 and ...g5.',
+  trap:'When the center locks, it becomes a race on opposite wings. Speed matters more than a pawn.'},
+ scandi:{lv:'Beginner friendly',ty:'Direct',idea:'Black challenges e4 at once and brings the queen out early to win the pawn back.',
+  w:'Develop with tempo by attacking the queen, and take the center with d4.',b:'Put the queen on a5, develop the bishop to f5 before ...e6, and play solid with ...c6.',
+  trap:'Black\'s queen can be chased around the board. Each move spent on it is a move not spent developing.'},
+ slav:{lv:'Intermediate',ty:'Solid',idea:'Black supports d5 with the c-pawn, so the light-squared bishop can still get out.',
+  w:'Win back c4, and later push e4 for a broad center.',b:'Develop the bishop to f5 or g4, then ...e6, and play a solid game.',
+  trap:'White\'s a4 stops ...b5 but leaves a hole on b4. Black can use it for a bishop or knight.'},
+ qga:{lv:'Beginner friendly',ty:'Classical',idea:'Black takes the c4 pawn but doesn\'t try to keep it, and gets free development instead.',
+  w:'Win the pawn back with Bxc4 and use quick development and a central pawn on d4.',b:'Hit d4 with ...c5 and expand with ...a6 and ...b5.',
+  trap:'Trying to keep the pawn backfires: 3.e3 b5? 4.a4 c6 5.axb5 cxb5 6.Qf3 wins the rook on a8.'},
+ nimzo:{lv:'Intermediate',ty:'Hypermodern',idea:'Black pins White\'s c3 knight to stop e4 and may trade bishop for knight to double White\'s pawns.',
+  w:'Use the bishop pair and the center. Open the position for the bishops.',b:'Control e4, attack weakened pawns, and keep the position closed so the bishops stay quiet.',
+  trap:'Both sides are making a trade-off (bishop pair against weak pawns). Play to your side\'s strength.'},
+ grunfeld:{lv:'Sharp',ty:'Hypermodern',idea:'Black allows a huge White pawn center, then attacks it from a distance.',
+  w:'Hold the center together and push d5 when it gains space safely.',b:'Hit d4 again and again with the g7 bishop, ...c5, ...Nc6 and the queen.',
+  trap:'White\'s center is either a powerhouse or a target. If it cracks, the game swings quickly.'},
+ dutch:{lv:'Intermediate',ty:'Attacking',idea:'Black grabs e4 with the f-pawn and aims for a kingside attack.',
+  w:'Fianchetto on g2 and break with e4 in the center.',b:'Bring the queen to h5 via e8 and attack the kingside.',
+  trap:'...f5 weakens Black\'s king, especially the e8–h5 diagonal. Watch for early checks on h5.'},
+ pirc:{lv:'Intermediate',ty:'Hypermodern',idea:'Black stays compact, lets White take the center, and counterattacks later.',
+  w:'Build a big center, then attack with Be3, Qd2 and f3, or with f4 and e5.',b:'Strike back with ...c6 and ...b5, or with ...e5.',
+  trap:'If Black waits too long, White\'s e4–e5 push drives the knight away and cramps the position.'},
+ alekhine:{lv:'Sharp',ty:'Hypermodern',idea:'Black provokes White\'s pawns forward so they become targets.',
+  w:'Keep the advanced pawns supported without pushing them too far.',b:'Chip away at e5 with ...d6, ...c5 and piece pressure.',
+  trap:'White can grab space with c4 and f4 as well. That center is huge but brittle, and one break can make it collapse.'},
+ scotch:{lv:'Beginner friendly',ty:'Open',idea:'White opens the center on move three for quick, open play.',
+  w:'Push e5 to gain space and develop quickly.',b:'Develop actively and use the doubled c-pawns to control the center.',
+  trap:'After Nxc6 bxc6 e5, Black must answer the attack on the knight. Pinning the pawn with ...Qe7 is the key idea.'},
+ petrov:{lv:'Beginner friendly',ty:'Solid',idea:'Black answers White\'s attack on e5 by attacking e4 back.',
+  w:'Push d4, develop the bishop to d3, castle, and press for a small edge.',b:'Mirror White, equalize, and wait for chances.',
+  trap:'Copying with 3.Nxe5 Nxe4? is a mistake: after 4.Qe2, the natural 4...Nf6?? loses the queen to 5.Nc6+.'},
+ vienna:{lv:'Intermediate',ty:'Attacking',idea:'White develops the queen\'s knight first, keeping the f-pawn free to push.',
+  w:'Push f4 to open the f-file and attack.',b:'Hit back in the center with ...d5.',
+  trap:'Passive defense against f4 invites a strong attack. A central counterstrike is the best answer.'},
+ 'two-knights':{lv:'Sharp',ty:'Gambit',idea:'Black counterattacks e4 at once, and White answers by aiming straight at f7.',
+  w:'Attack f7 with Ng5, but don\'t overextend once Black hits back.',b:'Block with ...d5 and give a pawn with ...Na5 for fast development.',
+  trap:'The Fried Liver: after ...Nxd5? White sacrifices with Nxf7! and drags Black\'s king out. That\'s why Black plays ...Na5.'},
+ dragon:{lv:'Sharp',ty:'Fighting',idea:'Black puts a bishop on g7 down the long diagonal, and the kings often castle on opposite sides.',
+  w:'Play Be3, f3, Qd2 and castle queenside, then push h4–h5 to open the h-file.',b:'Use the c-file: ...Rc8, a knight to c4, and sometimes give up a rook on c3.',
+  trap:'Speed is everything. Whoever opens up the other king first usually wins.'},
+ catalan:{lv:'Intermediate',ty:'Positional',idea:'White combines the Queen\'s Gambit with a bishop on g2 that pressures Black\'s queenside.',
+  w:'Win back c4 and keep long-term pressure on the long diagonal.',b:'Try to hold c4 with ...b5, or free the game with ...c5.',
+  trap:'Black\'s light squares on b7 and c6 stay under fire from the g2 bishop for the whole game.'},
+ danish:{lv:'Sharp',ty:'Gambit',idea:'White gives two pawns so that both bishops rake across the board.',
+  w:'Aim the bishops at f7 and g7, develop fast, and attack before Black catches up.',b:'Give a pawn back with ...d5 to block a bishop and finish developing.',
+  trap:'A greedy Black who keeps every pawn and doesn\'t develop can be mated quickly. ...d5 is the antidote.'},
+ reti:{lv:'Intermediate',ty:'Hypermodern',idea:'White controls the center from a distance with knights and fianchettoed bishops.',
+  w:'Pressure d5 with c4 and keep the position flexible. Sometimes play both fianchettos.',b:'Build a solid center with ...d5, ...e6 and ...c5.',
+  trap:'If White is too passive, Black simply gets a comfortable center. The Réti needs pressure on d5.'},
+ budapest:{lv:'Sharp',ty:'Gambit',idea:'Black offers the e-pawn on move two for quick piece play.',
+  w:'Hold the pawn with Bf4 and Nf3, or give it back calmly and finish developing.',b:'Win e5 back with ...Ng4, ...Nc6, ...Bb4+ and ...Qe7.',
+  trap:'White shouldn\'t hold on to the extra pawn at any cost. Giving it back to finish developing is fine.'},
+ english:{lv:'Intermediate',ty:'Flexible',idea:'White controls d5 from the side, a bit like a Sicilian with colours reversed.',
+  w:'Fianchetto on g2 and pressure d5 and the queenside.',b:'Take the center with ...e5 and ...d5.',
+  trap:'The English often turns into other openings, so learn the ideas rather than exact move orders.'}
+};
+const FAQ=[
+ ['What is an opening, and why do they have names?','The opening is roughly the first 10 to 15 moves, when both sides get their pieces out. Certain sequences have been played so often that they\'ve been given names, often after a player or a place. A name is just a label for a familiar set of ideas.'],
+ ['Do I need to memorize openings?','No. Below about 1500, games are won and lost by tactics: pieces left undefended, missed forks. Learn the first five or six moves of one or two openings and, more importantly, why they\'re played. When you know the idea, you can find good moves even after your opponent leaves the book.'],
+ ['What are the opening principles?','Control the center with pawns and pieces. Develop knights and bishops before moving the queen or rooks. Castle early. Don\'t move the same piece twice without a reason. Don\'t grab pawns if it costs you development. Connect your rooks by clearing the back row.'],
+ ['Which openings should a beginner start with?','As White, the Italian Game or the London System: both have clear plans and few early traps. As Black against 1.e4, answer 1...e5 (heading for Italian-style positions) or try the Caro-Kann or Scandinavian. Against 1.d4, the Queen\'s Gambit Declined or the Slav. Cards marked "Beginner friendly" in the guide above are a good place to start.'],
+ ['What is a gambit, and should I play one?','A gambit gives up material, usually a pawn, for time and attacking chances. Gambits are fun and teach you how valuable development is. But you need to play actively afterwards, or you\'re just a pawn down. Try one against the computer here and watch how the attacker uses the extra time.'],
+ ['What do "solid", "sharp" and "hypermodern" mean?','A solid opening keeps the position safe and stable. A sharp opening creates imbalances where one mistake can decide the game. A hypermodern opening lets the opponent take the center with pawns, then attacks it from a distance with pieces.'],
+ ['How do I read notation like 1.e4 e5 2.Nf3?','Each square has a name: a file letter (a–h) and a rank number (1–8). The capital letter is the piece: K king, Q queen, R rook, B bishop, N knight. Pawns get no letter. x means a capture, + check, # checkmate, O-O castling short and O-O-O castling long. "2.Nf3" means White\'s second move: a knight to f3. The board in the game shows the square names along its edges.'],
+ ['What should I do when my opponent plays something I don\'t know?','Fall back on the principles, and before every move ask three questions: What did their last move threaten? Are any of my pieces undefended? Can I attack something of theirs? That checklist does more for your results than any memorized line.'],
+ ['Why do the computer players leave the opening book?','Each player follows the named opening for its known moves, then starts thinking for itself. The card switches from "Opening book" to "Opening" or "Middlegame", and each player says what its plan is once it\'s on its own.'],
+ ['What does the evaluation number mean?','It estimates who\'s better, measured in pawns. +1.0 means White is ahead by about one pawn\'s worth, from material or from a better position. −2.5 means Black is clearly better. Anything between −0.3 and +0.3 is about equal.'],
+ ['How should I use this page to learn?','Pick an opening below and press "Watch this opening". Set the speed to Slow. Before each move, pause and guess what the player will do and why, then compare with the explanation. Set one side to a low rating to see typical beginner mistakes and how they\'re punished, and read the coach\'s notes.']
+];
+
+/* ================= Game state ================= */
+const $=id=>document.getElementById(id);
+let G,P,POS,seen,view=0,playing=true,timer=null,busy=false,selSq=-1;
+
+function chooseOpening(w,b,forced){
+ if(forced&&forced!=='auto')return forced;
+ const both=PL[w].W.filter(x=>PL[b].B.includes(x));
+ const pool=both.length?both:[...PL[w].W,...PL[b].B];
+ return pool[Math.floor(Math.random()*pool.length)];
+}
+function newGame(){
+ clearTimeout(timer);
+ const w=$('selW').value,b=$('selB').value;
+ G={w,b,lw:+$('lvW').value,lb:+$('lvB').value,op:chooseOpening(w,b,$('selO').value),hist:[],over:null,book:true,planned:{},endplan:{}};
+ resetPos();view=0;playing=true;render();schedule();
+}
+function resetPos(){P=startPos();POS=[clone(P)];seen={[key(P)]:1}}
+function replay(){resetPos();for(const h of G.hist){const m=legal(P).find(x=>uci(x)===h.u);make(P,m);POS.push(clone(P));const k=key(P);seen[k]=(seen[k]||0)+1}}
+
+function insufficient(P){const ps=P.b.filter(p=>p&&lo(p)!=='k');if(!ps.length)return true;if(ps.length===1&&'nb'.includes(lo(ps[0])))return true;return false}
+
+function step(){
+ if(G.over||busy)return;busy=true;render();
+ setTimeout(()=>{
+  const side=P.t,pl=PL[G[side]],ply=G.hist.length;
+  const lv=lvOf(side),play=think(P,pl.w,lv,seen);
+  // judge moves with a deeper look than weak players use, so the coach can spot their mistakes
+  const res=lv.d<3?think(P,pl.w,{d:3,t:0,bl:0,ms:700},seen):play;
+  let m=null,book=null;const line=OP[G.op].m;
+  if(G.book&&ply<line.length){const [bu,txt,cc]=line[ply];const o=res.list.find(o=>uci(o.m)===bu);if(o){m=o.m;book={txt,cc}}}
+  if(!m){m=play.pick;G.book=false}
+  m=res.list.find(o=>uci(o.m)===uci(m)).m;
+  const ls=legal(P),s=san(P,m,ls);
+  // look ahead at the expected reply
+  const u=make(P,m);const r2=legal(P).length?think(P,PL[G[other(side)]].w,{d:3,t:0,bl:0,ms:300},null):null;
+  const exp=r2?r2.list[0].m:null;const expSan=exp?san(P,exp,legal(P)):'';unmake(P,u);
+  const prevH=G.hist[ply-1];
+  const c=explain(P,m,res,book,prevH,ls,exp);
+  if(!book&&!G.planned[side]){G.planned[side]=1;c.plan=pl.plan}
+  const chosen=res.list.find(o=>o.m===m).s;
+  make(P,m);POS.push(clone(P));const k=key(P);seen[k]=(seen[k]||0)+1;
+  if(phaseOf(P)<=8&&!G.endplan[side]&&!c.plan){G.endplan[side]=1;c.plan=ENDPLAN}
+  if(exp)c.arrows.push([exp.f,exp.t,'exp']);
+  const ev=side==='w'?chosen:-chosen;
+  G.hist.push({u:uci(m),san:s,side,f:m.f,t:m.t,x:m.x,c,ev,exp:expSan,book:!!book});
+  // game end
+  const rep=legal(P);
+  if(!rep.length){if(inCheck(P,P.t))G.over={res:side==='w'?'1-0':'0-1',txt:`${pl.name} wins by checkmate.`,why:'The losing king was attacked and had no way out.'};
+   else{G.over={res:'½-½',txt:'Draw by stalemate.',why:'The side to move had no legal move but wasn\'t in check. That counts as a draw, which is why the winning side must be careful near the end.'};c.concepts.push('draw')}}
+  else if(seen[k]>=3){G.over={res:'½-½',txt:'Draw by repetition.',why:'The same position appeared three times. Neither player could find a way to make progress without taking a risk.'};c.concepts.push('draw')}
+  else if(P.h>=100){G.over={res:'½-½',txt:'Draw by the 50-move rule.',why:'Fifty moves each passed without a capture or a pawn move.'};c.concepts.push('draw')}
+  else if(insufficient(P)){G.over={res:'½-½',txt:'Draw: not enough material.',why:'Neither side has enough pieces left to force checkmate.'};c.concepts.push('draw')}
+  else if(G.hist.length>=300){G.over={res:'½-½',txt:'Draw agreed.',why:'After 150 moves each, the players agree to call it a day.'}}
+  busy=false;if(view===G.hist.length-1)view=G.hist.length;render(true);schedule();
+ },40);
+}
+function schedule(){
+ clearTimeout(timer);const bar=$('timer').firstElementChild;bar.style.transition='none';bar.style.width='0';
+ if(!playing||busy)return;
+ if(view>=G.hist.length&&G.over)return;
+ const delay=G.hist.length===0&&view===0?2500:+$('spd').value;
+ void bar.offsetWidth;bar.style.transition=`width ${delay}ms linear`;bar.style.width='100%';
+ timer=setTimeout(()=>{if(view<G.hist.length){view++;render(true);schedule()}else step()},delay);
+}
+
+/* ================= Rendering ================= */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const board=$('board');
+board.innerHTML=Array.from({length:64},(_,i)=>{const r=i>>3,c=i&7;
+ return `<div class="sq${(r+c)%2?' d':''}" data-i="${i}">${r===7?`<span class="c fl">${FILES[c]}</span>`:''}${c===0?`<span class="c rk">${8-r}</span>`:''}</div>`}).join('')+'<svg id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>';
+const SQ=[...board.querySelectorAll('.sq')];
+const AR=$('arrows');
+
+function drawArrows(list){let h='';
+ for(const [f,t,k] of list){const x1=(f&7)+.5,y1=(f>>3)+.5,x2=(t&7)+.5,y2=(t>>3)+.5,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+  const hx=x2-ux*.34,hy=y2-uy*.34,col=k==='hot'?'var(--hot)':k==='exp'?'var(--exp)':k==='best'?'var(--best)':'var(--acc)';
+  h+=`<line x1="${x1+ux*.22}" y1="${y1+uy*.22}" x2="${hx}" y2="${hy}" style="stroke:${col}" stroke-width="${k==='acc'?.17:.12}" stroke-linecap="round" ${k==='exp'||k==='best'?'stroke-dasharray=".22 .18"':''} opacity=".85"/><polygon points="${x2},${y2} ${hx-uy*.22},${hy+ux*.22} ${hx+uy*.22},${hy-ux*.22}" style="fill:${col}" opacity=".85"/>`}
+ AR.innerHTML=h}
+
+function capInfo(Q,col){const start={p:8,n:2,b:2,r:2,q:1};const have={p:0,n:0,b:0,r:0,q:0};
+ for(const p of Q.b)if(p&&colr(p)===other(col)&&lo(p)!=='k')have[lo(p)]++;
+ let g='';for(const t of'qrbnp')for(let i=have[t];i<start[t];i++)g+=GLY[t];return g}
+function playerHTML(col,Q){const pl=PL[G[col]],cap=capInfo(Q,col);const d=Math.round((matCount(Q,col)-matCount(Q,other(col)))/100);
+ return `<div class="av" style="background:${pl.col}">${pl.name[0]}</div><div><b>${pl.name} · ${col==='w'?'White':'Black'}</b><small>${pl.style} · about ${(col==='w'?G.lw:G.lb)||1600}</small><span class="think">Thinking…</span></div><div class="cap" title="Pieces captured">${cap}${d>0?`<em>+${d}</em>`:''}</div>`}
+
+function render(anim){
+ const Q=POS[view],h=G.hist[view-1];
+ // board
+ const last=h?[h.f,h.t]:[];const chk=inCheck(Q,Q.t)?kingOf(Q,Q.t):-1;
+ SQ.forEach((el,i)=>{const p=Q.b[i];el.classList.toggle('hl',last.includes(i));el.classList.toggle('chk',i===chk);el.classList.remove('dot','cp','sel');
+  const old=el.querySelector('.pc');if(old)old.remove();
+  if(p){const s=document.createElement('span');s.className='pc '+colr(p);s.textContent=GLY[lo(p)]+'\uFE0E';el.appendChild(s)}});
+ selSq=-1;
+ if(anim&&h&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const pc=SQ[h.t].querySelector('.pc');
+  if(pc){const dx=((h.f&7)-(h.t&7))*100,dy=((h.f>>3)-(h.t>>3))*100;pc.style.transform=`translate(${dx/8}cqw,${dy/8}cqw)`;
+   void pc.offsetWidth;pc.classList.add('mv');pc.style.transform=''}}
+ drawArrows(h?h.c.arrows:[]);
+ // players
+ $('pTop').innerHTML=playerHTML('b',Q);$('pBot').innerHTML=playerHTML('w',Q);
+ const mover=Q.t;for(const [id,col] of[['pTop','b'],['pBot','w']]){$(id).classList.toggle('on',mover===col&&!(G.over&&view===G.hist.length));$(id).classList.toggle('busy',busy&&P.t===col)}
+ // eval
+ const ev=h?h.ev:0;const pct=Math.abs(ev)>MATE-1000?(ev>0?100:0):50+Math.max(-46,Math.min(46,ev/14));
+ $('evalfill').style.height=pct+'%';
+ $('evaltext').innerHTML=h?`<b>${Math.abs(ev)>MATE-1000?'Mate':(ev>=0?'+':'−')+(Math.abs(ev)/100).toFixed(1)}</b> · ${esc(evalWords(ev))}`:'Evaluation: even. Positive numbers mean White is better, measured in pawns.';
+ // commentary card
+ const W=PL[G.w],B=PL[G.b],O=OP[G.op];
+ if(!h){
+  $('who').innerHTML=`<div class="av" style="background:${W.col}">${W.name[0]}</div><span>${W.name} vs ${B.name}</span>`;
+  $('tag').innerHTML=`Opening: <a href="#op-${G.op}">${esc(O.name)}</a>`;
+  $('head').textContent='Ready when you are';
+  $('lines').innerHTML=[`<b>${W.name}</b> (White, moves first, playing at about ${G.lw||1600}) ${W.blurb}.`,`<b>${B.name}</b> (Black, playing at about ${G.lb||1600}) ${B.blurb}.`,`They'll start with the ${O.name}, ${O.blurb}`,
+   `After every move, the player who made it explains their thinking. The teal arrow is the move just played, red arrows are threats, and the dashed blue arrow is the reply they expect.`].map(x=>`<p>${x}</p>`).join('');
+  $('plan').style.display='none';$('coach').style.display='none';$('altbox').style.display='none';$('expect').textContent='';$('chips').innerHTML='';
+ }else{
+  const pl=PL[G[h.side]],n=Math.ceil(view/2);
+  $('who').innerHTML=`<div class="av" style="background:${pl.col}">${pl.name[0]}</div><span><b style="color:var(--ink)">${pl.name}</b> · move ${n}${h.side==='w'?'':' for Black'}</span>`;
+  $('tag').innerHTML=h.book?`Opening book · <a href="#op-${G.op}">${esc(O.name)}</a>`:phaseOf(POS[view])<=8?'Endgame':view<20?'Opening':'Middlegame';
+  $('head').innerHTML=`<span class="mv">${esc(h.san)}</span> · ${esc(h.c.head)}`;
+  $('lines').innerHTML=h.c.lines.map(x=>`<p>${esc(x)}</p>`).join('');
+  $('plan').style.display=h.c.plan?'block':'none';$('plan').textContent=h.c.plan||'';
+  $('coach').style.display=h.c.coach?'block':'none';$('coach').innerHTML=h.c.coach?`<b>Coach's note.</b> ${esc(h.c.coach)} The gold dashed arrow shows the better move.`:'';
+  $('altbox').style.display='block';
+  $('alts').innerHTML=h.c.alts.map(a=>`<div class="alt${a.me?' me':''}"><span class="an">${esc(a.san)}</span><span class="ab"><i style="width:${Math.max(6,100-Math.min(a.d,800)/8.5)}%"></i></span><span class="aw">${a.me?(a.d<=15?'my choice':'my choice, '+verdict(a.d)):verdict(a.d)}</span>${a.why&&!a.me?`<span class="why">${esc(a.why)}</span>`:''}</div>`).join('');
+  $('expect').innerHTML=h.exp&&!(G.over&&view===G.hist.length)?`I expect ${esc(PL[G[other(h.side)]].name)} to answer <b>${esc(h.exp)}</b>.`:'';
+  $('chips').innerHTML=h.c.concepts.map(c=>`<button class="chip" data-c="${c}">${GLN[c]}</button>`).join('');
+ }
+ $('overbox').innerHTML=G.over&&view===G.hist.length?`<div class="over"><b>${G.over.res} · ${esc(G.over.txt)}</b>${esc(G.over.why)} <p style="margin:.6em 0 0">Pick new players or an opening above and press New game, or step back through the moves to review.</p></div>`:'';
+ // log
+ $('log').innerHTML=G.hist.map((x,i)=>`<li><button data-v="${i+1}" class="${i+1===view?'cur':''}"><span class="n">${x.side==='w'?(i/2+1)+'.':Math.ceil(i/2)+'…'}</span><span class="s">${esc(x.san)}</span><span class="h">${esc(x.c.head)}</span></button></li>`).join('');
+ const LG=$('log'),cur=LG.querySelector('.cur');if(cur)LG.scrollTop=cur.offsetTop-LG.clientHeight/2;
+ // glossary counts
+ const cnt={};for(let i=0;i<view;i++)for(const c of G.hist[i].c.concepts)cnt[c]=(cnt[c]||0)+1;
+ for(const [id] of GL){const el=$('g-'+id);el.classList.toggle('seen',!!cnt[id]);el.querySelector('.ct').textContent=cnt[id]?`seen ${cnt[id]}×`:''}
+ // controls
+ $('back').disabled=view===0;$('next').disabled=busy||(view>=G.hist.length&&!!G.over);
+ $('play').textContent=playing?'Pause':'Play';
+ $('tip').innerHTML='Tap any piece to see where it can move. Arrow keys step through moves; space pauses.';
+}
+function evalWords(ev){if(Math.abs(ev)>MATE-1000)return `${ev>0?'White':'Black'} has a forced checkmate.`;
+ const a=Math.abs(ev)/100,s=ev>0?'White':'Black';
+ if(a<.3)return 'The position is about equal.';if(a<1)return `${s} is slightly better.`;
+ if(a<2.5)return `${s} is clearly better, by about ${a.toFixed(1)} pawns' worth.`;if(a<6)return `${s} is winning.`;return `${s} is completely winning.`}
+
+/* ================= Interaction ================= */
+const MOVE_TXT={k:'moves one square in any direction',q:'slides any distance in straight lines and diagonals',r:'slides any distance up, down, left or right',b:'slides any distance diagonally',n:'jumps in an L shape, over anything in the way',p:'moves straight forward and captures diagonally'};
+board.addEventListener('click',e=>{const el=e.target.closest('.sq');if(!el)return;const i=+el.dataset.i,Q=POS[view],p=Q.b[i];
+ SQ.forEach(s=>s.classList.remove('dot','cp','sel'));
+ if(!p||i===selSq){selSq=-1;$('tip').innerHTML='Tap any piece to see where it can move.';return}
+ selSq=i;const T=clone(Q);T.t=colr(p);const ms=legal(T).filter(m=>m.f===i);
+ el.classList.add('sel');ms.forEach(m=>{SQ[m.t].classList.add('dot');if(m.x)SQ[m.t].classList.add('cp')});
+ const ds=[...new Set(ms.map(m=>sqn(m.t)))];
+ $('tip').innerHTML=`<b>${colr(p)==='w'?'White':'Black'} ${NAME[lo(p)]} on ${sqn(i)}</b> ${MOVE_TXT[lo(p)]}. ${ds.length?`Right now it can go to ${andList(ds)}.`:'Right now it has no legal moves.'}`;
+});
+$('back').onclick=()=>{playing=false;if(view>0)view--;render();schedule()};
+$('next').onclick=()=>{playing=false;if(view<G.hist.length){view++;render(true);schedule()}else if(!G.over){view=G.hist.length;step()}};
+$('play').onclick=()=>{playing=!playing;render();schedule()};
+$('spd').onchange=()=>schedule();
+$('go').onclick=newGame;
+$('log').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;playing=false;view=+b.dataset.v;render();schedule()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const el=$('g-'+b.dataset.c);el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)});
+addEventListener('keydown',e=>{if(e.target.closest('select,input'))return;
+ if(e.key==='ArrowLeft'){e.preventDefault();$('back').click()}else if(e.key==='ArrowRight'){e.preventDefault();if(!$('next').disabled)$('next').click()}
+ else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();$('play').click()}});
+
+/* ================= Setup ================= */
+const pOpts=Object.entries(PL).map(([k,v])=>`<option value="${k}">${v.name} · ${v.style.replace('The ','')}</option>`).join('');
+$('selW').innerHTML=pOpts;$('selB').innerHTML=pOpts;$('selW').value='tempo';$('selB').value='blaze';
+const lOpts=Object.entries(LV).map(([k,v])=>`<option value="${k}">About ${k} · ${v.name}</option>`).join('');
+$('lvW').innerHTML=lOpts;$('lvB').innerHTML=lOpts;$('lvW').value='1400';$('lvB').value='1400';
+for(const [id,k] of[['lvW','lw'],['lvB','lb']])$(id).onchange=()=>{G[k]=+$(id).value;render()};
+const grp=[['e2e4','Starting 1.e4'],['d2d4','Starting 1.d4'],['','Other first moves']];
+$('selO').innerHTML='<option value="auto">Their favourite</option>'+grp.map(([f,lab])=>`<optgroup label="${lab}">`+Object.entries(OP).filter(([,v])=>f?v.m[0][0]===f:!['e2e4','d2d4'].includes(v.m[0][0])).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')+'</optgroup>').join('');
+$('pcs').innerHTML=PIECES.map(([t,n,v,d])=>`<div class="pk"><div class="g">${GLY[t]}\uFE0E</div><b>${n}</b><span class="v">${v}</span><p>${d}</p></div>`).join('');
+$('gloss').innerHTML=GL.map(([id,n,d])=>`<div class="gc" id="g-${id}"><span class="ct"></span><b>${n}</b><p>${d}</p></div>`).join('');
+
+// opening guide cards
+const OSAN={};for(const [k,v] of Object.entries(OP)){const Q=startPos();let t='';v.m.forEach(([u],i)=>{const ls=legal(Q),m=ls.find(x=>uci(x)===u);t+=(i%2?'':`${i/2+1}.`)+san(Q,m,ls)+' ';make(Q,m)});OSAN[k]=t.trim()}
+const FIRST=k=>OP[k].m[0][0]==='e2e4'?'e4':OP[k].m[0][0]==='d2d4'?'d4':'other';
+const byPl=k=>Object.values(PL).flatMap(p=>[...(p.W.includes(k)?[`${p.name} as White`]:[]),...(p.B.includes(k)?[`${p.name} as Black`]:[])]);
+const FILT=[['all','All'],['e4','Starting 1.e4'],['d4','Starting 1.d4'],['other','Other first moves'],['easy','Beginner friendly'],['gambit','Gambits'],['sharp','Sharp']];
+let ofil='all';
+const okeys=Object.keys(OP).sort((a,b)=>OP[a].name.localeCompare(OP[b].name));
+$('ogrid').innerHTML=okeys.map(k=>{const o=OP[k],g=OG[k],cls=g.lv==='Beginner friendly'?'lv1':g.lv==='Sharp'?'lv3':'';
+ return `<article class="oc" id="op-${k}"><h3>${esc(o.name)}</h3><div class="ot"><span class="${cls}">${g.lv}</span><span>${g.ty}</span></div>
+ <div class="om">${esc(OSAN[k])}</div><p>${esc(g.idea)}</p>
+ <dl><div><dt>White's plan</dt><dd>${esc(g.w)}</dd></div><div><dt>Black's plan</dt><dd>${esc(g.b)}</dd></div><div class="warn"><dt>Watch out for</dt><dd>${esc(g.trap)}</dd></div></dl>
+ <span class="by">${byPl(k).length?'Favourite of '+esc(andList(byPl(k))):''}</span>
+ <button class="primary" data-op="${k}">Watch this opening</button></article>`}).join('');
+$('ofb').innerHTML=FILT.map(([k,l])=>`<button data-f="${k}" aria-pressed="${k==='all'}">${l}</button>`).join('');
+function filterOps(){const q=$('oq').value.trim().toLowerCase();let n=0;
+ for(const k of okeys){const o=OP[k],g=OG[k];
+  const hit=(ofil==='all'||ofil===FIRST(k)||(ofil==='easy'&&g.lv==='Beginner friendly')||(ofil==='gambit'&&g.ty==='Gambit')||(ofil==='sharp'&&g.lv==='Sharp'))&&
+   (!q||[o.name,g.idea,g.w,g.b,g.trap,g.ty,g.lv,OSAN[k]].join(' ').toLowerCase().includes(q));
+  $('op-'+k).hidden=!hit;if(hit)n++}
+ $('ocount').textContent=n===okeys.length?`${n} openings`:`Showing ${n} of ${okeys.length} openings`}
+$('oq').addEventListener('input',filterOps);
+$('ofb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ofil=b.dataset.f;$('ofb').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));filterOps()});
+$('ogrid').addEventListener('click',e=>{const b=e.target.closest('button[data-op]');if(!b)return;$('selO').value=b.dataset.op;newGame();$('board-view').scrollIntoView({behavior:'smooth'})});
+filterOps();
+$('faqs').innerHTML=FAQ.map(([q,a])=>`<div><h3>${esc(q)}</h3><p>${esc(a)}</p></div>`).join('');
+addEventListener('claude:export',e=>e.detail.setRows('#ogrid',okeys.map(k=>({Opening:OP[k].name,Moves:OSAN[k],Level:OG[k].lv,Style:OG[k].ty,Idea:OG[k].idea,"White's plan":OG[k].w,"Black's plan":OG[k].b,'Watch out for':OG[k].trap}))));
+
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({sel:{w:$('selW').value,b:$('selB').value,o:$('selO').value,s:$('spd').value,lw:$('lvW').value,lb:$('lvB').value},G,view}));
+function start(d){
+ if(d&&d.G&&d.G.hist){try{const s=d.sel||{};for(const [id,v] of[['selW',s.w],['selB',s.b],['selO',s.o],['spd',s.s],['lvW',s.lw],['lvB',s.lb]])if(v)$(id).value=v;
+  G=d.G;replay();view=Math.min(d.view||0,G.hist.length);playing=false;render();schedule();return}catch(e){}}
+ newGame();
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
+</body>
+</html>

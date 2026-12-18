@@ -1,0 +1,79 @@
+// Offline helper for every game on this site.
+// Online: always fetches the newest files (and saves a copy).
+// Offline: serves the saved copy, so games work without internet.
+const CACHE = 'games-v1';
+const PRECACHE = [
+  "./",
+  "chess/",
+  "chess/icons/icon-180.png",
+  "chess/icons/icon-192.png",
+  "chess/icons/icon-512.png",
+  "chess/index.html",
+  "chess/manifest.webmanifest",
+  "nfl-sim/",
+  "nfl-sim/css/style.css",
+  "nfl-sim/icons/icon-180.png",
+  "nfl-sim/icons/icon-192.png",
+  "nfl-sim/icons/icon-512.png",
+  "nfl-sim/index.html",
+  "nfl-sim/js/ai.js",
+  "nfl-sim/js/data_rosters.js",
+  "nfl-sim/js/data_teams.js",
+  "nfl-sim/js/draft.js",
+  "nfl-sim/js/gamesim.js",
+  "nfl-sim/js/league.js",
+  "nfl-sim/js/players.js",
+  "nfl-sim/js/save.js",
+  "nfl-sim/js/schedule.js",
+  "nfl-sim/js/staff.js",
+  "nfl-sim/js/story.js",
+  "nfl-sim/js/ui.js",
+  "nfl-sim/js/util.js",
+  "nfl-sim/manifest.webmanifest",
+  "skyward/",
+  "skyward/css/style.css",
+  "skyward/icons/icon-180.png",
+  "skyward/icons/icon-192.png",
+  "skyward/icons/icon-512.png",
+  "skyward/index.html",
+  "skyward/js/game.js",
+  "skyward/manifest.webmanifest",
+  "index.html"
+];
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c =>
+    Promise.all(PRECACHE.map(u => c.add(u).catch(() => {})))
+  ).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const mine = url.origin === location.origin;
+  if (!mine && !FONT_HOSTS.includes(url.hostname)) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const net = fetch(req).then(res => {
+      if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+      return res;
+    });
+    try {
+      // wait up to 5 seconds for the network before falling back to the saved copy
+      return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000))]);
+    } catch (err) {
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      if (req.mode === 'navigate') {
+        const page = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname + '/index.html';
+        const saved = (await cache.match(page)) || (await cache.match('/index.html'));
+        if (saved) return saved;
+      }
+      return net.catch(() => Response.error());
+    }
+  })());
+});

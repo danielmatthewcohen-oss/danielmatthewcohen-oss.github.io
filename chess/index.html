@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess, explained</title>
-<meta name="claude:search" content="A self-playing chess board where two computer players with different personalities and openings play full games against each other and explain every move in plain language. Set each player's rating from about 600 to 1800 and pick from 28 openings, each explained in an opening guide with plans and traps, plus a coaching FAQ. Watch, pause, step back and forward, get coach's notes on mistakes, see the moves each player considered, and read about the chess ideas each move shows. Like an engine match with a built-in teacher, for learning chess from scratch.">
+<meta name="claude:search" content="A self-playing chess board where two computer players with different personalities and openings play full games against each other and explain every move in plain language. Set each player's rating from about 600 to 1800 and pick from 28 openings, each explained in an opening guide with plans and traps, plus a coaching FAQ. Watch, pause, step back and forward, get coach's notes on mistakes, see the line each player expects and play it out on the board, read a game review with accuracy and a winning-chances chart, see the moves each player considered, and read about the chess ideas each move shows. Like an engine match with a built-in teacher, for learning chess from scratch.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Chess">
 <meta name="theme-color" content="#5a1621">
@@ -83,15 +83,43 @@ main.in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:cl
 #coach b{color:light-dark(#8a5a00,#ffc94d)}
 #plan{border-left:4px solid var(--acc);padding:6px 0 6px 14px;margin:6px 0 14px;font-weight:500;display:none}
 h3{font-size:15px;margin:18px 0 8px}
-.alt{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.alt{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;padding:3px 0}
 .alt .an{font-weight:700}
 .alt .ab{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
 .alt .ab i{display:block;height:100%;background:var(--mute);border-radius:6px}
 .alt.me .ab i{background:var(--acc)}
 .alt .aw{color:var(--mute);font-size:13px;text-align:right}
 .alt .why{grid-column:2/4;color:var(--mute);font-size:13px;margin-top:-4px}
-#expect{margin:14px 0 0;font-size:15px}
-#expect b{color:var(--exp)}
+.fine{font-size:13px;color:var(--mute);margin:6px 0 0}
+#crit{display:none;margin:6px 0 10px;padding:10px 14px;border-radius:12px;background:var(--band);color:var(--bandink);font-size:15px}
+#crit b{display:block;font-size:13px;opacity:.85}
+#why{display:none;margin:0 0 .7em;padding-left:14px;border-left:4px solid var(--mute);font-size:15px}
+#why b{display:block;font-size:13px;color:var(--mute)}
+#ahead{display:none;margin-top:16px}
+.pvl{font:600 14px/1.6 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px;overflow-wrap:anywhere}
+.pvl span{white-space:nowrap}.pvl span:first-child{color:var(--acc)}
+#aplan{margin:0 0 10px;font-size:15px}
+#aplan b{color:var(--exp)}
+#pvbtn[aria-pressed=true]{background:var(--exp);color:#fff}
+.alt .ap{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-width:3.4em}
+.lg{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--band);color:var(--bandink);margin-right:6px}
+.an-Inaccuracy{color:#c99000}.an-Mistake{color:#e0701f}.an-Blunder{color:var(--hot)}
+.review h2{font:700 clamp(26px,3.4vw,38px)/1.1 Fraunces,Georgia,serif;margin:0 0 6px}
+.review .sub{margin:0 0 16px;color:var(--mute)}
+.rvp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.rc{border:1px solid var(--line);border-radius:16px;padding:16px}
+.rc .top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.rc .acc{margin-left:auto;text-align:right}
+.rc .acc b{display:block;font:700 34px/1 Fraunces,Georgia,serif}
+.rc .acc small{color:var(--mute);font-size:13px}
+.cr{display:grid;grid-template-columns:6.5em minmax(0,1fr) 2em;gap:10px;align-items:center;font-size:14px;padding:2px 0}
+.cr .ab{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.cr .ab i{display:block;height:100%}
+.cr span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.rvg{border-radius:12px;overflow:hidden;background:#2a201c;cursor:pointer}
+#rvg{display:block;width:100%;height:170px}
+#rvk{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#rvk button{width:100%;text-align:left;display:block;padding:12px 14px;border-radius:12px;font-weight:400;background:var(--panel);min-height:44px}
+#rvk b{font-weight:700}#rvk small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
 #chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chip{min-height:34px;padding:0 12px;border-radius:17px;font-size:14px;background:var(--bg);border:1px solid var(--line)}
 #timer{height:4px;background:var(--line);border-radius:2px;margin-top:16px;overflow:hidden}
@@ -101,7 +129,7 @@ h3{font-size:15px;margin:18px 0 8px}
 #evaltext{margin:14px 2px 0;font-size:15px}
 #evaltext b{font-variant-numeric:tabular-nums}
 #log{position:relative;list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto;border-top:1px solid var(--line)}
-#log button{width:100%;display:grid;grid-template-columns:3.2em 4.4em minmax(0,1fr);gap:8px;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:400;font-size:14px;min-height:40px;padding:0 6px;align-items:center}
+#log button{width:100%;display:grid;grid-template-columns:3.2em 5.2em minmax(0,1fr);gap:8px;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:400;font-size:14px;min-height:40px;padding:0 6px;align-items:center}
 #log button.cur{background:var(--panel)}
 #log .n{color:var(--mute)}#log .s{font-weight:700}#log .h{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .learn{background:var(--panel)}
@@ -158,7 +186,7 @@ h3{font-size:15px;margin:18px 0 8px}
    <h1>Chess, explained</h1>
    <p>Two computer players with different styles play each other. Every move, the player who made it tells you what they saw, what else they considered, and why.</p>
   </div>
-  <nav class="jump"><a href="#board-view">Board</a><a href="#openings">Opening guide</a><a href="#faq">Coaching FAQ</a><a href="#basics">Pieces and ideas</a></nav>
+  <nav class="jump"><a href="#board-view">Board</a><a href="#review">Game review</a><a href="#openings">Opening guide</a><a href="#faq">Coaching FAQ</a><a href="#basics">Pieces and ideas</a></nav>
   <div class="setup">
    <label class="f">White<select id="selW"></select></label>
    <label class="f">Black<select id="selB"></select></label>
@@ -196,12 +224,16 @@ h3{font-size:15px;margin:18px 0 8px}
   <article class="card" id="now">
    <div class="who" id="who"></div>
    <div class="tag" id="tag"></div>
+   <div id="crit"></div>
    <h2 id="head"></h2>
    <div id="lines"></div>
+   <p id="why"></p>
    <div id="plan"></div>
    <div id="coach"></div>
-   <div id="altbox"><h3>Moves I considered</h3><div id="alts"></div></div>
-   <p id="expect"></p>
+   <div id="altbox"><h3>Moves I considered · winning chances</h3><div id="alts"></div>
+    <p class="fine">Estimated chance of winning after each move, as this player sees it. Draws count as half.</p></div>
+   <div id="ahead"><h3 id="ahd">Looking ahead</h3><p class="pvl" id="aline"></p><p id="aplan"></p>
+    <button id="pvbtn">Play it out on the board</button></div>
    <div id="chips"></div>
    <div id="overbox"></div>
    <div id="timer"><i></i></div>
@@ -211,6 +243,19 @@ h3{font-size:15px;margin:18px 0 8px}
   <ol id="log"></ol>
  </section>
 </main>
+
+<section class="band review" id="review">
+ <div class="in">
+  <h2>Game review</h2>
+  <p class="sub" id="rvsub"></p>
+  <div class="rvp" id="rvp"></div>
+  <h3>Winning chances over the game</h3>
+  <p class="fine">White's chances on top, Black's below. Dots mark mistakes; tap the chart to jump to that move.</p>
+  <div class="rvg"><svg id="rvg" role="img" aria-label="White's winning chances, move by move"></svg></div>
+  <h3>Key moments</h3>
+  <ol id="rvk"></ol>
+ </div>
+</section>
 
 <section class="band guide" id="openings">
  <div class="in">
@@ -438,9 +483,9 @@ function think(P0,w,lv,seen){
  const best=list[0].s;let pick=list[0].m;
  if(Math.abs(best)<MATE-1000){
   const safe=list.filter(o=>o.s>-(MATE-1000));
-  if(lv.bl&&Math.random()<lv.bl&&safe.length>1)pick=safe[Math.floor(Math.random()*Math.min(8,safe.length))].m;
+  if(lv.bl&&Math.random()<lv.bl&&safe.length>1){pick=safe[Math.floor(Math.random()*Math.min(8,safe.length))].m;var blunder=true}
   else{const c=list.filter(o=>o.s>=best-w.tol-lv.t);pick=c[Math.floor(Math.random()**1.7*c.length)].m}}
- return{list,pick}}
+ return{list,pick,blunder:!!blunder}}
 const lvOf=side=>LV[(side==='w'?G.lw:G.lb)||1600];
 
 /* ================= Players & openings ================= */
@@ -836,20 +881,17 @@ function explain(P,m,res,book,prevH,ls,expect){
  const best=res.list[0].s,mine=res.list.find(o=>o.m===m);
  let top=res.list.slice(0,4);if(!top.includes(mine))top=[...top.slice(0,3),mine];
  const alts=top.map(o=>{let why='';if(o.m!==m){const u2=make(P,o.m);if(hanging(P,me).includes(o.m.t))why=`would leave my ${NAME[lo(o.m.p)]} unprotected`;unmake(P,u2)}
-  return{san:san(P,o.m,ls),d:best-o.s,me:o.m===m,why}});
- const gap=best-mine.s;let coach='';
- if(!book&&gap>5&&gap<=60&&!mate)lines.push(`${alts[0].san} scored a touch higher, but ${san(P,m,ls)} fits my style better.`);
- if(!book&&gap>60&&!mate&&best<MATE-1000){
-  coach=`This move is ${verdict(gap)}. ${alts[0].san} was better by about ${(Math.min(gap,2000)/100).toFixed(1)} pawns' worth.`;
-  if(meHang.includes(m.t)&&!m.x)coach+=` It leaves the ${pn} on ${sqn(m.t)} without enough protection.`;
-  else if(danger.length&&!danger.includes(m.f))coach+=` It ignores the threat to the ${NAME[lo(P.b[danger[0]])]} on ${sqn(danger[0])}.`;
-  else if(expect&&expect.x)coach+=` It lets the opponent take on ${sqn(expect.t)}.`;
-  coach+=' Lower-rated players make moves like this when they don\'t look far enough ahead.'}
- else if(!book&&best>=MATE-1000&&mine.s<MATE-1000)coach=`There was a forced checkmate here with ${alts[0].san}, and this move misses it.`;
+  return{san:san(P,o.m,ls),d:best-o.s,s:o.s,me:o.m===m,why}});
+ let coach='';const gap=best-mine.s;
+ // a short reason for the coach, used when the move turns out to be a mistake
+ let miss='';
+ if(meHang.includes(m.t)&&!m.x)miss=`It leaves the ${pn} on ${sqn(m.t)} without enough protection.`;
+ else if(danger.length&&!danger.includes(m.f))miss=`It ignores the threat to the ${NAME[lo(P.b[danger[0]])]} on ${sqn(danger[0])}.`;
+ else if(expect&&expect.x)miss=`It lets the opponent take on ${sqn(expect.t)}.`;
+ if(!book&&best>=MATE-1000&&mine.s<MATE-1000)coach=`There was a forced checkmate here with ${alts[0].san}, and this move misses it.`;
  if(!mate&&best>MATE-1000&&mine.s>MATE-1000){lines.push(`I can see a forced checkmate in ${Math.ceil((MATE-mine.s)/2)} move${Math.ceil((MATE-mine.s)/2)>1?'s':''}.`);C.add('mate')}
  if(best<-(MATE-1000)){lines.push(`I'm in deep trouble: I can see you have a forced checkmate. I'll make it as hard as I can.`);C.add('mate')}
- if(coach&&!book)arrows.push([res.list[0].m.f,res.list[0].m.t,'best']);
- return{head:head||'Making a move',lines,alts,concepts:[...C],arrows,coach};
+ return{head:head||'Making a move',lines,alts,concepts:[...C],arrows,coach,miss};
 }
 
 /* ================= Opening guide & FAQ ================= */
@@ -950,9 +992,52 @@ const FAQ=[
  ['How do I read notation like 1.e4 e5 2.Nf3?','Each square has a name: a file letter (a–h) and a rank number (1–8). The capital letter is the piece: K king, Q queen, R rook, B bishop, N knight. Pawns get no letter. x means a capture, + check, # checkmate, O-O castling short and O-O-O castling long. "2.Nf3" means White\'s second move: a knight to f3. The board in the game shows the square names along its edges.'],
  ['What should I do when my opponent plays something I don\'t know?','Fall back on the principles, and before every move ask three questions: What did their last move threaten? Are any of my pieces undefended? Can I attack something of theirs? That checklist does more for your results than any memorized line.'],
  ['Why do the computer players leave the opening book?','Each player follows the named opening for its known moves, then starts thinking for itself. The card switches from "Opening book" to "Opening" or "Middlegame", and each player says what its plan is once it\'s on its own.'],
- ['What does the evaluation number mean?','It estimates who\'s better, measured in pawns. +1.0 means White is ahead by about one pawn\'s worth, from material or from a better position. −2.5 means Black is clearly better. Anything between −0.3 and +0.3 is about equal.'],
+ ['What does the evaluation number mean?','It estimates who\'s better, measured in pawns. +1.0 means White is ahead by about one pawn\'s worth, from material or from a better position. −2.5 means Black is clearly better. Anything between −0.3 and +0.3 is about equal. The page also turns this into winning chances: 50% is even, and 75% means that side would score about three points out of four from here (a draw counts as half).'],
+ ['What do Inaccuracy, Mistake and Blunder mean?','The coach compares each move with the best one it found and measures how much it lowered that side\'s winning chances: up to 5% is fine, 5–10% is an inaccuracy (?!), 10–20% a mistake (?), and more than 20% a blunder (??). Accuracy in the game review is the average over all of a player\'s moves, leaving out book moves.'],
  ['How should I use this page to learn?','Pick an opening below and press "Watch this opening". Set the speed to Slow. Before each move, pause and guess what the player will do and why, then compare with the explanation. Set one side to a low rating to see typical beginner mistakes and how they\'re punished, and read the coach\'s notes.']
 ];
+
+/* ================= Look-ahead & review helpers ================= */
+// Estimated chance of winning (draws count as half) from a score in hundredths of a pawn.
+const winPct=cp=>50+50*(2/(1+Math.exp(-0.00368208*cp))-1);
+const pctS=cp=>Math.round(winPct(cp))+'%';
+const CLS=[['Best',2],['Good',5],['Inaccuracy',10],['Mistake',20],['Blunder',101]];
+const clsOf=drop=>CLS.find(([,t])=>drop<=t)[0];
+const MARK={Inaccuracy:'?!',Mistake:'?',Blunder:'??'};
+const accOf=drop=>Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*drop)-3.1669));
+const STYLE={blaze:'I prefer moves that keep the pressure on your king',sage:'I prefer the steadier option that keeps my position healthy',
+ tempo:'I prefer the natural, principled move',bastion:'I prefer keeping everything protected and waiting for my chance'};
+// Play a line forward: the given move, then each side's best reply as the engine sees it.
+function lineFrom(P0,first,n){
+ const Q=clone(P0),out=[];let mv=first;
+ for(let i=0;i<n&&mv;i++){const ls=legal(Q),mm=ls.find(x=>uci(x)===uci(mv));if(!mm)break;
+  out.push({u:uci(mm),san:san(Q,mm,ls),side:Q.t,f:mm.f,t:mm.t,x:mm.x,p:mm.p,pr:mm.pr});make(Q,mm);
+  if(i===n-1||!legal(Q).length)break;
+  mv=think(Q,PL[G[Q.t]].w,{d:3,t:0,bl:0,ms:120},null).list[0].m}
+ return out}
+function fmtLine(arr,ply){return arr.map((x,i)=>{const p=ply+i;return (p%2===0?`${p/2+1}.`:i===0?`${Math.floor(p/2)+1}…`:'')+x.san}).join(' ')}
+// Describe what happens over a line, from the point of view of `me`.
+function sumLine(P0,line,me,B){
+ // B: the position to measure material from (before the opponent's last move, so a recapture isn't counted as a win)
+ const Q=clone(P0),R=B||P0,m0=matCount(R,me)-matCount(R,other(me)),moved={};let checks=0,promo=false,caps=0;
+ for(const x of line){const mm=legal(Q).find(y=>uci(y)===x.u);if(!mm)break;if(x.x)caps++;if(x.pr&&x.side===me)promo=true;make(Q,mm);
+  if(x.side===me&&inCheck(Q,Q.t))checks++;if(x.side===me&&!'pk'.includes(lo(x.p)))moved[NAME[lo(x.p)]]=x.t}
+ const end=!legal(Q).length&&inCheck(Q,Q.t);
+ return{d:(matCount(Q,me)-matCount(Q,other(me)))-m0,checks,promo,caps,moved,mate:end&&Q.t!==me,mated:end&&Q.t===me}}
+// Sentences about a line. With a name, it's written about that player (for the coach) instead of "I".
+function planText(sm,nm,on){
+ const I=nm||'I',my=nm?nm+"'s":'my',your=on?on+"'s":'your',v=nm?'s':'';
+ if(sm.mate)return 'It ends in checkmate.';if(sm.mated)return `It ends with ${my} own king getting checkmated.`;
+ const out=[],r=Math.max(1,Math.round(Math.abs(sm.d)/100)),pw=r===1?"1 pawn's worth":`${r} pawns' worth`;
+ if(sm.d>=80)out.push(`${I} come${v} out about ${pw} ahead`);
+ else if(sm.d<=-80)out.push(`${I} end${v} up about ${pw} down`);
+ else if(sm.caps>=2)out.push('pieces get traded and material stays about level');
+ if(sm.checks>=2)out.push(`${I} keep${v} ${your} king busy with checks`);
+ if(sm.promo)out.push(`a pawn of ${nm?nm+"'s":'mine'} becomes a queen`);
+ const dest=Object.entries(sm.moved).slice(0,2).map(([n,t])=>`${my} ${n} to ${sqn(t)}`);
+ if(dest.length)out.push(`the idea is to bring ${andList(dest)}`);
+ if(!out.length)out.push("it's a quiet line where both sides improve their pieces");
+ return out.map(x=>x[0].toUpperCase()+x.slice(1)).join('. ')+'.'}
 
 /* ================= Game state ================= */
 const $=id=>document.getElementById(id);
@@ -986,19 +1071,50 @@ function step(){
   if(G.book&&ply<line.length){const [bu,txt,cc]=line[ply];const o=res.list.find(o=>uci(o.m)===bu);if(o){m=o.m;book={txt,cc}}}
   if(!m){m=play.pick;G.book=false}
   m=res.list.find(o=>uci(o.m)===uci(m)).m;
-  const ls=legal(P),s=san(P,m,ls);
-  // look ahead at the expected reply
-  const u=make(P,m);const r2=legal(P).length?think(P,PL[G[other(side)]].w,{d:3,t:0,bl:0,ms:300},null):null;
-  const exp=r2?r2.list[0].m:null;const expSan=exp?san(P,exp,legal(P)):'';unmake(P,u);
-  const prevH=G.hist[ply-1];
+  const ls=legal(P),s=san(P,m,ls),prevH=G.hist[ply-1];
+  const bestO=res.list[0],chosen=res.list.find(o=>o.m===m).s;
+  const drop=Math.max(0,winPct(bestO.s)-winPct(chosen)),cls=book?'Book':clsOf(drop);
+  // is this a critical moment?
+  let crit='';
+  if(!book){const b1=res.list[1];
+   if(bestO.s>MATE-1000)crit='There\'s a forced checkmate on the board.';
+   else if(bestO.s<-(MATE-1000))crit='I\'m facing a forced checkmate, so every move matters.';
+   else if(prevH&&prevH.q&&prevH.q.drop>=10)crit=`${PL[G[other(side)]].name}'s last move was a mistake. This is the moment to punish it.`;
+   else if(b1&&winPct(bestO.s)-winPct(b1.s)>=12)crit='Only one move keeps my position on track here. Everything else loses ground.';
+   else if(drop>=20)crit='This is a turning point in the game.'}
+  // look ahead: the line both players expect (the opening book's own moves while in the book)
+  let look;
+  if(book){const rest=line.slice(ply,ply+7),Q=clone(P),arr=[];
+   for(const [bu] of rest){const l2=legal(Q),mm=l2.find(x=>uci(x)===bu);if(!mm)break;arr.push({u:bu,san:san(Q,mm,l2),side:Q.t,f:mm.f,t:mm.t,x:mm.x,p:mm.p,pr:mm.pr});make(Q,mm)}
+   look={line:arr,book:true,txt:arr.length>1?'This is how the opening usually continues. Both players know these moves by heart.':'That\'s the end of the book moves. From here both players think for themselves.'}}
+  else{const arr=lineFrom(P,m,crit?10:6);const sm=sumLine(P,arr,side,POS[ply-1]);
+   look={line:arr,txt:`If we both play what I think are the best moves: ${planText(sm)}`,chance:pctS(chosen)}}
+  const e1=look.line[1],exp=e1?{t:e1.t,x:e1.x,f:e1.f}:null,expSan=e1?e1.san:'';
   const c=explain(P,m,res,book,prevH,ls,exp);
   if(!book&&!G.planned[side]){G.planned[side]=1;c.plan=pl.plan}
-  const chosen=res.list.find(o=>o.m===m).s;
+  // justify a weaker move, and coach a real mistake
+  if(!book&&drop>2&&!c.coach){
+   const bestSan=san(P,bestO.m,ls),own=play.list.find(o=>uci(o.m)===uci(m)),ownGap=own?winPct(play.list[0].s)-winPct(own.s):0;
+   let why;
+   if(play.blunder)why=`Honestly, I didn't look carefully here. Players around ${G[side==='w'?'lw':'lb']||1600} sometimes play the first move that looks reasonable.`;
+   else if(drop<=5)why=`${bestSan} rates slightly higher (${pctS(bestO.s)} against ${pctS(chosen)}), but that's close, and ${STYLE[G[side]]}.`;
+   else if(lv.d<3&&ownGap<=4)why=`I only look about ${lv.d} move${lv.d>1?'s':''} deep (counting both sides). That far ahead, ${s} looked as good as anything else.`;
+   else if(lv.d<3||lv.t>=40)why=`At my level I'm not very precise. I could see ${bestSan} might be a little better, but ${s} looked close enough, and I don't calculate far enough ahead to see the difference.`;
+   else why=`${bestSan} scores higher, but ${STYLE[G[side]]}, so I took the risk.`;
+   c.why=why;
+   if(drop>10){const bl=lineFrom(P,bestO.m,5),bsm=sumLine(P,bl,side,POS[ply-1]),msm=sumLine(P,look.line,side,POS[ply-1]);
+    const nm=pl.name,on=PL[G[other(side)]].name;
+    c.coach=`${s} drops ${nm}'s winning chances from ${pctS(bestO.s)} to ${pctS(chosen)}. ${c.miss}`+
+     (look.line.length>1?` The likely follow-up is ${fmtLine(look.line,ply)}. ${planText(msm,nm,on)}`:'')+
+     ` Better was ${fmtLine(bl,ply)}. ${planText(bsm,nm,on)}`;
+    c.arrows.push([bestO.m.f,bestO.m.t,'best'])}
+  }
+  if(crit)c.crit=crit;
   make(P,m);POS.push(clone(P));const k=key(P);seen[k]=(seen[k]||0)+1;
   if(phaseOf(P)<=8&&!G.endplan[side]&&!c.plan){G.endplan[side]=1;c.plan=ENDPLAN}
   if(exp)c.arrows.push([exp.f,exp.t,'exp']);
   const ev=side==='w'?chosen:-chosen;
-  G.hist.push({u:uci(m),san:s,side,f:m.f,t:m.t,x:m.x,c,ev,exp:expSan,book:!!book});
+  G.hist.push({u:uci(m),san:s,side,f:m.f,t:m.t,x:m.x,c,ev,exp:expSan,book:!!book,look,q:{cls,drop:Math.round(drop*10)/10,acc:book?null:accOf(drop),best:book?'':san(POS[ply],bestO.m,legal(POS[ply]))}});
   // game end
   const rep=legal(P);
   if(!rep.length){if(inCheck(P,P.t))G.over={res:side==='w'?'1-0':'0-1',txt:`${pl.name} wins by checkmate.`,why:'The losing king was attacked and had no way out.'};
@@ -1039,9 +1155,7 @@ function capInfo(Q,col){const start={p:8,n:2,b:2,r:2,q:1};const have={p:0,n:0,b:
 function playerHTML(col,Q){const pl=PL[G[col]],cap=capInfo(Q,col);const d=Math.round((matCount(Q,col)-matCount(Q,other(col)))/100);
  return `<div class="av" style="background:${pl.col}">${pl.name[0]}</div><div><b>${pl.name} · ${col==='w'?'White':'Black'}</b><small>${pl.style} · about ${(col==='w'?G.lw:G.lb)||1600}</small><span class="think">Thinking…</span></div><div class="cap" title="Pieces captured">${cap}${d>0?`<em>+${d}</em>`:''}</div>`}
 
-function render(anim){
- const Q=POS[view],h=G.hist[view-1];
- // board
+function drawBoard(Q,h,arrows,anim){
  const last=h?[h.f,h.t]:[];const chk=inCheck(Q,Q.t)?kingOf(Q,Q.t):-1;
  SQ.forEach((el,i)=>{const p=Q.b[i];el.classList.toggle('hl',last.includes(i));el.classList.toggle('chk',i===chk);el.classList.remove('dot','cp','sel');
   const old=el.querySelector('.pc');if(old)old.remove();
@@ -1050,14 +1164,33 @@ function render(anim){
  if(anim&&h&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const pc=SQ[h.t].querySelector('.pc');
   if(pc){const dx=((h.f&7)-(h.t&7))*100,dy=((h.f>>3)-(h.t>>3))*100;pc.style.transform=`translate(${dx/8}cqw,${dy/8}cqw)`;
    void pc.offsetWidth;pc.classList.add('mv');pc.style.transform=''}}
- drawArrows(h?h.c.arrows:[]);
+ drawArrows(arrows);
+}
+// Preview: play the expected line forward on the board without changing the game.
+let PVW=null;
+function stopPreview(){if(!PVW)return;clearTimeout(PVW.t);PVW=null;$('pvbtn').setAttribute('aria-pressed','false');$('pvbtn').textContent='Play it out on the board';$('board').style.outline=''}
+function startPreview(){const h=G.hist[view-1];if(!h||!h.look||h.look.line.length<2)return;
+ playing=false;clearTimeout(timer);$('play').textContent='Play';
+ PVW={base:view,moves:h.look.line.slice(1),i:0,ply:view};$('pvbtn').setAttribute('aria-pressed','true');$('pvbtn').textContent='Back to the game';
+ $('board').style.outline='4px solid var(--exp)';pvStep()}
+function pvStep(){const Q=clone(POS[PVW.base]);let last=null;
+ for(let k=0;k<PVW.i;k++){const x=PVW.moves[k],mm=legal(Q).find(y=>uci(y)===x.u);if(!mm)break;make(Q,mm);last=x}
+ const nx=PVW.moves[PVW.i];drawBoard(Q,last,nx?[[nx.f,nx.t,'exp']]:[],!!last);
+ const done=PVW.i>=PVW.moves.length;
+ $('tip').innerHTML=`<b>Preview, not the real game.</b> ${last?`Played: ${esc(fmtLine([last],PVW.ply+PVW.i-1))}. `:'Starting position. '}${done?'That\'s the end of the line.':`Next: ${esc(fmtLine([nx],PVW.ply+PVW.i))}.`}`;
+ if(!done)PVW.t=setTimeout(()=>{if(PVW){PVW.i++;pvStep()}},1400)}
+
+function render(anim){
+ stopPreview();
+ const Q=POS[view],h=G.hist[view-1];
+ drawBoard(Q,h,h?h.c.arrows:[],anim);
  // players
  $('pTop').innerHTML=playerHTML('b',Q);$('pBot').innerHTML=playerHTML('w',Q);
  const mover=Q.t;for(const [id,col] of[['pTop','b'],['pBot','w']]){$(id).classList.toggle('on',mover===col&&!(G.over&&view===G.hist.length));$(id).classList.toggle('busy',busy&&P.t===col)}
  // eval
  const ev=h?h.ev:0;const pct=Math.abs(ev)>MATE-1000?(ev>0?100:0):50+Math.max(-46,Math.min(46,ev/14));
  $('evalfill').style.height=pct+'%';
- $('evaltext').innerHTML=h?`<b>${Math.abs(ev)>MATE-1000?'Mate':(ev>=0?'+':'−')+(Math.abs(ev)/100).toFixed(1)}</b> · ${esc(evalWords(ev))}`:'Evaluation: even. Positive numbers mean White is better, measured in pawns.';
+ $('evaltext').innerHTML=h?`<b>${Math.abs(ev)>MATE-1000?'Mate':(ev>=0?'+':'−')+(Math.abs(ev)/100).toFixed(1)}</b> · ${esc(evalWords(ev))} White's winning chances: <b>${pctS(ev)}</b>.`:'Evaluation: even. Positive numbers mean White is better, measured in pawns.';
  // commentary card
  const W=PL[G.w],B=PL[G.b],O=OP[G.op];
  if(!h){
@@ -1066,7 +1199,7 @@ function render(anim){
   $('head').textContent='Ready when you are';
   $('lines').innerHTML=[`<b>${W.name}</b> (White, moves first, playing at about ${G.lw||1600}) ${W.blurb}.`,`<b>${B.name}</b> (Black, playing at about ${G.lb||1600}) ${B.blurb}.`,`They'll start with the ${O.name}, ${O.blurb}`,
    `After every move, the player who made it explains their thinking. The teal arrow is the move just played, red arrows are threats, and the dashed blue arrow is the reply they expect.`].map(x=>`<p>${x}</p>`).join('');
-  $('plan').style.display='none';$('coach').style.display='none';$('altbox').style.display='none';$('expect').textContent='';$('chips').innerHTML='';
+  for(const id of['plan','coach','altbox','crit','why','ahead'])$(id).style.display='none';$('chips').innerHTML='';
  }else{
   const pl=PL[G[h.side]],n=Math.ceil(view/2);
   $('who').innerHTML=`<div class="av" style="background:${pl.col}">${pl.name[0]}</div><span><b style="color:var(--ink)">${pl.name}</b> · move ${n}${h.side==='w'?'':' for Black'}</span>`;
@@ -1074,24 +1207,61 @@ function render(anim){
   $('head').innerHTML=`<span class="mv">${esc(h.san)}</span> · ${esc(h.c.head)}`;
   $('lines').innerHTML=h.c.lines.map(x=>`<p>${esc(x)}</p>`).join('');
   $('plan').style.display=h.c.plan?'block':'none';$('plan').textContent=h.c.plan||'';
-  $('coach').style.display=h.c.coach?'block':'none';$('coach').innerHTML=h.c.coach?`<b>Coach's note.</b> ${esc(h.c.coach)} The gold dashed arrow shows the better move.`:'';
+  const q=h.q;
+  $('coach').style.display=h.c.coach?'block':'none';
+  $('coach').innerHTML=h.c.coach?`<b>Coach's note${q&&q.cls!=='Book'&&MARK[q.cls]?` · ${q.cls} (−${Math.round(q.drop)}%)`:''}.</b> ${esc(h.c.coach)}${h.c.arrows.some(a=>a[2]==='best')?' The gold dashed arrow shows the better move.':''}`:'';
+  $('crit').style.display=h.c.crit?'block':'none';$('crit').innerHTML=h.c.crit?`<b>Critical moment</b>${esc(h.c.crit)}`:'';
+  $('why').style.display=h.c.why?'block':'none';$('why').innerHTML=h.c.why?`<b>Why this move and not the top choice?</b>${esc(h.c.why)}`:'';
   $('altbox').style.display='block';
-  $('alts').innerHTML=h.c.alts.map(a=>`<div class="alt${a.me?' me':''}"><span class="an">${esc(a.san)}</span><span class="ab"><i style="width:${Math.max(6,100-Math.min(a.d,800)/8.5)}%"></i></span><span class="aw">${a.me?(a.d<=15?'my choice':'my choice, '+verdict(a.d)):verdict(a.d)}</span>${a.why&&!a.me?`<span class="why">${esc(a.why)}</span>`:''}</div>`).join('');
-  $('expect').innerHTML=h.exp&&!(G.over&&view===G.hist.length)?`I expect ${esc(PL[G[other(h.side)]].name)} to answer <b>${esc(h.exp)}</b>.`:'';
+  $('alts').innerHTML=h.c.alts.map(a=>{const s=a.s!=null?a.s:-a.d;const w=Math.round(winPct(s));
+   return `<div class="alt${a.me?' me':''}"><span class="an">${esc(a.san)}</span><span class="ab"><i style="width:${Math.max(3,w)}%"></i></span><span class="ap">${w}%</span>${a.me?'<span class="why">my choice</span>':a.why?`<span class="why">${esc(a.why)}</span>`:''}</div>`}).join('');
+  const lk=h.look,over=G.over&&view===G.hist.length;
+  $('ahead').style.display=lk&&lk.line.length>1&&!over?'block':'none';
+  if(lk&&lk.line.length>1){$('ahd').textContent=h.c.crit?'Looking ahead · the plan from here':'Looking ahead';
+   $('aline').innerHTML=fmtLine(lk.line,view-1).split(' ').map(t=>`<span>${esc(t)}</span>`).join(' ');
+   $('aplan').innerHTML=`${esc(lk.txt)}${lk.line[1]?` I expect ${esc(PL[G[other(h.side)]].name)} to answer <b>${esc(lk.line[1].san)}</b>.`:''}`}
   $('chips').innerHTML=h.c.concepts.map(c=>`<button class="chip" data-c="${c}">${GLN[c]}</button>`).join('');
  }
  $('overbox').innerHTML=G.over&&view===G.hist.length?`<div class="over"><b>${G.over.res} · ${esc(G.over.txt)}</b>${esc(G.over.why)} <p style="margin:.6em 0 0">Pick new players or an opening above and press New game, or step back through the moves to review.</p></div>`:'';
  // log
- $('log').innerHTML=G.hist.map((x,i)=>`<li><button data-v="${i+1}" class="${i+1===view?'cur':''}"><span class="n">${x.side==='w'?(i/2+1)+'.':Math.ceil(i/2)+'…'}</span><span class="s">${esc(x.san)}</span><span class="h">${esc(x.c.head)}</span></button></li>`).join('');
+ $('log').innerHTML=G.hist.map((x,i)=>`<li><button data-v="${i+1}" class="${i+1===view?'cur':''}"><span class="n">${x.side==='w'?(i/2+1)+'.':Math.ceil(i/2)+'…'}</span><span class="s">${esc(x.san)}${x.q&&MARK[x.q.cls]?`<span class="an-${x.q.cls}">${MARK[x.q.cls]}</span>`:''}</span><span class="h">${x.c.crit?'<span class="lg">Critical</span>':''}${esc(x.c.head)}</span></button></li>`).join('');
  const LG=$('log'),cur=LG.querySelector('.cur');if(cur)LG.scrollTop=cur.offsetTop-LG.clientHeight/2;
  // glossary counts
  const cnt={};for(let i=0;i<view;i++)for(const c of G.hist[i].c.concepts)cnt[c]=(cnt[c]||0)+1;
  for(const [id] of GL){const el=$('g-'+id);el.classList.toggle('seen',!!cnt[id]);el.querySelector('.ct').textContent=cnt[id]?`seen ${cnt[id]}×`:''}
+ renderReview();
  // controls
  $('back').disabled=view===0;$('next').disabled=busy||(view>=G.hist.length&&!!G.over);
  $('play').textContent=playing?'Pause':'Play';
  $('tip').innerHTML='Tap any piece to see where it can move. Arrow keys step through moves; space pauses.';
 }
+const CCOL={Best:'var(--acc)',Good:'#7fb8b0',Inaccuracy:'#d9a400',Mistake:'#e0701f',Blunder:'var(--hot)'};
+function renderReview(){
+ const H=G.hist,graded=H.filter(h=>h.q&&h.q.acc!=null);
+ const card=col=>{const pl=PL[G[col]],mv=graded.filter(h=>h.side===col);const acc=mv.length?Math.round(mv.reduce((a,h)=>a+h.q.acc,0)/mv.length):null;
+  const cnt=Object.fromEntries(CLS.map(([c])=>[c,mv.filter(h=>h.q.cls===c).length])),mx=Math.max(1,...Object.values(cnt));
+  return `<div class="rc"><div class="top"><div class="av" style="background:${pl.col}">${pl.name[0]}</div><div><b>${pl.name}</b><br><small style="color:var(--mute)">${col==='w'?'White':'Black'} · about ${(col==='w'?G.lw:G.lb)||1600}</small></div>
+   <div class="acc"><b>${acc==null?'–':acc+'%'}</b><small>accuracy</small></div></div>
+   ${CLS.map(([c])=>`<div class="cr"><span>${c}</span><span class="ab"><i style="width:${cnt[c]/mx*100}%;background:${CCOL[c]}"></i></span><span>${cnt[c]}</span></div>`).join('')}</div>`};
+ $('rvp').innerHTML=card('w')+card('b');
+ // turning point: the move with the biggest drop
+ let tp=null;H.forEach((h,i)=>{if(h.q&&!h.book&&(!tp||h.q.drop>H[tp].q.drop))tp=i});
+ $('rvsub').textContent=!graded.length?'The review fills in as the game is played. Accuracy measures how close each move was to the best one the coach found; book moves are not counted.':
+  `Accuracy measures how close each move was to the best one the coach found (book moves aren't counted).${tp!=null&&H[tp].q.drop>=10?` The biggest turning point was ${fmtLine([H[tp]],tp)}, which cost about ${Math.round(H[tp].q.drop)}% in winning chances.`:' No big mistakes so far.'}`;
+ // key moments
+ const km=H.map((h,i)=>({h,i})).filter(({h})=>h.c.crit||(h.q&&['Mistake','Blunder'].includes(h.q.cls)));
+ $('rvk').innerHTML=km.length?km.map(({h,i})=>`<li><button data-v="${i+1}"><b>${esc(fmtLine([h],i))}${h.q&&MARK[h.q.cls]?MARK[h.q.cls]:''}</b> · ${esc(PL[G[h.side]].name)}${h.q&&MARK[h.q.cls]?` · ${h.q.cls}, −${Math.round(h.q.drop)}%`:''}${h.c.crit?' · critical moment':''}
+  <small>${esc(h.q&&MARK[h.q.cls]&&h.q.best?`Better was ${h.q.best}. `:'')}${esc(h.c.crit||'')}</small></button></li>`).join(''):'<li class="fine">No mistakes or critical moments yet.</li>';
+ drawGraph()}
+function drawGraph(){const svg=$('rvg'),W=svg.clientWidth||600,Ht=170,H=G.hist,n=Math.max(H.length,20);
+ const x=i=>i/n*W,y=v=>Ht-(winPct(v)/100)*Ht;
+ const pts=[[0,Ht/2],...H.map((h,i)=>[x(i+1),y(h.ev)])];
+ let d=`M0,${Ht} `+pts.map(p=>`L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')+` L${pts[pts.length-1][0].toFixed(1)},${Ht} Z`;
+ const dots=H.map((h,i)=>h.q&&['Inaccuracy','Mistake','Blunder'].includes(h.q.cls)?`<circle cx="${x(i+1)}" cy="${y(h.ev)}" r="${h.q.cls==='Inaccuracy'?3.5:5}" style="fill:${CCOL[h.q.cls]}" stroke="#fff" stroke-width="1.2"/>`:'').join('');
+ svg.setAttribute('viewBox',`0 0 ${W} ${Ht}`);
+ svg.innerHTML=`<path d="${d}" fill="#f4efe8"/><line x1="0" x2="${W}" y1="${Ht/2}" y2="${Ht/2}" stroke="#8a7d74" stroke-dasharray="4 4"/>${view?`<line x1="${x(view)}" x2="${x(view)}" y1="0" y2="${Ht}" stroke="var(--acc)" stroke-width="2"/>`:''}${dots}`}
+const graphRO=new ResizeObserver(()=>{if(G)drawGraph()});graphRO.observe($('rvg'));
+
 function evalWords(ev){if(Math.abs(ev)>MATE-1000)return `${ev>0?'White':'Black'} has a forced checkmate.`;
  const a=Math.abs(ev)/100,s=ev>0?'White':'Black';
  if(a<.3)return 'The position is about equal.';if(a<1)return `${s} is slightly better.`;
@@ -1112,6 +1282,9 @@ $('next').onclick=()=>{playing=false;if(view<G.hist.length){view++;render(true);
 $('play').onclick=()=>{playing=!playing;render();schedule()};
 $('spd').onchange=()=>schedule();
 $('go').onclick=newGame;
+$('pvbtn').onclick=()=>{if(PVW)render();else startPreview()};
+$('rvk').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;playing=false;view=+b.dataset.v;render();schedule();$('board-view').scrollIntoView({behavior:'smooth'})});
+$('rvg').addEventListener('click',e=>{const r=$('rvg').getBoundingClientRect(),n=Math.max(G.hist.length,20);const v=Math.max(0,Math.min(G.hist.length,Math.round((e.clientX-r.left)/r.width*n)));playing=false;view=v;render();schedule()});
 $('log').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;playing=false;view=+b.dataset.v;render();schedule()});
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const el=$('g-'+b.dataset.c);el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)});
 addEventListener('keydown',e=>{if(e.target.closest('select,input'))return;

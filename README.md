@@ -9,6 +9,15 @@ https://danielmatthewcohen-oss.github.io/
 | `skyward/` | Skyward, a tower tycoon game | https://danielmatthewcohen-oss.github.io/skyward/ |
 | `nfl-sim/` | Front Office, an NFL league simulator | https://danielmatthewcohen-oss.github.io/nfl-sim/ |
 
+Not a game, but served from here too:
+
+| Folder | Site | Address |
+|---|---|---|
+| `altam-lab/` | ALTAM study lab, exam prep for SOA ALTAM | https://danielmatthewcohen-oss.github.io/altam-lab/ |
+
+`altam-lab/` is a copy of the study site, which is also a Claude artifact. On GitHub Pages it
+saves progress in the browser only, and the Claude grading and tutor buttons stay hidden.
+
 `index.html` at the top is the home page that links to each game.
 `sw.js` lets every game work offline after it has been opened once with internet.
 

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALTAM study lab</title>
+<meta name="claude:search" content="An interactive study site for the SOA written-answer exam ALTAM (Advanced Long-Term Actuarial Mathematics), aimed at the April 2027 sitting. It has concept lessons with live explorers, practice questions with model solutions and rubrics to grade yourself against, and a guide to how answers are marked. There are also randomised calculation drills, spaced-repetition why-cards, a 17-week plan, a past-paper score tracker, an error log and an SULT calculator. The design is flat emerald, pink and black on white, like a pharmacy label.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="css/app.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<claude-header>
+  <a class="brand" href="#home"><span class="pill">ALTAM</span> study lab</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#home">Today</a>
+    <a href="#technique">Technique</a>
+    <a href="#learn">Learn</a>
+    <a href="#practice">Practice</a>
+    <a href="#drills">Drills</a>
+    <a href="#cards">Cards</a>
+    <a href="#plan">Plan</a>
+    <a href="#exams">Past papers</a>
+    <a href="#errors">Error log</a>
+    <a href="#tables">SULT</a>
+  </nav>
+  <span class="sync" id="sync" aria-live="polite"></span>
+</claude-header>
+<main id="app">
+  <div class="wrap"><h1>ALTAM study lab</h1><p class="lead">Loading the lessons, practice questions and explorers…</p></div>
+</main>
+<footer>
+  <div class="in">
+    <p>Built for the SOA ALTAM sitting on 20 April 2027, using the <a href="https://www.soa.org/globalassets/assets/files/edu/2027/altam/2027-4-altam-syllabus.pdf">April 2027 syllabus</a>. The practice questions, drills and cards are original, written in the style of the exam, and every number in them is calculated live. Past papers and solutions are the SOA's and link to soa.org.</p>
+    <p>Your progress: <span id="sync2">Saved on this device</span>.</p>
+  </div>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="js/math.js"></script>
+<script src="js/lessons-a.js"></script>
+<script src="js/lessons-b.js"></script>
+<script src="js/questions-a.js"></script>
+<script src="js/questions-b.js"></script>
+<script src="js/explorers.js"></script>
+<script src="js/grader.js"></script>
+<script src="js/drills.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/app.js"></script>
+<script>if('serviceWorker' in navigator&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
+</body>
+</html>

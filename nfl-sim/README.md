@@ -28,6 +28,15 @@ After each single step you take, Claude Opus 5.5 writes the matching story: a se
 
 Stories stick to what happened in your league. Quotes are invented, and each story shows roughly what it cost (usually 1–5 cents). This feature needs an internet connection; the rest of the simulator works offline.
 
+## Other sports
+
+Use the sport menu at the top of the sidebar to switch leagues. Each sport keeps its own saves.
+
+- **NBA** (`nba/`): it starts at the 2026 NBA Draft, with rosters as of the 2025-26 season and the real 2026 draft class. The simulated lottery sets the top picks. After the draft come re-signing, free agency (soft cap, luxury tax and aprons), an 82-game season, the play-in and best-of-seven playoffs. Awards are MVP, DPOY, ROY, Sixth Man, MIP, Coach of the Year and All-NBA. Games are simulated possession by possession, with full box scores.
+- NHL, MLB and European soccer are on the way. They share the engine in `core/`, and each sport's rules live in `sports/`.
+
+The Newsroom (Claude storylines) is NFL-only for now.
+
 ## Features worth knowing
 
 - **Real NFL schedule shape.** Every season opens with a Thursday kickoff hosted by the defending champion. Each week has Thursday, Sunday and Monday night games, Thanksgiving has three games (Detroit and Dallas host), Christmas games fall on the real weekday, Saturday games come late in the season, and Week 18 is all division games.

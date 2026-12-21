@@ -1,3 +1,5 @@
+// A page saved before ux.js existed may still load this file: fetch the missing module before anything runs.
+if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write('<script src="../core/ux.js"><\/script>');
 // Shared interface for the NBA, NHL, MLB and soccer simulators. Hash-routed pages built from the sport definition.
 (function (F) {
   'use strict';
@@ -9,7 +11,7 @@
   try { Object.assign(U.settings, JSON.parse(localStorage.getItem('fo:ui') || '{}')); } catch (e) { /* ignore */ }
   function saveUI() { try { localStorage.setItem('fo:ui', JSON.stringify(U.settings)); } catch (e) { /* ignore */ } }
   U.SPORTS = [{ id: 'nfl', name: 'NFL', href: '../' }, { id: 'nba', name: 'NBA', href: '../nba/' }, { id: 'nhl', name: 'NHL', href: '../nhl/' }, { id: 'mlb', name: 'MLB', href: '../mlb/' }, { id: 'soccer', name: 'European soccer', href: '../soccer/' }];
-  U.available = ['nfl', 'nba', 'nhl', 'mlb'];
+  U.available = ['nfl', 'nba', 'nhl', 'mlb', 'soccer'];
 
   // ---------- Render helpers ----------
   function team(tid) { return F.L.teams[tid]; }
@@ -43,7 +45,7 @@
       var txt = E(n.text);
       if (n.gid) txt = '<a href="#/game/' + n.gid + '">' + txt + '</a>';
       else if (n.pid && F.L.players[n.pid]) txt = '<a href="#/player/' + n.pid + '" style="color:inherit">' + txt + '</a>';
-      return '<div class="news-item"><div class="news-when">' + E(F.seasonLabel(n.season)) + ' · ' + E(n.when) + '</div><div class="news-type t-' + n.type + '">' + (NEWS_T[n.type] || n.type) + '</div><div>' + txt + '</div></div>';
+      return '<div class="news-item"><div class="news-when">' + (n.season === F.L.season ? '' : E(F.seasonLabel(n.season)) + ' · ') + E(n.when) + '</div><div class="news-type t-' + n.type + '">' + (NEWS_T[n.type] || n.type) + '</div><div>' + txt + '</div></div>';
     }).join('');
   }
   function contractText(p) { if (!p.contract) return '<span class="dim">-</span>'; return F.money(p.contract.amt) + ' <span class="dim">thru ' + F.seasonLabel(p.contract.exp) + '</span>'; }
@@ -55,7 +57,7 @@
   // ---------- Top bar ----------
   function phaseText() {
     var L = F.L, p = F.PHASES[L.phase];
-    if (L.phase === 'regular') p += ' · ' + (L.day > L.lastRegDay ? 'Complete' : F.dateText(L.day)) + ' · Week ' + L.week + (L.day <= S().deadlineDay ? ' · Trade deadline ' + F.dateText(S().deadlineDay, null, true) : '');
+    if (L.phase === 'regular') p += ' · ' + (L.day > L.lastRegDay ? 'Complete' : F.dateText(L.day)) + ' · Week ' + L.week + (L.day <= S().deadlineDay ? ' · ' + (S().ui.deadlineName || 'Trade deadline') + ' ' + F.dateText(S().deadlineDay, null, true) : '');
     if (L.phase === 'playoffs') p += ' · ' + F.roundName(L.playoffs.round);
     if (L.phase === 'fa') p += ' · ' + S().faDays[L.faDay];
     if (L.phase === 'draft' && L.draft) p += ' · Pick ' + Math.min(L.draft.idx + 1, L.draft.picks.length) + ' of ' + L.draft.picks.length;
@@ -78,11 +80,12 @@
     else h += '<button class="primary" data-act="advance">' + E(F.advanceLabel()) + '</button>';
     if (L.phase === 'regular') h += '<button data-act="day">Sim Day</button>';
     h += '<select id="simTo"><option value="">Sim ahead…</option>';
-    Object.keys(SIMS).forEach(function (k) { if (SIMS[k].show(L)) h += '<option value="' + k + '">' + SIMS[k].label + '</option>'; });
+    Object.keys(SIMS).forEach(function (k) { if (SIMS[k].show(L)) h += '<option value="' + k + '">' + ((S().ui.simNames || {})[k] || SIMS[k].label) + '</option>'; });
     h += '<option value="y3">Sim 3 seasons</option><option value="y10">Sim 10 seasons</option></select><button data-act="quicksave">Save</button>';
     $('#controls').innerHTML = h;
-    $('#sideFoot').innerHTML = (L.slotId ? 'Slot: ' + E(L.name) : 'Unsaved league') + '<br>' + (U.settings.autosave ? 'Autosave on' : 'Autosave off');
+    renderFoot();
   }
+  function renderFoot() { var L = F.L; if (L) $('#sideFoot').innerHTML = (L.slotId ? 'Slot: ' + E(L.name) : 'Unsaved league') + '<br>' + (U.settings.autosave ? 'Autosave on' : 'Autosave off'); }
   function overlay(on, text, frac) {
     var o = $('#overlay');
     if (on) { o.classList.remove('hidden'); $('#overlayText').textContent = text || 'Simulating…'; $('#overlayBar').style.width = Math.round((frac || 0) * 100) + '%'; } else o.classList.add('hidden');
@@ -93,24 +96,36 @@
     busy = true;
     var s0 = F.L.season, steps = 0;
     F.L._from = F.L.phase;
+    UX.beforeSim();
     try {
       do {
-        overlay(true, 'Simulating: ' + phaseText(), est ? Math.min(1, steps / est) : 0);
+        overlay(true, 'Simulating: ' + F.seasonLabel(F.L.season) + ' ' + phaseText(), est ? Math.min(1, steps / est) : 0);
+        UX.overlayStop(!!until && steps > 0);
         await frame();
+        if (UX.stopped) break;
         F.advance(mode);
         steps++;
         if (steps > 3000) break;
       } while (until && !until(F.L, s0));
     } catch (e) { console.error(e); toast('<span class="bad">Simulation error:</span> ' + E(e.message)); }
     overlay(false); busy = false;
-    if (U.settings.autosave && F.L.slotId) await quickSave(true);
+    UX.afterSim();
     renderTop(); route(true);
+    autosave();
   };
+  // Save after the page has redrawn, so results show immediately. Rapid sims share one save.
+  function autosave() {
+    if (!U.settings.autosave || !F.L || !F.L.slotId) return;
+    clearTimeout(U._as);
+    U._as = setTimeout(function () { if (busy) return autosave(); quickSave(true); }, 350);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && U._as && !busy) { clearTimeout(U._as); U._as = null; if (U.settings.autosave && F.L && F.L.slotId) quickSave(true); } });
   async function quickSave(silent) {
     var L = F.L; if (!L) return;
     var id = L.slotId || F.Save.newId();
+    U._as = null;
     try { await F.Save.write(id, L.name); if (!silent) toast('Saved to "' + E(L.name) + '"'); } catch (e) { toast('<span class="bad">Save failed:</span> ' + E(e.message)); }
-    renderTop();
+    renderFoot();
   }
 
   // ---------- Routing with back trail ----------
@@ -132,8 +147,9 @@
     $('#view').innerHTML = html;
     $('#view').scrollTop = keep ? $('#view').scrollTop : (scrollMem[hash] || 0);
     var b = $('#backBtn');
-    if (trail.length) { b.style.display = ''; b.textContent = '‹ Back'; } else b.style.display = 'none';
+    if (trail.length) { b.style.display = ''; b.innerHTML = '‹<span class="back-label"> Back</span>'; } else b.style.display = 'none';
     if (V['after_' + page]) V['after_' + page](args);
+    UX.afterRender();
   }
   U.route = route;
   U.back = function () { if (trail.length) { var h = trail.pop(); trail.push(h); history.back(); } };
@@ -177,20 +193,25 @@
   // ---------- Dashboard ----------
   V.home = function () {
     var L = F.L, st = F.standings();
-    var h = '<h1>' + E(S().short) + ' Dashboard</h1><div class="grid g2"><div>';
+    var h = '<h1>' + E(S().short) + ' Dashboard</h1>' + UX.followPrompt() + '<div class="grid g2"><div>';
+    h += UX.recapCard();
     h += card('Status', '<div>' + statusText() + '</div>');
     var recent = L.schedule.filter(function (g) { return g.played; });
     var lastDay = recent.length ? recent[recent.length - 1].day : null;
-    var games = lastDay == null ? [] : recent.filter(function (g) { return g.day === lastDay; }).slice(-12);
+    var games = lastDay == null ? [] : recent.filter(function (g) { return g.day === lastDay; });
+    games = S().ui.homeGames ? S().ui.homeGames(games) : games.slice(-12);
     if (games.length) h += '<div style="height:16px"></div>' + card((games[0].type === 'po' ? 'Latest playoff results' : 'Latest results') + ' · ' + F.dateText(lastDay), gamesGrid(games));
     if (L.phase === 'regular' || L.phase === 'preseason') {
       var next = L.schedule.filter(function (g) { return !g.played && g.day === (L.phase === 'preseason' ? 0 : L.day); });
+      if (S().ui.homeGames) { if (!next.length) { var nd = L.schedule.filter(function (g) { return !g.played; })[0]; if (nd) next = L.schedule.filter(function (g) { return !g.played && g.day === nd.day; }); } next = S().ui.homeGames(next); }
       if (next.length) h += '<div style="height:16px"></div>' + card('Next up · ' + F.dateText(next[0].day), gamesGrid(next.slice(0, 12)));
     }
     h += '<div style="height:16px"></div>' + card('Latest news', newsList(L.news.slice(-12).reverse()));
     h += '</div><div>';
+    if (UX.fav() != null) h += myTeam(UX.fav(), st) + '<div style="height:16px"></div>';
     var pr = F.powerRank().slice(0, 10);
     h += card('Power rankings', table(['#', 'Team', 'Rec', { t: 'OVR', num: true }], pr.map(function (x, i) { return [i + 1, chip(x.tid), F.recText(x.rec), x.ovr.toFixed(1)]; }), { sortable: false }), 'tight');
+    if (S().ui.homeExtra) h += '<div style="height:16px"></div>' + S().ui.homeExtra();
     var lead = S().ui.dashLeaders, ps = F.allPlayers();
     var rows = lead.map(function (c) {
       var best = null, bv = -1;
@@ -201,8 +222,29 @@
     h += '</div></div>';
     return h;
   };
+  // Everything about the followed team in one card.
+  function teamGames(tid) { return F.L.schedule.filter(function (g) { return g.home === tid || g.away === tid; }); }
+  function myTeam(tid, st) {
+    var L = F.L, t = team(tid), r = st[tid], UI = S().ui, place;
+    var grp = t.div ? F.divTeams(t.conf, t.div) : F.confTeams(t.conf);
+    place = F.sortTeams(grp, st).indexOf(tid) + 1;
+    var gs = teamGames(tid), done = gs.filter(function (g) { return g.played; }), next = gs.filter(function (g) { return !g.played; }).slice(0, 3);
+    var h = '<div class="card my-team" style="--tc:' + t.colors[0] + '"><div class="spread"><h3>★ ' + chip(tid, true) + '</h3><span class="rec">' + F.recText(r) + '</span></div>';
+    h += '<div class="muted">' + (r.gp ? F.ordinal(place) + ' in ' + E((UI.confName ? UI.confName(t.conf) : t.conf) + (t.div ? ' ' + t.div : '')) + ' · ' : '') + F.teamOvr(tid, true).toFixed(1) + ' OVR · ' + F.money(F.payroll(tid)) + ' payroll</div>';
+    if (done.length) h += '<div class="mt-row"><span class="dim">Form</span>' + UX.formStrip(done.slice(-5), tid) + '</div>';
+    if (UI.myExtra) h += UI.myExtra(tid);
+    if (next.length && (L.phase === 'regular' || L.phase === 'preseason')) h += '<div class="mt-row"><span class="dim">Next</span><span>' + next.map(function (g) { return (g.home === tid ? 'vs ' : '@ ') + chip(g.home === tid ? g.away : g.home) + ' <span class="dim">' + F.dateText(g.day, null, true) + '</span>'; }).join(' &nbsp; ') + '</span></div>';
+    var ps = F.active(tid).sort(function (a, b) { return b.ovr - a.ovr; }), lines = ps.slice(0, 4).map(function (p) { var s = seasonStats(p, L.season); return '<div class="mt-p">' + plink(p) + ' <span class="dim">' + p.pos + (s && s.gp ? ' · ' + E(S().statLine(s)) : '') + '</span></div>'; });
+    h += '<div class="mt-list">' + lines.join('') + '</div>';
+    var hurt = F.roster(tid).filter(function (p) { return p.inj && (!p.res || p.ir) && p.inj.days > 2; }).sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, 4);
+    if (hurt.length) h += '<div class="mt-row"><span class="dim">Out</span><span>' + hurt.map(function (p) { return plink(p) + ' <span class="dim">' + F.injText(p.inj.days) + '</span>'; }).join(', ') + '</span></div>';
+    var nw = L.news.filter(function (n) { return n.tid === tid && n.type !== 'game' && n.type !== 'perf' && n.type !== 'injury'; }).slice(-3).reverse();
+    if (nw.length) h += '<div class="mt-news">' + newsList(nw) + '</div>';
+    return h + '</div>';
+  }
   function statusText() {
     var L = F.L, P = L.playoffs;
+    if (S().ui.statusText) { var cs = S().ui.statusText(); if (cs) return cs; }
     switch (L.phase) {
       case 'draft': return 'The ' + L.season + ' draft is ' + (L.draft.done ? 'complete. Next: re-signing.' : 'under way. See the <a href="#/draft">Draft</a> page for the board and lottery.');
       case 'resign': return 'Teams decide which of their free agents to keep. Next: free agency opens.';
@@ -221,25 +263,26 @@
     return '<div class="games">' + games.map(function (g) {
       var played = g.played, hw = g.hs > g.as, aw = g.as > g.hs;
       var se = g.type === 'po' ? F.L.playoffs && F.L.playoffs.series.find(function (s) { return s.id === g.sid; }) : null;
-      var lab = g.type === 'po' ? F.roundName(g.round) + (se && se.bestOf > 1 ? ' · Game ' + (se.games.indexOf(g.id) + 1) : '') : F.dateText(g.day);
+      var lab = S().ui.gameLabel ? S().ui.gameLabel(g) : g.type === 'po' ? F.roundName(g.round) + (se && se.bestOf > 1 ? ' · Game ' + (se.games.indexOf(g.id) + 1) : '') : F.dateText(g.day);
       var lead = played && g.lead ? '<div class="gc-lead">' + g.lead.map(function (x) { var p = F.L.players[x.pid]; return (p ? '<b>' + E(shortName(p.name)) + '</b> <span class="prate ' + ovrCls(p.ovr) + '">' + p.ovr + '</span>' : '') + ' <span class="dim">' + F.teamAbbr(x.tid) + '</span> ' + E(x.t); }).join('<br>') + '</div>' : '';
       var res = played && (g.ot || g.so) ? ' · ' + (S().ui.otText ? S().ui.otText(g) : g.so ? 'SO' : (g.ot > 1 ? g.ot : '') + (S().ui.periodName || 'OT')) : '';
-      return '<div class="game-card" ' + (played ? 'data-game="' + g.id + '"' : '') + '><div class="gc-top"><span>' + E(lab) + res + '</span><span class="gc-line">' + E(F.lineText(g)) + '</span></div><div class="scoreline">' +
+      return '<div class="game-card" ' + (played ? 'data-game="' + g.id + '"' : '') + '><div class="gc-top"><span>' + E(lab) + res + '</span><span class="gc-line">' + E(S().ui.cardLine ? S().ui.cardLine(g) : F.lineText(g)) + '</span></div><div class="scoreline">' + (S().ui.homeFirst ?
+        '<span class="' + (played ? (hw ? 'w' : 'l') : '') + '">' + chip(g.home, true) + '</span><span class="' + (hw ? 'w' : 'l') + '">' + (played ? g.hs : '') + '</span><span class="' + (played ? (aw ? 'w' : 'l') : '') + '">' + chip(g.away, true) + '</span><span class="' + (aw ? 'w' : 'l') + '">' + (played ? g.as : '') + '</span></div>' :
         '<span class="' + (played ? (aw ? 'w' : 'l') : '') + '">' + chip(g.away, true) + '</span><span class="' + (aw ? 'w' : 'l') + '">' + (played ? g.as : '') + '</span>' +
-        '<span class="' + (played ? (hw ? 'w' : 'l') : '') + '">' + (g.neutral ? 'vs ' : '@ ') + chip(g.home, true) + '</span><span class="' + (hw ? 'w' : 'l') + '">' + (played ? g.hs : '') + '</span></div>' + lead + '</div>';
+        '<span class="' + (played ? (hw ? 'w' : 'l') : '') + '">' + (g.neutral ? 'vs ' : '@ ') + chip(g.home, true) + '</span><span class="' + (hw ? 'w' : 'l') + '">' + (played ? g.hs : '') + '</span></div>') + lead + '</div>';
     }).join('') + '</div>';
   }
   function resLabel(p) { var r = S().ui.resLabel; return typeof r === 'function' ? r(p) : (r || 'Reserve'); }
-  function shortName(n) { var a = n.split(' '); return a.length > 1 ? a[0][0] + '. ' + a.slice(1).join(' ') : n; }
+  function shortName(n) { var a = n.split(' '); return a.length > 1 && !(a.length === 2 && a[1] === 'Junior') ? a[0][0] + '. ' + a.slice(1).join(' ') : n; }
   V.game = function (args) {
     var L = F.L, g = F.gameById(+args[0]);
     if (!g) return card('', 'Game not found.');
     var box = L.boxes[g.id];
-    var h = '<div class="hero" style="background:linear-gradient(110deg,' + team(g.away).colors[0] + '99,transparent 45%,' + team(g.home).colors[0] + '99)"><div><div class="muted">' + (g.type === 'po' ? F.roundName(g.round) : F.dateText(g.day)) + ' · ' + E(F.seasonLabel(g.season)) + ' · Line: ' + E(F.lineText(g)) + '</div>' +
+    var h = '<div class="hero" style="background:linear-gradient(110deg,' + team(g.away).colors[0] + '99,transparent 45%,' + team(g.home).colors[0] + '99)"><div><div class="muted">' + (S().ui.gameLabel ? E(S().ui.gameLabel(g)) : g.type === 'po' ? F.roundName(g.round) : F.dateText(g.day)) + ' · ' + E(F.seasonLabel(g.season)) + ' · Line: ' + E(F.lineText(g)) + '</div>' +
       '<div class="watch-bug" style="margin-top:6px">' + chip(g.away, true) + ' <span>' + (g.played ? g.as : '') + '</span><span class="dim">' + (g.neutral ? 'vs' : '@') + '</span>' + chip(g.home, true) + ' <span>' + (g.played ? g.hs : '') + '</span></div>' +
       (g.ot ? '<div class="muted">' + (S().ui.otText ? S().ui.otText(g) : g.so ? 'Shootout' : g.ot > 1 ? g.ot + ' overtimes' : 'Overtime') + '</div>' : '') + '</div></div>';
     if (!g.played) return h + card('', 'Not played yet.');
-    if (!box) return h + card('', 'Box scores are kept for the current season only.');
+    if (!box) return h + card('', g.season === L.season && S().boxDays ? 'Box scores older than ' + Math.round(S().boxDays / 7) + ' weeks are cleared to keep saves small. Follow a team to keep all of theirs.' : 'Box scores are kept for the current season only.');
     if (S().ui.gameExtra) h += S().ui.gameExtra(g, box);
     [g.away, g.home].forEach(function (tid) {
       var rows = Object.keys(box).filter(function (pid) { return box[pid].tid === tid; }).map(function (pid) { return Object.assign({ id: +pid }, box[pid]); });
@@ -259,8 +302,8 @@
   // ---------- Standings ----------
   V.standings = function (args) {
     var L = F.L, st = F.standings(), mode = args[0] || 'div', UI = S().ui;
-    var h = '<h1>' + E(F.seasonLabel(L.season)) + ' Standings</h1>' + tabs('#/standings/', [['div', 'Division'], ['conf', 'Conference'], ['league', 'League']], mode);
-    var head = ['Team'].concat(UI.standHead.map(function (x) { return { t: x, num: true }; })).concat((UI.noGB ? [] : [{ t: 'GB', num: true }]).concat(['Home']), [ 'Away', 'Conf', 'L10', 'Strk', { t: UI.forLabel || 'PF/G', num: true }, { t: UI.agLabel || 'PA/G', num: true }, { t: 'Diff', num: true }]);
+    var h = '<h1>' + E(F.seasonLabel(L.season)) + ' Standings</h1>' + tabs('#/standings/', [['div', 'Division'], ['conf', UI.confWord || 'Conference'], ['league', UI.confWord === 'League' ? 'All teams' : 'League']], mode);
+    var head = ['Team'].concat(UI.standHead.map(function (x) { return { t: x, num: true }; })).concat((UI.noGB ? [] : [{ t: 'GB', num: true }]).concat(['Home']), [ 'Away', UI.confShort || 'Conf', 'L10', 'Strk', { t: UI.forLabel || 'PF/G', num: true }, { t: UI.agLabel || 'PA/G', num: true }, { t: 'Diff', num: true }]);
     function rows(tids) {
       var lead = st[tids[0]];
       return tids.map(function (tid, i) {
@@ -298,14 +341,18 @@
     }
     var h = '<h1>Schedule &amp; Scores</h1><div class="row" style="margin-bottom:12px"><select onchange="location.hash=\'#/schedule/\'+this.value">';
     for (var w = 1; w <= maxW; w++) h += '<option value="' + w + '"' + (w === wk ? ' selected' : '') + '>Week ' + w + ' · ' + F.dateText((w - 1) * 7, null, true) + '</option>';
-    if (L.playoffs) h += '<option value="0"' + (wk === 0 ? ' selected' : '') + '>Playoffs</option>';
+    if (L.playoffs && !S().ui.schedFilters) h += '<option value="0"' + (wk === 0 ? ' selected' : '') + '>Playoffs</option>';
     h += '</select>' + (wk > 1 ? '<a class="btn" href="#/schedule/' + (wk - 1) + '">‹ Prev</a>' : '') + (wk && wk < maxW ? '<a class="btn" href="#/schedule/' + (wk + 1) + '">Next ›</a>' : '') + '</div>';
+    var SF = S().ui.schedFilters, fk = SF ? (args[1] || U.filters.sched || S().ui.schedDefault()) : null;
+    if (SF) { U.filters.sched = args[1] || U.filters.sched; h = h.replace('</select>', '</select><select aria-label="Competition" onchange="location.hash=\'#/schedule/' + wk + '/\'+this.value">' + SF().map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === fk ? ' selected' : '') + '>' + E(x[1]) + '</option>'; }).join('') + '</select>'); }
+    if (wk === 0 && SF) wk = maxW;
     if (wk === 0) {
       var po = L.schedule.filter(function (g) { return g.type === 'po'; }).reverse();
       return h + card('Playoff games', gamesGrid(po));
     }
     var from = (wk - 1) * 7, to = from + 6, days = {};
-    L.schedule.forEach(function (g) { if (g.type === 'reg' && g.day >= from && g.day <= to) (days[g.day] || (days[g.day] = [])).push(g); });
+    L.schedule.forEach(function (g) { if ((SF ? S().ui.schedMatch(g, fk) : g.type === 'reg') && g.day >= from && g.day <= to) (days[g.day] || (days[g.day] = [])).push(g); });
+    if (!Object.keys(days).length) h += card('', '<div class="empty">No matches in this competition this week.</div>');
     Object.keys(days).sort(function (a, b) { return a - b; }).forEach(function (d) { h += '<div class="day-h">' + F.dateText(+d) + '</div>' + gamesGrid(days[d]); });
     return h;
   };
@@ -358,7 +405,7 @@
   V.teams = function () {
     var L = F.L, st = F.standings(), pr = F.powerRank(), rank = {};
     pr.forEach(function (x, i) { rank[x.tid] = i + 1; });
-    return '<h1>Teams</h1>' + card('', table(['Team', S().playoffs.confs.length > 1 ? 'Conf' : 'League', 'Div', 'Record', { t: 'Power', num: true }, { t: 'OVR', num: true }, 'Strategy', { t: 'Payroll', num: true }, 'Coach', 'GM'], L.teams.map(function (t) {
+    return '<h1>Teams</h1>' + card('', table(['Team', S().ui.confWord || (S().playoffs.confs.length > 1 ? 'Conf' : 'League'), 'Div', 'Record', { t: 'Power', num: true }, { t: 'OVR', num: true }, 'Strategy', { t: 'Payroll', num: true }, 'Coach', 'GM'], L.teams.map(function (t) {
       var hc = F.Staff.get(t.hc), gm = F.Staff.get(t.gm);
       return [chip(t.id, true), t.conf, t.div || '', F.recText(st[t.id]), rank[t.id], F.teamOvr(t.id, true).toFixed(1), '<span class="badge ' + (t.strategy === 'contend' ? 'good' : t.strategy === 'rebuild' ? 'warn' : '') + '">' + t.strategy + '</span>', F.money(F.payroll(t.id)), coachLink(hc), coachLink(gm)];
     })), 'tight');
@@ -371,16 +418,16 @@
     var L = F.L, tid = +args[0], t = team(tid), tab = args[1] || 'roster';
     if (!t) return card('', 'Team not found.');
     var st = F.standings(), r = st[tid], hc = F.Staff.get(t.hc), gm = F.Staff.get(t.gm);
-    var h = '<div class="hero" style="background:linear-gradient(110deg,' + t.colors[0] + 'cc,' + t.colors[0] + '33 55%,transparent)"><div><div class="muted">' + E(t.conf) + (t.div ? ' · ' + E(t.div) : '') + '</div><div class="big">' + E(F.teamName(tid)) + '</div>' +
+    var h = '<div class="hero" style="background:linear-gradient(110deg,' + t.colors[0] + 'cc,' + t.colors[0] + '33 55%,transparent)"><div><div class="muted">' + E(t.conf) + (t.div ? ' · ' + E(t.div) : '') + '</div><div class="big">' + E(F.teamName(tid)) + ' ' + UX.star(tid) + '</div>' +
       '<div style="margin-top:4px">' + E(S().coachTitle) + ' ' + coachLink(hc) + ' · ' + E(S().gmTitle) + ' ' + coachLink(gm) + '</div></div>' +
-      '<div class="stat-tiles"><div class="tile"><div class="v">' + F.recText(r) + '</div><div class="k">Record</div></div><div class="tile"><div class="v">' + F.teamOvr(tid, true).toFixed(1) + '</div><div class="k">OVR</div></div><div class="tile"><div class="v">' + F.money(F.payroll(tid)) + '</div><div class="k">Payroll</div></div><div class="tile"><div class="v">' + (t.titles || 0) + '</div><div class="k">Titles</div></div></div></div>';
-    h += tabs('#/team/' + tid + '/', [['roster', 'Roster'], ['stats', 'Stats'], ['schedule', 'Schedule'], ['finances', 'Contracts & cap'], ['history', 'History']], tab);
+      '<div class="stat-tiles"><div class="tile"><div class="v">' + F.recText(r) + '</div><div class="k">Record</div></div><div class="tile"><div class="v">' + F.teamOvr(tid, true).toFixed(1) + '</div><div class="k">OVR</div></div><div class="tile"><div class="v">' + F.money(F.payroll(tid)) + '</div><div class="k">Payroll</div></div>' + (S().ui.titleTiles ? S().ui.titleTiles(t) : '<div class="tile"><div class="v">' + (t.titles || 0) + '</div><div class="k">Titles</div></div>') + '</div></div>';
+    h += tabs('#/team/' + tid + '/', [['roster', 'Roster'], ['stats', 'Stats'], ['schedule', 'Schedule'], ['finances', S().cap.type === 'none' ? 'Contracts & budget' : 'Contracts & cap'], ['history', 'History'], ['news', 'News']], tab).replace('</div>', UX.teamSwitch(tid) + '</div>');
     var ps = F.roster(tid).sort(function (a, b) { return (a.res ? 1 : 0) - (b.res ? 1 : 0) || b.ovr - a.ovr; });
     if (tab === 'roster') {
       h += card('', table(['Pos', 'Player', { t: 'Age', num: true }, { t: 'OVR', num: true }, { t: 'POT', num: true }, 'Contract', 'Status', 'Season'], ps.map(function (p) {
         var s = seasonStats(p, L.season);
         return [p.pos, plink(p, false) + (p.real ? '' : ' <span class="dim" title="Generated player">·</span>'), F.age(p), '<span data-v="' + p.ovr + '">' + ovr(p.ovr) + '</span>', p.pot, contractText(p),
-          (p.inj ? '<span class="bad">Out ' + F.injText(p.inj.days) + '</span>' : '') + (p.res ? ' <span class="badge">' + E(resLabel(p)) + '</span>' : ''), s ? E(S().statLine(s)) : ''];
+          (p.inj ? '<span class="bad">Out ' + F.injText(p.inj.days) + '</span>' : '') + (p.res ? ' <span class="badge">' + E(resLabel(p)) + '</span>' : '') + (S().ui.statusExtra ? S().ui.statusExtra(p) : ''), s ? E(S().statLine(s)) : ''];
       })), 'tight');
     } else if (tab === 'stats') {
       var UIs = S().ui, groups = UIs.statColsBy ? Object.keys(UIs.statColsBy) : [null];
@@ -394,7 +441,7 @@
       h += card('', table(['Date', 'Opponent', 'Line', 'Result'], gs.map(function (g) {
         var home = g.home === tid, opp = home ? g.away : g.home, my = home ? g.hs : g.as, th = home ? g.as : g.hs;
         var res = g.played ? (my > th ? '<span class="good">W</span> ' : my < th ? '<span class="bad">' + ((g.ot || g.so) && S().otLoss ? 'OTL' : 'L') + '</span> ' : 'D ') + '<a href="#/game/' + g.id + '">' + my + '-' + th + '</a>' : '';
-        return [g.type === 'po' ? F.roundName(g.round) : F.dateText(g.day), (home ? 'vs ' : '@ ') + chip(opp, true), E(F.lineText(g)), res];
+        return [S().ui.gameLabel ? E(S().ui.gameLabel(g)) : g.type === 'po' ? F.roundName(g.round) : F.dateText(g.day), (home ? 'vs ' : '@ ') + chip(opp, true), E(F.lineText(g)), (g.so && g.sw != null ? (g.sw === tid ? '<span class="good">Won on pens</span> ' : '<span class="bad">Lost on pens</span> ') : '') + res];
       }), { sortable: false, tall: true }), 'tight');
     } else if (tab === 'finances') {
       var C = S().cap, rows = [];
@@ -403,13 +450,16 @@
       if (C.apron) rows.push(['Aprons', F.money(F.capValue('apron')) + ' / ' + F.money(F.capValue('apron2'))]);
       if (C.type === 'none') rows.push(['Budget', F.money(F.teamBudget(tid))]);
       rows.push(['Payroll', F.money(F.payroll(tid))], [C.type === 'none' ? 'Room under budget' : 'Cap space', F.money(F.capSpace(tid))]);
+      if (S().ui.finRows) rows = rows.concat(S().ui.finRows(tid));
       var dead = L.dead.filter(function (d) { return d.tid === tid && d.exp >= L.season; });
       var yrs = [L.season, L.season + 1, L.season + 2, L.season + 3];
       h += '<div class="grid g2">' + card('Summary', '<div class="kv">' + rows.map(function (x) { return '<div>' + x[0] + '</div><div>' + x[1] + '</div>'; }).join('') + '</div>') +
-        card('Draft picks owned', S().draft.none ? '<div class="dim">No draft in this league.</div>' : L.picks.filter(function (pk) { return pk.tid === tid; }).map(function (pk) { return '<span class="badge" style="margin:2px">' + E(F.pickLabel(pk)) + '</span>'; }).join('') || '<div class="dim">None</div>') + '</div><div style="height:16px"></div>';
+        (S().ui.teamDeals ? card(S().ui.dealsTitle, S().ui.teamDeals(tid)) : '') + (S().draft.none ? '' : card('Draft picks owned', S().draft.none ? '<div class="dim">No draft in this league.</div>' : L.picks.filter(function (pk) { return pk.tid === tid; }).map(function (pk) { return '<span class="badge" style="margin:2px">' + E(F.pickLabel(pk)) + '</span>'; }).join('') || '<div class="dim">None</div>')) + '</div><div style="height:16px"></div>';
       h += card('Contracts', table(['Player', { t: 'Age', num: true }, { t: 'OVR', num: true }].concat(yrs.map(function (y) { return { t: F.seasonLabel(y), num: true }; })), ps.filter(function (p) { return p.contract; }).sort(function (a, b) { return b.contract.amt - a.contract.amt; }).map(function (p) {
         return [plink(p, false), F.age(p), p.ovr].concat(yrs.map(function (y) { return p.contract.exp >= y && (p.contract.sy || 0) <= y ? F.money(p.contract.amt) : ''; }));
       }).concat(dead.map(function (d) { return ['<span class="dim">' + E(d.name) + ' (dead money)</span>', '', ''].concat(yrs.map(function (y) { return d.exp >= y && d.from <= y ? '<span class="dim">' + F.money(d.amt) + '</span>' : ''; })); })), { sortable: false }), 'tight');
+    } else if (tab === 'news') {
+      h += card('', newsList(L.news.filter(function (n) { return n.tid === tid && n.type !== 'game'; }).slice(-120).reverse()));
     } else {
       h += card('Season by season', table(['Season', 'Record', 'Seed', 'Result'], t.seasons.slice().reverse().map(function (x) { return [F.seasonLabel(x.season), F.recText(x), x.seed || '', E(x.result)]; }), { sortable: false }), 'tight');
     }
@@ -421,13 +471,14 @@
     var L = F.L, p = L.players[+args[0]];
     if (!p) return card('', 'Player not found (retired players with short careers are eventually removed).');
     var t = team(p.tid), age = F.age(p);
-    var status = p.tid >= 0 ? chip(p.tid, true) + (p.res ? ' <span class="badge">' + E(resLabel(p)) + '</span>' : '') : p.tid === -1 ? '<span class="badge warn">Free agent</span>' : p.tid === -2 ? '<span class="badge blue">Draft prospect ' + (p.draftYear || '') + '</span>' : '<span class="badge">Retired ' + (p.ret || '') + '</span>' + (p.hofIn ? ' <span class="badge warn">Hall of Fame</span>' : '');
+    var status = p.tid >= 0 ? chip(p.tid, true) + (p.res ? ' <span class="badge">' + E(resLabel(p)) + '</span>' : '') + (S().ui.statusExtra ? S().ui.statusExtra(p) : '') : p.tid === -1 ? '<span class="badge warn">Free agent</span>' : p.tid === -2 ? '<span class="badge blue">Draft prospect ' + (p.draftYear || '') + '</span>' : '<span class="badge">Retired ' + (p.ret || '') + '</span>' + (p.hofIn ? ' <span class="badge warn">Hall of Fame</span>' : '');
     var h = '<div class="hero" style="background:linear-gradient(110deg,' + (t ? t.colors[0] : '#333') + 'bb,transparent 60%)"><div><div class="muted">' + E(p.pos) + ' · Age ' + age + (p.college ? ' · ' + E(p.college) : '') + (p.draft ? ' · Drafted ' + p.draft.year + ' #' + p.draft.pick + ' by ' + F.teamAbbr(p.draft.tid) : '') + '</div><div class="big">' + E(p.name) + '</div><div style="margin-top:4px">' + status + '</div>' +
       (p.inj ? '<div class="bad" style="margin-top:4px">Injured: ' + E(p.inj.type) + ', out ' + F.injText(p.inj.days) + '</div>' : '') + '</div>' +
       '<div class="stat-tiles"><div class="tile"><div class="v">' + p.ovr + '</div><div class="k">Overall</div></div><div class="tile"><div class="v">' + p.pot + '</div><div class="k">Potential</div></div>' +
-      '<div class="tile"><div class="v">' + (p.contract ? F.money(p.contract.amt) : p.tid === -1 ? F.money(p.ask || F.askFor(p)) : '-') + '</div><div class="k">' + (p.contract ? 'Thru ' + F.seasonLabel(p.contract.exp) : p.tid === -1 ? 'Asking' : 'Salary') + '</div></div></div></div>';
+      '<div class="tile"><div class="v">' + (p.contract ? F.money(p.contract.amt) : p.tid === -1 ? F.money(p.ask || F.askFor(p)) : '-') + '</div><div class="k">' + (p.contract ? 'Thru ' + F.seasonLabel(p.contract.exp) : p.tid === -1 ? 'Asking' : 'Salary') + '</div></div>' + (S().ui.playerTile ? S().ui.playerTile(p) : '') + '</div></div>';
     h += '<div class="grid g2"><div>';
     h += card('Ratings', '<div class="bars">' + (S().attrKeys ? S().attrKeys(p) : Object.keys(p.r)).map(function (k) { var v = Math.round(p.r[k]); return '<div class="barrow"><span>' + E(S().attrNames[k] || k) + '</span><div class="track"><div class="fill" style="width:' + v + '%"></div></div><span class="num">' + v + '</span></div>'; }).join('') + '</div>');
+    if (p.oh && Object.keys(p.oh).length > 1) h += '<div style="height:16px"></div>' + card('Overall rating by season', UX.ratingChart(p.oh));
     h += '</div><div>';
     var aw = p.awards.slice().reverse();
     h += card('Honors', aw.length ? aw.map(function (a) { return '<div>' + E(F.seasonLabel(a.season)) + ' · ' + E(a.name) + '</div>'; }).join('') : '<div class="dim">None yet.</div>');
@@ -435,20 +486,27 @@
     h += '</div></div><div style="height:16px"></div>';
     var keys = Object.keys(p.stats).filter(function (k) { return !/p$/.test(k); }).sort();
     var car = F.careerTotals(p);
-    h += card('Regular season', table(['Season', 'Team'].concat(statHead(p)), keys.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(+k), chip(s.tid)].concat(statCells(s, p)); }).concat(keys.length ? [['<b>Career</b>', ''].concat(statCells(car, p))] : []), { sortable: false }), 'tight');
+    h += card(S().ui.regLabel || 'Regular season', table(['Season', 'Team'].concat(statHead(p)), keys.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(+k), chip(s.tid)].concat(statCells(s, p)); }).concat(keys.length ? [['<b>Career</b>', ''].concat(statCells(car, p))] : []), { sortable: false }), 'tight');
     var pk = Object.keys(p.stats).filter(function (k) { return /p$/.test(k); }).sort();
-    if (pk.length) h += '<div style="height:16px"></div>' + card('Playoffs', table(['Season', 'Team'].concat(statHead(p)), pk.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
+    if (pk.length) h += '<div style="height:16px"></div>' + card(S().ui.poLabel || 'Playoffs', table(['Season', 'Team'].concat(statHead(p)), pk.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
     return h;
   };
 
   // ---------- Leaders, search, free agents ----------
   V.leaders = function (args) {
-    var L = F.L, season = args[0] ? +args[0] : L.season, st = F.standings(), ps = F.allPlayers();
-    var maxGp = Math.max.apply(null, L.teams.map(function (t) { return st[t.id].gp || 0; }).concat([1]));
-    var h = '<h1>' + E(F.seasonLabel(season)) + ' Stat Leaders</h1><div class="grid g3">';
+    var L = F.L, ps = F.allPlayers(), lg = args[1] ? decodeURIComponent(args[1]) : '', seasons = {};
+    ps.forEach(function (p) { for (var k in p.stats) if (!/p$/.test(k)) seasons[k] = 1; });
+    var list = Object.keys(seasons).map(Number).sort(function (a, b) { return b - a; }), season = args[0] ? +args[0] : (list[0] || L.season);
+    var maxGp = 1; ps.forEach(function (p) { var s = p.stats[season]; if (s && s.gp > maxGp) maxGp = s.gp; });
+    if (season === L.season) { var st = F.standings(); maxGp = Math.max.apply(null, L.teams.map(function (t) { return st[t.id].gp || 0; }).concat([1])); }
+    var leagues = S().ui.leaderLeagues ? S().ui.leaderLeagues(season) : null;
+    var h = '<div class="spread page-h"><h1>' + E(F.seasonLabel(season)) + ' Stat Leaders</h1><div class="row">';
+    if (leagues) h += '<select aria-label="League" onchange="location.hash=\'#/leaders/' + season + '/\'+encodeURIComponent(this.value)"><option value="">' + (S().ui.leaderAll || 'All leagues') + '</option>' + leagues.map(function (x) { return '<option' + (x === lg ? ' selected' : '') + '>' + E(x) + '</option>'; }).join('') + '</select>';
+    if (list.length > 1) h += '<select aria-label="Season" onchange="location.hash=\'#/leaders/\'+this.value+\'/' + encodeURIComponent(lg).replace(/'/g, '%27') + '\'">' + list.map(function (y) { return '<option value="' + y + '"' + (y === season ? ' selected' : '') + '>' + E(F.seasonLabel(y)) + '</option>'; }).join('') + '</select>';
+    h += '</div></div><div class="grid g3">';
     S().ui.leaderCats.forEach(function (c) {
       var rows = [];
-      ps.forEach(function (p) { var s = seasonStats(p, season); if (!s || !s.gp) return; if (c.filter && !c.filter(p, s)) return; if (!c.total && s[c.gpKey || 'gp'] < maxGp * (c.minGp || S().ui.leaderMinGp)) return; var v = c.f(s); if (v > 0) rows.push({ p: p, s: s, v: v }); });
+      ps.forEach(function (p) { var po = lg && lg === S().ui.poLabel, s = seasonStats(p, season, po); if (!s || !s.gp) return; if (lg && !po && S().ui.statLeague(s, season) !== lg) return; if (!lg && S().ui.leaderDefault && !S().ui.leaderDefault(s, season)) return; if (c.filter && !c.filter(p, s)) return; if (!c.total && s[c.gpKey || 'gp'] < (po ? 8 : maxGp) * (c.minGp || S().ui.leaderMinGp)) return; var v = c.f(s); if (v > 0) rows.push({ p: p, s: s, v: v }); });
       rows.sort(function (a, b) { return c.asc ? a.v - b.v : b.v - a.v; });
       h += card(c.t, table(['#', 'Player', 'Team', { t: '', num: true }], rows.slice(0, 10).map(function (x, i) { return [i + 1, plink(x.p), chip(x.s.tid), (c.fmt ? c.fmt(x.v) : x.v.toFixed(c.d))]; }), { sortable: false }), 'tight');
     });
@@ -553,21 +611,22 @@
   };
 
   // ---------- Coaches & GMs ----------
+  function staffRec(c) { return S().ui.winDrawLoss ? (c.w || 0) + '-' + (c.t || 0) + '-' + (c.l || 0) : (c.w || 0) + '-' + (c.l || 0); }
   function coachLink(c) { return c ? '<a href="#/coach/' + c.id + '">' + E(c.name) + '</a>' : '<span class="dim">Vacant</span>'; }
   V.coaches = function (args) {
     var L = F.L, tab = args[0] || 'staffs', St = F.Staff;
-    var h = '<h1>' + E(S().coachTitle) + 'es &amp; GMs</h1>'.replace('hes &', 'hes &').replace('Manageres', 'Managers') + tabs('#/coaches/', [['staffs', 'Current'], ['available', 'Available'], ['retired', 'Retired'], ['moves', 'Hirings & firings']], tab);
+    var h = '<h1>' + (S().ui.winDrawLoss ? 'Managers &amp; directors' : (S().coachTitle === 'Manager' ? 'Managers' : 'Coaches') + ' &amp; GMs') + '</h1>' + tabs('#/coaches/', [['staffs', 'Current'], ['available', 'Available'], ['retired', 'Retired'], ['moves', 'Hirings & firings']], tab);
     if (tab === 'staffs') {
       h += card('', table(['Team', S().coachTitle, { t: 'Age', num: true }, { t: 'Since', num: true }, 'Record', { t: 'Titles', num: true }, S().gmTitle, { t: 'Since', num: true }], L.teams.map(function (t) {
         var c = St.get(t.hc) || {}, g = St.get(t.gm) || {};
-        return [chip(t.id), coachLink(St.get(t.hc)) + ' <span class="dim">' + E(c.style || '') + '</span>', c.age, c.since, (c.w || 0) + '-' + (c.l || 0), c.champs || 0, coachLink(St.get(t.gm)), g.since];
+        return [chip(t.id), coachLink(St.get(t.hc)) + ' <span class="dim">' + E(c.style || '') + '</span>', c.age, c.since, staffRec(c), c.champs || 0, coachLink(St.get(t.gm)), g.since];
       })), 'tight');
     } else if (tab === 'available') {
       var av = St.list(function (c) { return c.tid === -1 && (!c.ready || c.ready <= L.season + 1); }).sort(function (a, b) { return b.rating - a.rating; });
-      h += card(av.length + ' available', table(['Name', 'Role', { t: 'Age', num: true }, { t: 'Rating', num: true }, 'Record', 'Last job'], av.map(function (c) { var j = c.career.filter(function (x) { return x.to != null; }).slice(-1)[0]; return [coachLink(c) + (c.exPid ? ' <span class="badge">ex-player</span>' : ''), St.roleName(c.role), c.age, c.rating, c.w + c.l ? c.w + '-' + c.l : '', j ? F.teamAbbr(j.tid) + ' (' + (j.how || 'left') + ' ' + j.to + ')' : '']; }), { tall: true }), 'tight');
+      h += card(av.length + ' available', table(['Name', 'Role', { t: 'Age', num: true }, { t: 'Rating', num: true }, 'Record', 'Last job'], av.map(function (c) { var j = c.career.filter(function (x) { return x.to != null; }).slice(-1)[0]; return [coachLink(c) + (c.exPid ? ' <span class="badge">ex-player</span>' : ''), St.roleName(c.role), c.age, c.rating, c.w + c.l ? staffRec(c) : '', j ? F.teamAbbr(j.tid) + ' (' + (j.how || 'left') + ' ' + j.to + ')' : '']; }), { tall: true }), 'tight');
     } else if (tab === 'retired') {
       var rt = St.list(function (c) { return c.tid === -3 && (c.w + c.l > 0 || c.real); }).sort(function (a, b) { return (b.retired || 0) - (a.retired || 0); });
-      h += card('', table(['Name', 'Role', { t: 'Retired', num: true }, 'Record', { t: 'Titles', num: true }], rt.map(function (c) { return [coachLink(c), St.roleName(c.role), c.retired, c.w + '-' + c.l, c.champs]; })), 'tight');
+      h += card('', table(['Name', 'Role', { t: 'Retired', num: true }, 'Record', { t: 'Titles', num: true }], rt.map(function (c) { return [coachLink(c), St.roleName(c.role), c.retired, staffRec(c), c.champs]; })), 'tight');
     } else h += card('', newsList(L.news.filter(function (n) { return n.type === 'coach' || n.type === 'front'; }).slice(-200).reverse()));
     return h;
   };
@@ -575,7 +634,7 @@
     var c = F.Staff.get(+args[0]); if (!c) return card('', 'Not found.');
     var ex = c.exPid && F.L.players[c.exPid];
     return '<div class="hero"><div><div class="muted">' + E(F.Staff.roleName(c.role)) + ' · ' + E(c.style || '') + '</div><div class="big">' + E(c.name) + '</div><div>' + (c.tid >= 0 ? chip(c.tid, true) : c.tid === -3 ? '<span class="badge">Retired</span>' : '<span class="badge warn">Available</span>') + '</div>' + (ex ? '<div class="muted">Former player: ' + plink(ex) + '</div>' : '') + '</div>' +
-      '<div class="stat-tiles"><div class="tile"><div class="v">' + c.age + '</div><div class="k">Age</div></div><div class="tile"><div class="v">' + c.rating + '</div><div class="k">Rating</div></div><div class="tile"><div class="v">' + c.w + '-' + c.l + '</div><div class="k">Record</div></div><div class="tile"><div class="v">' + c.champs + '</div><div class="k">Titles</div></div></div></div>' +
+      '<div class="stat-tiles"><div class="tile"><div class="v">' + c.age + '</div><div class="k">Age</div></div><div class="tile"><div class="v">' + c.rating + '</div><div class="k">Rating</div></div><div class="tile"><div class="v">' + staffRec(c) + '</div><div class="k">Record</div></div><div class="tile"><div class="v">' + c.champs + '</div><div class="k">Titles</div></div></div></div>' +
       card('Career', table(['Team', 'Role', 'From', 'To', 'Ended'], c.career.slice().reverse().map(function (j) { return [chip(j.tid, true), F.Staff.roleName(j.role), j.from, j.to == null ? 'present' : j.to, j.how || '']; }), { sortable: false }), 'tight');
   };
 
@@ -651,16 +710,28 @@
   document.addEventListener('keydown', function (e) { if (e.target.tagName === 'INPUT' && e.key === 'Enter' && e.target.id === 'fq') ACT.filter(); });
 
   // ---------- Boot ----------
+  // Helpers for sports that supply their own pages (S.ui.views).
+  U.h = { card: card, table: table, tabs: tabs, chip: chip, plink: plink, pidLink: pidLink, coachLink: coachLink, ovr: ovr, newsList: newsList, gamesGrid: gamesGrid, team: team, esc: E, seasonStats: seasonStats, contractText: contractText, top10: top10, realNote: realNote };
   U.start = function () {
+    if (S().ui.views) Object.assign(V, S().ui.views(U.h));
     document.title = 'Front Office — ' + S().name;
     var nav = [['home', 'Dashboard'], ['standings', 'Standings'], ['schedule', 'Schedule & Scores'], ['playoffs', 'Playoffs'], ['teams', 'Teams'], ['power', 'Power Rankings'], ['leaders', 'Stat Leaders'], ['players', 'Player Search'], ['freeagents', 'Free Agents'], ['news', 'News & Transactions'], ['trades', 'Trade Log'], ['draft', 'Draft'], ['records', 'Records'], ['coaches', 'Coaches & GMs'], ['history', 'League History'], ['saves', 'Saves & Settings']];
     if (S().ui.nav) nav = S().ui.nav(nav);
+    UX.init({
+      L: function () { return F.L; }, route: function () { route(true); }, toast: toast, newsList: newsList, phaseText: function () { return F.L ? (F.L.phase === 'preseason' || F.L.phase === 'regular' ? '' : F.seasonLabel(F.L.season) + ' ') + phaseText().split(' · ').slice(0, 2).join(' · ') : ''; },
+      teams: function () { return F.L.teams.map(function (t) { return { id: t.id, name: F.teamName(t.id), abbr: t.abbr, colors: t.colors, group: S().ui.teamGroup ? S().ui.teamGroup(t) : (t.conf + (t.div ? ' ' + t.div : '')) }; }); },
+      players: F.allPlayers, teamName: F.teamName, teamAbbr: F.teamAbbr, pages: function () { return nav; }, seasonLabel: F.seasonLabel,
+      games: function (tid) { return F.L.schedule.filter(function (g) { return g.played && (g.home === tid || g.away === tid); }); },
+      changed: autosave, winDrawLoss: !!S().ui.winDrawLoss,
+      advance: function () { if (!busy) ACT.advance(); }
+    });
     $('#nav').innerHTML = nav.map(function (x) { return '<a href="#/' + (x[0] === 'home' ? '' : x[0]) + '" data-nav="' + x[0] + '">' + E(x[1]) + '</a>'; }).join('');
     $('#brandSub').textContent = S().name;
     $('#sportSel').innerHTML = U.SPORTS.filter(function (x) { return U.available.indexOf(x.id) >= 0; }).map(function (x) { return '<option value="' + x.href + '"' + (x.id === S().id ? ' selected' : '') + '>' + x.name + '</option>'; }).join('');
     $('#sportSel').onchange = function () { location.href = this.value; };
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
     var last = F.Save.lastId();
+    if (last) $('#view').innerHTML = '<div class="empty">Loading your league…</div>';
     (last ? F.Save.load(last).catch(function () { return null; }) : Promise.resolve(null)).then(function () { renderTop(); route(true); });
   };
 })(this.FO = this.FO || {});

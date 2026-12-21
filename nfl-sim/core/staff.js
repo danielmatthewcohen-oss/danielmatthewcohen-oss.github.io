@@ -37,11 +37,12 @@
   St.init = function () {
     var L = L_(), S = F.S;
     S.teams.forEach(function (d, i) {
-      var hc = St.add({ name: d.coach || F.randName(), age: (S.staffAge && S.staffAge[d.coach]) || F.randInt(45, 60), role: 'HC', rating: 64 + (F.hashStr(d.coach || '') % 16), real: !!d.coach });
-      startJob(hc, i, d.coachSince || S.startSeason - 2, 'hired');
-      var gm = St.add({ name: d.gm || F.randName(), age: (S.staffAge && S.staffAge[d.gm]) || F.randInt(42, 62), role: 'GM', rating: 62 + (F.hashStr(d.gm || '') % 18), real: !!d.gm });
+      var hc = St.add({ name: d.coach || F.randName(d.nat), age: (S.staffAge && S.staffAge[d.coach]) || F.randInt(45, 60), role: 'HC', rating: (S.staffRating && S.staffRating[d.coach]) || 64 + (F.hashStr(d.coach || '') % (S.staffRating ? 11 : 16)), real: !!d.coach });
+      startJob(hc, i, (S.staffSince && S.staffSince[d.coach]) || (S.staffSince ? S.startSeason : 0) || d.coachSince || S.startSeason - 2, 'hired');
+      var gm = St.add({ name: d.gm || F.randName(d.nat), age: (S.staffAge && S.staffAge[d.gm]) || F.randInt(42, 62), role: 'GM', rating: 62 + (F.hashStr(d.gm || '') % 18), real: !!d.gm });
       startJob(gm, i, d.gmSince || S.startSeason - 3, 'hired');
     });
+    (S.freeCoaches || []).forEach(function (x) { St.add({ name: x[0], age: x[1], role: 'HC', rating: x[2], real: true }); });
     for (var i = 0; i < 14; i++) gen('HC', 63);
     for (var j = 0; j < 6; j++) gen('GM', 62);
   };
@@ -126,12 +127,19 @@
     if (role === 'GM' && cands.length < 3) for (var j = 0; j < 3; j++) cands.push(gen('GM', 62));
     var best = null, bs = -1e9;
     cands.forEach(function (c) {
-      var sc = c.rating + F.gauss(0, 4) + (c.champs ? 3 : 0) + (c.w + c.l > 100 ? 2 : 0) + (c.exPid ? 1.5 : 0) - Math.max(0, c.age - 62) * 0.6;
+      var sc = c.rating * (role === 'HC' && F.S.coachPull ? F.S.coachPull(t) : 1) + F.gauss(0, 4) + (c.champs ? 3 : 0) + (c.w + c.l > 100 ? 2 : 0) + (c.exPid ? 1.5 : 0) - Math.max(0, c.age - 62) * 0.6;
       if (sc > bs) { bs = sc; best = c; }
     });
     var re = best.career.some(function (j) { return j.role === role; });
     startJob(best, t.id, season + 1, 'hired');
     F.news(F.teamName(t.id) + ' hire ' + best.name + ' as ' + St.roleName(role).toLowerCase() + (re ? ' (rehired; previously ' + best.career.filter(function (j) { return j.to != null; }).slice(-1).map(function (j) { return F.teamAbbr(j.tid) + ' ' + j.from + '-' + j.to; }).join('') + ')' : best.exPid ? ' (former player)' : ''), role === 'GM' ? 'front' : 'coach', t.id);
   }
+  // Mid-season change (used by leagues where managers rarely survive a bad run).
+  St.sack = function (tid, why) {
+    var L = L_(), t = L.teams[tid], c = St.get(t.hc); if (!c) return;
+    F.news(F.teamName(tid) + ' sack ' + St.roleName('HC').toLowerCase() + ' ' + c.name + (why ? ' ' + why : ''), 'coach', tid);
+    endJob(c, L.season, 'fired'); c.fired = L.season - 1;
+    hire(t, 'HC', L.season - 1);
+  };
   St.list = function (filter) { var out = [], S = L_().staff; for (var k in S) if (!filter || filter(S[k])) out.push(S[k]); return out; };
 })(this.FO = this.FO || {});

@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v4';
+const CACHE = 'games-v5';
 const PRECACHE = [
   "./",
   "chess/",
@@ -38,6 +38,7 @@ const PRECACHE = [
   "nfl-sim/core/offseason.js",
   "nfl-sim/core/staff.js",
   "nfl-sim/core/save.js",
+  "nfl-sim/core/ux.js",
   "nfl-sim/core/ui.js",
   "nfl-sim/sports/nba_data.js",
   "nfl-sim/sports/nba.js",
@@ -49,6 +50,11 @@ const PRECACHE = [
   "nfl-sim/mlb/index.html",
   "nfl-sim/sports/mlb_data.js",
   "nfl-sim/sports/mlb.js",
+  "nfl-sim/soccer/",
+  "nfl-sim/soccer/index.html",
+  "nfl-sim/sports/soccer_data.js",
+  "nfl-sim/sports/soccer.js",
+  "nfl-sim/sports/soccer_ui.js",
   "skyward/",
   "skyward/css/style.css",
   "skyward/icons/icon-180.png",
@@ -63,11 +69,14 @@ const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c =>
-    Promise.all(PRECACHE.map(u => c.add(u).catch(() => {})))
+    Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))
   ).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Take over open pages and drop copies saved by older versions.
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('games-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+));
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -77,7 +86,8 @@ self.addEventListener('fetch', e => {
   if (!mine && !FONT_HOSTS.includes(url.hostname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const net = fetch(req).then(res => {
+    // 'no-cache' asks the server whether each file changed, so a page never mixes old and new scripts
+    const net = fetch(req, mine ? { cache: 'no-cache' } : undefined).then(res => {
       if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
       return res;
     });

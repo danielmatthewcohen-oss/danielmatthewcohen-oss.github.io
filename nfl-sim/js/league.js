@@ -220,7 +220,9 @@
     Object.keys(L.players).forEach(function (k) {
       var p = L.players[k];
       if (p.tid === -3 || p.tid === -2) return;
+      if (!p.oh) { p.oh = {}; if (p.tid >= 0) p.oh[L.season - 1] = p.ovr; }
       var d = N.progressPlayer(p);
+      p.oh[L.season] = p.ovr;
       if (p.tid >= 0 && Math.abs(d) >= 6 && p.ovr >= 70) big.push({ p: p, d: d });
       if (p.inj && p.inj.weeks > 0) p.inj.weeks = Math.max(0, p.inj.weeks - 16);
       if (p.inj && p.inj.weeks <= 0) p.inj = null;

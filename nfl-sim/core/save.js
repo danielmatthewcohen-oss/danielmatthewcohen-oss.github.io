@@ -22,6 +22,32 @@
       });
     });
   }
+  // Box scores repeat the same field names thousands of times, so saves store them as rows of values under shared headers.
+  function packBoxes(B) {
+    var heads = [], idx = {}, out = {};
+    for (var gid in B) {
+      var rows = [], box = B[gid];
+      for (var pid in box) {
+        var ks = Object.keys(box[pid]), sig = ks.join(','), h = idx[sig];
+        if (h == null) { h = idx[sig] = heads.length; heads.push(ks); }
+        var row = [h, +pid]; for (var i = 0; i < ks.length; i++) row.push(box[pid][ks[i]]);
+        rows.push(row);
+      }
+      out[gid] = rows;
+    }
+    return { packed: 1, heads: heads, g: out };
+  }
+  function unpackBoxes(P) {
+    if (!P || !P.packed) return P || {};
+    var B = {};
+    for (var gid in P.g) {
+      var box = B[gid] = {};
+      P.g[gid].forEach(function (row) { var ks = P.heads[row[0]], o = {}; for (var i = 0; i < ks.length; i++) o[ks[i]] = row[i + 2]; box[row[1]] = o; });
+    }
+    return B;
+  }
+  function dump(L) { var b = L.boxes; L.boxes = packBoxes(b); try { return JSON.stringify(L); } finally { L.boxes = b; } }
+  F.packTest = { dump: dump, unpack: unpackBoxes };
   var lastKey = function () { return 'fo:' + F.S.id + ':last'; };
   var Sv = F.Save = {};
   Sv.list = function () {
@@ -33,7 +59,7 @@
   Sv.write = function (id, name) {
     var L = F.L;
     L.slotId = L.slotId || id;
-    var rec = { id: id, name: name || L.name, season: F.seasonLabel(L.season), phase: F.PHASES[L.phase], updated: Date.now(), data: JSON.stringify(L) };
+    var rec = { id: id, name: name || L.name, season: F.seasonLabel(L.season), phase: F.PHASES[L.phase], updated: Date.now(), data: dump(L) };
     return tx('readwrite', function (st) { return st.put(rec); }).then(function () { try { localStorage.setItem(lastKey(), id); } catch (e) { /* ignore */ } return rec; });
   };
   Sv.load = function (id) {
@@ -50,7 +76,7 @@
   Sv.newId = function () { return 'slot-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36); };
   Sv.lastId = function () { try { return localStorage.getItem(lastKey()); } catch (e) { return null; } };
   Sv.exportFile = function () {
-    var L = F.L, blob = new Blob([JSON.stringify(L)], { type: 'application/json' }), a = document.createElement('a');
+    var L = F.L, blob = new Blob([dump(L)], { type: 'application/json' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = F.S.id + '_' + (L.name || 'league').replace(/[^a-z0-9]+/gi, '_') + '_' + L.season + '_' + L.phase + '.json';
     document.body.appendChild(a); a.click(); a.remove();
@@ -67,6 +93,7 @@
   };
   F.afterLoad = function (L) {
     F._rv++; F._dayIdx = null;
+    L.boxes = unpackBoxes(L.boxes);
     L.settings = Object.assign({ injuries: true, tradeFreq: 1, lottery: true }, L.settings || {});
     L.version = F.SAVE_VERSION;
   };

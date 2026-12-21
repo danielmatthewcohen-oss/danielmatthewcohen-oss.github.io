@@ -1,0 +1,698 @@
+// European soccer definition: the Big 5 leagues with promotion and relegation, a 36-club Champions League, transfer windows
+// with fees and loans, academies, and a minute-by-minute match simulator with subs, cards and injuries.
+// Most rules live here as overrides of the shared engine, because soccer has no draft, cap or playoffs.
+(function (F) {
+  'use strict';
+  var D = F.SOC_DATA, CC = D.countries, ORDER = ['ENG', 'ESP', 'ITA', 'GER', 'FRA'];
+  var S = F.S = {
+    id: 'soccer', short: 'European Soccer', name: 'European Soccer Simulator', title: 'Champions League', currency: '€',
+    startSeason: 2026, startPhase: 'preseason', defaultNat: 'en', coachTitle: 'Manager', gmTitle: 'Sporting director', noThe: true,
+    startNote: 'The league opens in August 2026 with squads as they stood when the summer transfer window closed. Five leagues, promotion and relegation, and the Champions League all run together.',
+    cap: { type: 'none', cap: 60, min: 0.12, growth: 0.03, resFree: 0.6, guaranteed: false },
+    newsOvr: 84, starOvr: 86, replOvr: 66, peakAge: 26, growth: 1.3, potPull: 0.15, devSd: 1.9, ceilSpan: 20,
+    devCurve: [[16, 2.1], [18, 1.7], [20, 1.1], [22, 0.5], [24, 0.05], [26, -0.35], [28, -0.95], [30, -1.75], [32, -2.7], [34, -3.7], [37, -5]],
+    rosterMax: 28, rosterMin: 22, minHealthy: 16, rotation: 16,
+    rosterTarget: { GK: 2, CB: 4, FB: 4, MID: 7, WG: 4, ST: 3 }, starters: { GK: 1, CB: 2, FB: 2, MID: 3, WG: 2, ST: 1 },
+    depthOvr: [68, 2.5, 55, 80], depthAge: [19, 31], valueScale: 0.1, rookieAge: 18, maxYears: 5,
+    boxDays: 35, deadlineDay: 165, deadlineNews: 'The winter transfer window has closed.', faKeep: 220,
+    faDays: ['Mid-June (window opens)', 'Late June', 'Early July', 'Late July', 'Early August', 'Deadline week'],
+    startLabel: 'Start the Season', campLabel: 'Close the Window', faLabel: 'Open the Transfer Window',
+    coachStyles: ['high press', 'possession', 'counter-attacking', 'defensive', 'youth developer', 'direct', 'man-manager'],
+    gmStyles: ['data-led recruitment', 'star signings', 'buy young, sell high', 'local core', 'patient builder'],
+    lineType: '3way', lineK: 0.2, hca: 0.34, lineSd: 1.7, hofWait: 3, powerDiff: 0.6,
+    draft: { none: true, rounds: 0, classSize: 0 }, awards: []
+  };
+  F.PHASES = { preseason: 'Preseason', regular: 'Season', playoffs: 'Season Finale', awards: 'Season Wrap-Up', draft: 'Draft', resign: 'Contract Renewals', fa: 'Transfer Window' };
+  S.staffAge = D.staffAge;
+  S.staffSince = { 'Mikel Arteta': 2019, 'Unai Emery': 2022, 'Diego Simeone': 2011, 'Manuel Pellegrini': 2020, 'Luis Enrique': 2023, 'Vincent Kompany': 2024, 'Hansi Flick': 2024, 'Sebastian Hoeness': 2023, 'Cesc Fabregas': 2024, 'Fabian Hurzeler': 2024, 'Jose Bordalas': 2023, 'Marcelino': 2023, 'Regis Le Bris': 2024, 'Daniel Farke': 2023, 'Claudio Giraldez': 2024, 'Julian Schuster': 2024, 'Niko Kovac': 2025, 'David Moyes': 2025, 'Cristian Chivu': 2025, 'Gian Piero Gasperini': 2025, 'Keith Andrews': 2025, 'Luciano Spalletti': 2025, 'Kosta Runjaic': 2024 };
+  S.staffRating = { 'Luis Enrique': 84, 'Mikel Arteta': 81, 'Hansi Flick': 81, 'Diego Simeone': 80, 'Jose Mourinho': 78, 'Unai Emery': 80, 'Vincent Kompany': 79, 'Xabi Alonso': 79, 'Massimiliano Allegri': 78, 'Gian Piero Gasperini': 78, 'Luciano Spalletti': 77, 'Oliver Glasner': 77, 'Roberto De Zerbi': 76, 'Andoni Iraola': 77, 'Enzo Maresca': 75, 'Cristian Chivu': 76, 'Cesc Fabregas': 77, 'Sebastian Hoeness': 76, 'Ruben Amorim': 74, 'Niko Kovac': 75, 'Manuel Pellegrini': 76, 'Maurizio Sarri': 75, 'Marcelino': 75, 'Michael Carrick': 74 };
+  // Well-known managers without a club when the season starts: [name, age, rating]
+  S.freeCoaches = [['Pep Guardiola', 55, 84], ['Antonio Conte', 57, 80], ['Arne Slot', 48, 77], ['Eddie Howe', 48, 76], ['Thomas Frank', 52, 74], ['Ernesto Valverde', 62, 75], ['Xavi Hernandez', 46, 75], ['Thiago Motta', 44, 74], ['Nuno Espirito Santo', 52, 74], ['Ange Postecoglou', 61, 73], ['Graham Potter', 51, 72], ['Erik ten Hag', 56, 73], ['Stefano Pioli', 60, 73], ['Igor Tudor', 48, 71]];
+  // Bigger clubs weigh a manager's quality more heavily.
+  S.coachPull = function (t) { return F.clamp(1 + (t.rep - 72) / 22, 0.8, 2); };
+  S.staffNat = function () { return F.pick(['en', 'es', 'it', 'de', 'fr', 'pt', 'nl']); };
+  S.seasonLabel = function (y) { return y + '-' + String((y + 1) % 100).padStart(2, '0'); };
+  S.seasonNews = function () { return 'The ' + S.seasonLabel(F.L.season) + ' season kicks off across Europe.'; };
+  S.preseasonNews = function () { return 'The summer window has closed. Preseason begins for ' + S.seasonLabel(F.L.season) + '.'; };
+  // Clubs. conf = the league a club plays in now, so standings, tables and filters follow promotion and relegation.
+  var EXT = 'Rest of Europe';
+  function teamRow(t, tier) {
+    var c = CC[t[2]];
+    return { abbr: t[0], city: '', name: t[1], conf: tier === 0 ? EXT : tier === 1 ? c.league : c.second, div: '', colors: [t[4], t[5]], market: Math.max(1, Math.min(4, (t[3] - 55) / 11)), coach: t[6], gm: t[7], country: t[2], rep: t[3], base: t[8], tier: tier, nat: tier === 0 ? t[9] : c.nat };
+  }
+  S.teams = D.top.map(function (t) { return teamRow(t, 1); }).concat(D.second.map(function (t) { return teamRow(t, 2); }), D.euro.map(function (t) { return teamRow(t, 0); }));
+  S.LEAGUES = ORDER.map(function (c) { return CC[c].league; }); S.SECOND = ORDER.map(function (c) { return CC[c].second; }); S.EXT = EXT;
+  function clubs(tier, country) { return F.L.teams.filter(function (t) { return t.tier === tier && (!country || t.country === country); }); }
+
+  // ---------- Ratings ----------
+  var W = {
+    GK: { gk: 0.9, pas: 0.05, phy: 0.05 }, CB: { def: 0.58, phy: 0.2, pac: 0.1, pas: 0.12 }, FB: { def: 0.36, pac: 0.2, pas: 0.18, dri: 0.14, phy: 0.12 }, DM: { def: 0.38, pas: 0.3, phy: 0.18, dri: 0.14 },
+    CM: { pas: 0.38, dri: 0.22, def: 0.18, phy: 0.12, sho: 0.1 }, AM: { pas: 0.34, dri: 0.32, sho: 0.22, pac: 0.12 }, WG: { dri: 0.34, pac: 0.24, sho: 0.22, pas: 0.2 }, ST: { sho: 0.52, pac: 0.16, phy: 0.14, dri: 0.18 }
+  };
+  var PROF = {
+    GK: { pac: -30, sho: -55, pas: -14, dri: -35, def: -45, phy: -4, gk: 0 }, CB: { pac: -8, sho: -28, pas: -8, dri: -14, def: 4, phy: 3, gk: -65 }, FB: { pac: 4, sho: -16, pas: -1, dri: 0, def: 0, phy: -3, gk: -65 },
+    DM: { pac: -8, sho: -13, pas: 1, dri: -2, def: 2, phy: 2, gk: -65 }, CM: { pac: -5, sho: -6, pas: 3, dri: 1, def: -5, phy: -2, gk: -65 }, AM: { pac: -1, sho: -1, pas: 3, dri: 3, def: -22, phy: -10, gk: -65 },
+    WG: { pac: 6, sho: -3, pas: -3, dri: 4, def: -26, phy: -11, gk: -65 }, ST: { pac: 0, sho: 4, pas: -10, dri: -3, def: -34, phy: 1, gk: -65 }
+  };
+  var RG = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', DM: 'DM', CM: 'CM', AM: 'AM', LW: 'WG', RW: 'WG', ST: 'ST' };
+  var GRP = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', DM: 'MID', CM: 'MID', AM: 'MID', LW: 'WG', RW: 'WG', ST: 'ST' };
+  S.attrNames = { pac: 'Pace', sho: 'Finishing', pas: 'Passing', dri: 'Dribbling', def: 'Defending', phy: 'Physical', gk: 'Goalkeeping' };
+  S.attrKeys = function (p) { return p.pos === 'GK' ? ['gk', 'pas', 'phy'] : ['pac', 'sho', 'pas', 'dri', 'def', 'phy']; };
+  S.ovr = function (pos, r) { var w = W[RG[pos]], s = 0; for (var k in w) s += w[k] * r[k]; return s; };
+  S.genRatings = function (pos, ovr) { var pr = PROF[RG[pos]], r = {}; for (var k in pr) r[k] = ovr + pr[k] + F.gauss(0, 4); return r; };
+  S.posGroup = function (pos) { return GRP[pos] || pos; };
+  S.posGroupAward = function (pos) { return pos === 'GK' ? 'GK' : pos === 'CB' ? 'CB' : GRP[pos] === 'FB' ? 'FB' : GRP[pos] === 'MID' ? 'MID' : 'FWD'; };
+  S.groupPos = function (g) { return g === 'FB' ? F.pick(['LB', 'RB']) : g === 'MID' ? F.pick(['DM', 'CM', 'CM', 'AM']) : g === 'WG' ? F.pick(['LW', 'RW']) : g; };
+  // Goalkeepers peak and fade about four years later.
+  var baseDevelop = F.develop;
+  F.develop = function (p) { if (p.pos !== 'GK') return baseDevelop(p); var sh = F.clamp(F.age(p) - 23, 0, 4); p.born += sh; var d = baseDevelop(p); p.born -= sh; return d; };
+
+  // ---------- Line-ups ----------
+  var FORMS = {
+    '4-2-3-1': ['GK', 'RB', 'CB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'], '4-3-3': ['GK', 'RB', 'CB', 'CB', 'LB', 'DM', 'CM', 'CM', 'RW', 'LW', 'ST'],
+    '3-4-2-1': ['GK', 'CB', 'CB', 'CB', 'RB', 'LB', 'DM', 'CM', 'AM', 'AM', 'ST'], '3-5-2': ['GK', 'CB', 'CB', 'CB', 'RB', 'LB', 'DM', 'CM', 'CM', 'ST', 'ST'], '4-4-2': ['GK', 'RB', 'CB', 'CB', 'LB', 'DM', 'CM', 'RW', 'LW', 'ST', 'ST']
+  };
+  var PICK = ['GK', 'ST', 'LB', 'RB', 'CB', 'DM', 'LW', 'RW', 'AM', 'CM'];
+  var FIT = { RB: { LB: 4, CB: 7, RW: 9, DM: 9 }, LB: { RB: 4, CB: 7, LW: 9, DM: 9 }, CB: { RB: 7, LB: 7, DM: 6 }, DM: { CM: 1.5, CB: 7, AM: 7, RB: 9, LB: 9 }, CM: { DM: 1.5, AM: 2.5, RB: 10, LB: 10, RW: 8, LW: 8 }, AM: { CM: 2.5, LW: 2.5, RW: 2.5, ST: 5, DM: 8 }, RW: { LW: 1.5, AM: 2.5, ST: 5, RB: 9, CM: 8 }, LW: { RW: 1.5, AM: 2.5, ST: 5, LB: 9, CM: 8 }, ST: { AM: 6, LW: 5, RW: 5 } };
+  function pen(slot, pos) { if (slot === pos) return 0; if (slot === 'GK' || pos === 'GK') return 50; var f = FIT[slot] && FIT[slot][pos]; return f == null ? 18 : f; }
+  var AW = { GK: 0, CB: 0.02, RB: 0.06, LB: 0.06, DM: 0.07, CM: 0.13, AM: 0.2, RW: 0.2, LW: 0.2, ST: 0.26 }, DW = { GK: 0.24, CB: 0.2, RB: 0.11, LB: 0.11, DM: 0.15, CM: 0.07, AM: 0.03, RW: 0.03, LW: 0.03, ST: 0.01 };
+  function pickXI(ps, form, adj) {
+    var slots = FORMS[form] || FORMS['4-2-3-1'], used = {}, xi = [], left = slots.slice();
+    PICK.forEach(function (sl) {
+      for (var i = 0; i < left.length; i++) {
+        if (left[i] !== sl) continue;
+        left.splice(i--, 1);
+        var best = null, bv = -1e9;
+        for (var j = 0; j < ps.length; j++) { var p = ps[j]; if (used[p.id]) continue; var v = p.ovr - pen(sl, p.pos) + (adj ? adj(p) : 0); if (v > bv) { bv = v; best = p; } }
+        if (best) { used[best.id] = 1; xi.push({ p: best, slot: sl, v: best.ovr - pen(sl, best.pos) }); }
+      }
+    });
+    return xi;
+  }
+  function rate(xi) { var a = 0, aw = 0, d = 0, dw = 0; xi.forEach(function (x) { a += x.v * AW[x.slot]; aw += AW[x.slot]; d += x.v * DW[x.slot]; dw += DW[x.slot]; }); return { a: aw ? a / aw : 55, d: dw ? d / dw : 55 }; }
+  function bestForm(ps) { var b = '4-2-3-1', bv = -1; for (var f in FORMS) { var xi = pickXI(ps, f), r = rate(xi), v = r.a + r.d + (xi.length < 11 ? -50 : 0); if (v > bv + (f === '4-2-3-1' ? 0 : 0.35)) { bv = v; b = f; } } return b; }
+  S.strength = function (ps, tid) { var t = F.L.teams[tid], xi = pickXI(ps.filter(function (p) { return !p.res; }), t && t.form), r = rate(xi); return (r.a + r.d) / 2 - (11 - xi.length) * 2; };
+  // Expected quality of a club with this reputation; drives recruitment.
+  var LEVEL = [[56, 65], [61, 68.5], [65, 71], [69, 73.2], [73, 75.2], [78, 78], [83, 80.6], [88, 83.4], [92, 85.4], [97, 88]];
+  S.level = function (t) { return F.interp(LEVEL, t.rep); };
+  // Rank every club at once (the shared engine calls this once per team).
+  F.setStrategy = function (t) {
+    if (t.id !== 0) return;
+    var L = F.L, by = {};
+    L.teams.forEach(function (x) { x.form = bestForm(F.active(x.id)); (by[x.conf] || (by[x.conf] = [])).push({ t: x, o: F.teamOvr(x.id) }); });
+    Object.keys(by).forEach(function (c) {
+      var a = by[c].sort(function (x, y) { return y.o - x.o; }), n = a.length;
+      a.forEach(function (x, i) { x.t.expRank = Math.round((i + 0.5) / n * L.teams.length); x.t.exp = i + 1; x.t.strategy = i < n * 0.25 ? 'contend' : i >= n * 0.7 ? 'rebuild' : 'middle'; });
+    });
+  };
+  F.needs = function (tid) { var c = {}, out = {}; F.active(tid).forEach(function (p) { var g = GRP[p.pos]; c[g] = (c[g] || 0) + 1; }); for (var g in S.rosterTarget) out[g] = Math.max(0, S.rosterTarget[g] - (c[g] || 0)); return out; };
+
+  // ---------- Wages and transfer values (EUR millions) ----------
+  var WAGE = [[56, 0.12], [62, 0.3], [66, 0.6], [70, 1.1], [74, 2.1], [78, 4], [80, 5.6], [82, 7.6], [84, 10], [86, 13], [88, 17], [90, 22], [93, 30], [96, 38], [99, 45]];
+  var FEE = [[58, 0.15], [62, 0.5], [66, 1.4], [70, 4], [74, 10], [78, 22], [80, 32], [82, 44], [84, 60], [86, 80], [88, 104], [90, 128], [93, 165], [96, 205]];
+  S.marketValue = function (p, age) { return F.interp(WAGE, p.ovr) * (age <= 20 ? 0.55 : age <= 22 ? 0.8 : age >= 35 ? 0.6 : age >= 33 ? 0.8 : 1); };
+  S.maxSalary = function () { return 60; };
+  function clubWage(p, t) { return Math.max(F.S.cap.min * F.capScale(), F.marketValue(p) * F.clamp(0.62 + (t.rep - 60) / 35 * 0.7, 0.55, 1.35) * (t.tier === 0 ? 0.7 : CC[t.country].wage) * (t.tier === 2 ? 0.75 : 1)); }
+  S.fee = function (p) {
+    var age = F.age(p), x = age <= 23 ? p.ovr + Math.max(0, p.pot - p.ovr) * (age <= 19 ? 0.5 : age <= 21 ? 0.42 : 0.28) : p.ovr;
+    if (p.pos === 'GK') age -= 3;
+    var af = age <= 25 ? 1.05 : age <= 27 ? 1 : age === 28 ? 0.88 : age === 29 ? 0.74 : age === 30 ? 0.58 : age === 31 ? 0.44 : age === 32 ? 0.32 : age === 33 ? 0.22 : 0.12;
+    var yrs = p.contract ? p.contract.exp - F.L.season + 1 : 0, cf = yrs <= 0 ? 0.5 : yrs === 1 ? 0.62 : yrs === 2 ? 0.86 : yrs === 3 ? 1 : 1.08;
+    return F.interp(FEE, x) * af * cf * (p.pos === 'GK' ? 0.7 : 1) * F.capScale();
+  };
+  // Yearly wage budget and transfer kitty by reputation.
+  var BUD = [[56, 7], [61, 13], [65, 22], [69, 36], [73, 55], [78, 88], [83, 130], [88, 190], [92, 250], [97, 330]], KITTY = [[56, 0.8], [61, 2.2], [65, 6], [69, 12], [73, 20], [78, 34], [83, 55], [88, 88], [92, 120], [97, 155]];
+  function setBudgets(t, first) {
+    var c = CC[t.country], b = F.interp(BUD, t.rep) * (c ? c.wage : 0.55) * (t.tier === 2 ? 0.7 : 1);
+    if (first) t.wf = F.clamp(F.payroll(t.id) * 1.05 / b, 0.75, 1.5);
+    else t.wf += (1 - t.wf) * 0.25;
+    t.budget = Math.round(b * t.wf * 10) / 10;
+  }
+  function income(t) { var c = CC[t.country]; return F.interp(KITTY, t.rep) * (c ? c.money : 0.55) * (t.tier === 2 ? 0.45 : 1) * F.capScale(); }
+
+  // ---------- League creation ----------
+  var LINE = /^(.+) (GK|CB|LB|RB|DM|CM|AM|LW|RW|ST) (\d\d) (\d\d)(?: (\d\d))?(?: @(\w+))?$/;
+  function yearsFor(p, max) { var a = F.age(p); return a >= 33 ? F.randInt(1, 2) : a >= 30 ? F.randInt(1, 3) : p.ovr >= 85 ? F.randInt(3, 5) : F.randInt(1, max || 5); }
+  function newDeal(p, t, yrs, bump) { var L = F.L; p.contract = { amt: Math.round(clubWage(p, t) * (bump || 1) * 100) / 100, exp: L.season + yrs - 1, sy: L.season, yrs: yrs }; }
+  S.loadRosters = function (L) {
+    var ab = {}; L.teams.forEach(function (t, i) { var d = S.teams[i]; ab[t.abbr] = i; t.country = d.country; t.rep = d.rep; t.tier = d.tier; t.base = d.base; t.nat = d.nat; t.cl = 0; t.market = d.market; });
+    L.teams.forEach(function (t) {
+      (D.squads[t.abbr] || '').split(';').forEach(function (ln) {
+        var m = LINE.exec(ln); if (!m) return;
+        var age = +m[3], p = F.makePlayer({ name: m[1], pos: m[2], age: age, ovr: +m[4], pot: m[5] ? +m[5] : (age <= 23 ? Math.min(92, +m[4] + F.randInt(1, 26 - age)) : +m[4]), tid: t.id, real: true, how: m[6] ? 'loan' : 'squad' });
+        newDeal(p, t, yearsFor(p), 0.95 + F.rand() * 0.15);
+        if (m[6]) { p.loan = ab[m[6]]; p.contract.exp = L.season + F.randInt(1, 3); }
+      });
+    });
+  };
+  F.fillRoster = function (tid) {
+    var t = F.L.teams[tid], L = F.L, cnt = {}, made = 0;
+    F.active(tid).forEach(function (p) { var g = GRP[p.pos]; cnt[g] = (cnt[g] || 0) + 1; });
+    var own = F.active(tid).length;
+    Object.keys(S.rosterTarget).forEach(function (g) {
+      while ((cnt[g] || 0) < S.rosterTarget[g] && F.active(tid).length < S.rosterMax) {
+        var nat = F.chance(t.tier === 2 ? 0.7 : 0.45) ? t.nat : F.pick(['en', 'es', 'it', 'de', 'fr', 'pt', 'nl', 'af', 'slav', 'nordic', 'latin']);
+        var age = F.randInt(19, 32), base = L.season === S.startSeason ? t.base : S.level(t) - 4;
+        var ov = Math.round(F.clamp(F.gauss(base + (own < 12 ? 1.5 : -1.5), 2.6), 55, 80));
+        var p = F.makePlayer({ name: F.randName(nat), nat: nat, pos: S.groupPos(g), age: age, ovr: ov, tid: tid, how: 'squad' });
+        newDeal(p, t, F.randInt(1, 3), 0.9);
+        cnt[g] = (cnt[g] || 0) + 1; made++;
+      }
+    });
+    return made;
+  };
+  F.makePicks = function () {};
+  S.genFreeAgents = function () {
+    D.free.split(';').forEach(function (ln) { var m = LINE.exec(ln); var p = F.makePlayer({ name: m[1], pos: m[2], age: +m[3], ovr: +m[4], tid: -1, real: true }); p.ask = F.marketValue(p); });
+    for (var i = 0; i < 70; i++) { var nat = S.staffNat(), p2 = F.makePlayer({ name: F.randName(nat), nat: nat, pos: F.pick(['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST']), age: F.randInt(23, 34), ovr: Math.round(F.clamp(F.gauss(67, 3), 58, 74)), tid: -1 }); p2.ask = F.marketValue(p2); }
+  };
+  function academy(t, n) {
+    var L = F.L, q = F.interp([[56, 55], [70, 58.5], [85, 62], [97, 65]], t.rep);
+    for (var i = 0; i < n; i++) {
+      var nat = F.chance(0.68) ? t.nat : F.pick(['en', 'es', 'it', 'de', 'fr', 'pt', 'nl', 'af', 'latin', 'slav', 'nordic']), gem = F.chance(0.026);
+      var ov = Math.round(F.clamp(F.gauss(q + (gem ? 5 : 0), 3), 48, 74)), pot = Math.round(F.clamp(gem ? F.gauss(89, 2.6) : ov + F.gauss(11.4, 4.4), ov + 3, 93));
+      var p = F.makePlayer({ name: F.randName(nat), nat: nat, pos: F.pick(['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST']), age: F.randInt(16, 18), ovr: ov, pot: pot, tid: t.id, how: 'academy' });
+      p.res = true; p.home = t.id; p.contract = { amt: Math.round(0.1 * F.capScale() * 100) / 100, exp: L.season + 3, sy: L.season, yrs: 4 };
+    }
+  }
+  S.afterCreate = function (L) {
+    L.teams.forEach(function (t) { academy(t, t.tier === 0 ? 1 : 3); setBudgets(t, true); t.cash = Math.round(income(t) * 0.35 * 10) / 10; });
+    var ab = {}; L.teams.forEach(function (t) { ab[t.abbr] = t.id; });
+    L.nextUcl = D.ucl2026.map(function (a) { return ab[a]; }); L.uclHolder = ab[D.lastChampion];
+    F.setStrategy(L.teams[0]);
+    F.makeSchedule();
+  };
+
+  // ---------- Calendar: week w starts on a Friday; 0-40 are league weekends, midweeks belong to the Champions League ----------
+  S.seasonStart = function (y) { var d = new Date(Date.UTC(y, 7, 17)); while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() + 1); return [y, d.getUTCMonth() + 1, d.getUTCDate()]; };
+  var INTL = [5, 6, 12, 31], CLW = [2, 7, 8, 10, 13, 15, 21, 22], KOW = [[25, 26], [28, 29], [32, 33], [35, 36]], FINAL_DAY = 288;
+  var CAL = { ENG: { skip: [20, 25, 38], mid: [16, 18, 23, 27] }, ESP: { skip: [18, 25, 28], mid: [4, 16, 23, 27] }, ITA: { skip: [18, 20, 25], mid: [4, 16, 23, 27] }, GER: { skip: [0, 18, 19, 40], mid: [23] }, FRA: { skip: [18, 19, 25], mid: [] }, second: { skip: [19], mid: [] } };
+  function roundDays(cal, n) {
+    var out = [];
+    for (var w = 0; w <= 40; w++) { if (INTL.indexOf(w) >= 0 || cal.skip.indexOf(w) >= 0) continue; out.push({ w: w, mid: false }); }
+    cal.mid.forEach(function (w) { out.push({ w: w, mid: true }); });
+    out.sort(function (a, b) { return a.w - b.w || (a.mid ? 1 : -1); });
+    while (out.length > n) out.splice(Math.floor(out.length / 2), 1);
+    return out;
+  }
+  // Double round-robin by the circle method, second half mirrored.
+  function roundRobin(ids) {
+    var a = F.shuffle(ids.slice()), n = a.length, rounds = [];
+    for (var r = 0; r < n - 1; r++) {
+      var gs = [];
+      for (var i = 0; i < n / 2; i++) { var x = a[i], y = a[n - 1 - i]; gs.push(i === 0 ? (r % 2 ? [y, x] : [x, y]) : ((r + i) % 2 ? [y, x] : [x, y])); }
+      rounds.push(gs); a.splice(1, 0, a.pop());
+    }
+    return rounds.concat(rounds.map(function (g) { return g.map(function (m) { return [m[1], m[0]]; }); }));
+  }
+  F.makeSchedule = function () {
+    var L = F.L, games = [], field = L.nextUcl.slice(), inCl = {}; field.forEach(function (t) { inCl[t] = 1; });
+    function place(rounds, days, lg) {
+      rounds.forEach(function (gs, ri) {
+        var d = days[ri], last = ri >= rounds.length - (rounds.length > 30 ? 1 : 0), offs;
+        if (last) offs = gs.map(function () { return 2; });
+        else if (d.mid) offs = gs.map(function (g, i) { return i < gs.length / 2 ? 4 : 5; });
+        else offs = gs.map(function (g, i) { var n = gs.length, k = i / n; return k < 0.1 ? 0 : k < 0.62 ? 1 : k < 0.92 ? 2 : 3; });
+        var clNext = !d.mid && CLW.concat([25, 26, 28, 29, 32, 33, 35, 36]).indexOf(d.w) >= 0;
+        // clubs with a midweek European match play early in the weekend
+        var ord = F.shuffle(gs.slice()).sort(function (x, y) { return clNext ? ((inCl[y[0]] || inCl[y[1]]) ? 1 : 0) - ((inCl[x[0]] || inCl[x[1]]) ? 1 : 0) : 0; });
+        // nobody plays on Friday straight after a midweek European match
+        if (!d.mid && CLW.indexOf(d.w - 1) >= 0 && !last) { var fr = ord.findIndex(function (g) { return !inCl[g[0]] && !inCl[g[1]]; }); if (fr > 0) { var tmp = ord[0]; ord[0] = ord[fr]; ord[fr] = tmp; } }
+        ord.forEach(function (g, i) { games.push({ season: L.season, day: d.w * 7 + offs[i], home: g[0], away: g[1], type: 'reg', lg: lg, rd: ri + 1, played: false }); });
+      });
+    }
+    ORDER.forEach(function (c) {
+      var ids = clubs(1, c).map(function (t) { return t.id; }), rr = roundRobin(ids);
+      place(rr, roundDays(CAL[c], rr.length), CC[c].league);
+      var id2 = clubs(2, c).map(function (t) { return t.id; }), r2 = roundRobin(id2).concat(roundRobin(id2));
+      place(r2, roundDays(CAL.second, r2.length), CC[c].second);
+    });
+    // Champions League league phase: eight rounds, eight different opponents, four home and four away
+    drawLeaguePhase(field).forEach(function (rd, ri) { rd.forEach(function (g, i) { games.push({ season: L.season, day: CLW[ri] * 7 + (ri === 7 ? 5 : i % 2 ? 4 : 5), home: g[0], away: g[1], type: 'cl', rd: ri + 1, played: false }); }); });
+    games.sort(function (a, b) { return a.day - b.day; });
+    games.forEach(function (g, i) { g.id = L.season * 10000 + i; });
+    L.schedule = games; F._dayIdx = null;
+    L.lastRegDay = 0; games.forEach(function (g) { if (g.type === 'reg') L.lastRegDay = Math.max(L.lastRegDay, g.day); });
+    L.ucl = { season: L.season, teams: field, series: [], round: 0, champion: null, seq: 0 };
+  };
+  function drawLeaguePhase(field) {
+    var L = F.L, best = null, bv = 1e9;
+    for (var tr = 0; tr < 40; tr++) {
+      var met = {}, rounds = [], ok = true;
+      for (var r = 0; r < 8 && ok; r++) {
+        var gs = null;
+        for (var k = 0; k < 30 && !gs; k++) {
+          var pool = F.shuffle(field.slice()), out = []; gs = out;
+          while (pool.length) {
+            var a = pool.pop(), idx = -1;
+            for (var j = pool.length - 1; j >= 0; j--) if (!met[a + '-' + pool[j]] && L.teams[a].country !== L.teams[pool[j]].country) { idx = j; break; }
+            if (idx < 0) { gs = null; break; }
+            out.push([a, pool.splice(idx, 1)[0]]);
+          }
+        }
+        if (!gs) { ok = false; break; }
+        gs.forEach(function (g) { met[g[0] + '-' + g[1]] = met[g[1] + '-' + g[0]] = 1; });
+        rounds.push(gs);
+      }
+      if (!ok) continue;
+      var diff = {}; rounds.forEach(function (rd) { rd.forEach(function (g) { diff[g[0]] = (diff[g[0]] || 0) + L.teams[g[1]].rep; diff[g[1]] = (diff[g[1]] || 0) + L.teams[g[0]].rep; }); });
+      var v = field.map(function (t) { return diff[t]; }), m = F.avg(v), sd = F.avg(v, function (x) { return (x - m) * (x - m); });
+      if (sd < bv) { bv = sd; best = rounds; }
+    }
+    var all = []; best.forEach(function (rd, ri) { rd.forEach(function (g) { all.push(g); }); });
+    var home = {}; F.orientOdd(all).forEach(function (e) { home[Math.min(e[0], e[1]) + '-' + Math.max(e[0], e[1])] = e; });
+    return best.map(function (rd) { return rd.map(function (g) { return home[Math.min(g[0], g[1]) + '-' + Math.max(g[0], g[1])]; }); });
+  }
+
+  // ---------- Champions League ----------
+  S.playoffs = { confs: ['UCL'], seeds: 24, bestOf: [2, 2, 2, 2, 1], names: ['Knockout play-offs', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Champions League final'], bracket: [] };
+  S.uclTable = function () {
+    var L = F.L, st = {};
+    L.ucl.teams.forEach(function (t) { st[t] = { tid: t, w: 0, t: 0, l: 0, pf: 0, pa: 0, gp: 0, pts: 0, last: [] }; });
+    L.schedule.forEach(function (g) {
+      if (g.type !== 'cl' || !g.played || g.sid != null) return;
+      [[g.home, g.hs, g.as], [g.away, g.as, g.hs]].forEach(function (x) { var r = st[x[0]]; r.gp++; r.pf += x[1]; r.pa += x[2]; if (x[1] > x[2]) { r.w++; r.pts += 3; r.last.push('W'); } else if (x[1] < x[2]) { r.l++; r.last.push('L'); } else { r.t++; r.pts++; r.last.push('D'); } });
+    });
+    return Object.keys(st).map(function (k) { return st[k]; }).sort(function (a, b) { return b.pts - a.pts || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf || b.w - a.w || a.tid - b.tid; });
+  };
+  var PO = [[16, 17], [9, 24], [13, 20], [12, 21], [15, 18], [10, 23], [14, 19], [11, 22]], R16 = [1, 8, 4, 5, 2, 7, 3, 6];
+  function addTie(round, slot, hi, lo, days) {
+    var L = F.L, U = L.ucl, s = { id: ++U.seq, conf: 'UCL', round: round, slot: slot, hi: hi, lo: lo, hiSeed: U.seed[hi], loSeed: U.seed[lo], wins: [0, 0], bestOf: round === 5 ? 1 : 2, games: [], winner: null };
+    U.series.push(s);
+    function mk(day, h, a, leg) { var g = { id: L.season * 10000 + 8000 + U.seq * 2 + leg, season: L.season, day: day, home: h, away: a, type: 'cl', sid: s.id, round: round, leg: leg, played: false }; L.schedule.push(g); s.games.push(g.id); return g; }
+    if (round === 5) mk(FINAL_DAY, hi, lo, 0).neutral = true;
+    else { var o = slot % 2 ? 4 : 5; mk(days[0] * 7 + o, lo, hi, 1); mk(days[1] * 7 + o, hi, lo, 2); }
+    return s;
+  }
+  function settle(s) {
+    var gs = s.games.map(F.gameById); if (gs.some(function (g) { return !g || !g.played; })) return false;
+    var a = [0, 0]; gs.forEach(function (g) { a[g.home === s.hi ? 0 : 1] += g.hs; a[g.home === s.hi ? 1 : 0] += g.as; });
+    var lg = gs[gs.length - 1]; s.wins = a; s.so = lg.so ? lg.x.pens : null; s.et = !!lg.ot;
+    s.winner = a[0] > a[1] ? s.hi : a[1] > a[0] ? s.lo : lg.sw;
+    var lose = s.winner === s.hi ? s.lo : s.hi, top = Math.max(a[0], a[1]), bot = Math.min(a[0], a[1]);
+    if (s.round < 5) F.news(F.teamName(s.winner) + ' knock out ' + F.teamName(lose) + (s.so ? ' on penalties (' + top + '-' + bot + ' on aggregate)' : ' ' + top + '-' + bot + ' on aggregate') + ' in the ' + S.playoffs.names[s.round - 1].toLowerCase(), 'game', s.winner, { gid: lg.id });
+    return true;
+  }
+  function resort() { F.L.schedule.sort(function (a, b) { return a.day - b.day || a.id - b.id; }); F._dayIdx = null; }
+  function uclStep(day) {
+    var L = F.L, U = L.ucl, i;
+    if (!U) return;
+    if (U.round === 0) {
+      if (day < CLW[7] * 7 + 5) return;
+      var tb = S.uclTable(); U.seed = {}; tb.forEach(function (r, k) { U.seed[r.tid] = k + 1; }); U.final8 = tb.map(function (r) { return r.tid; });
+      for (i = 0; i < 8; i++) addTie(1, i, tb[PO[i][0] - 1].tid, tb[PO[i][1] - 1].tid, KOW[0]);
+      U.round = 1; resort();
+      F.news('Champions League: ' + F.teamName(tb[0].tid) + ' finish top of the league phase. The top eight go straight to the round of 16.', 'league', tb[0].tid);
+      return;
+    }
+    if (U.round > 4) return;
+    var cur = U.series.filter(function (s) { return s.round === U.round; });
+    if (day < KOW[U.round - 1][1] * 7 + 5 || cur[0].winner != null) return;
+    cur.forEach(settle);
+    cur.sort(function (a, b) { return a.slot - b.slot; });
+    var nx = U.round + 1;
+    if (nx === 2) for (i = 0; i < 8; i++) addTie(2, i, U.final8[R16[i] - 1], cur[i].winner, KOW[1]);
+    else for (i = 0; i < cur.length; i += 2) { var a = cur[i].winner, b = cur[i + 1].winner, hi = U.seed[a] < U.seed[b] ? a : b; addTie(nx, i / 2, hi, hi === a ? b : a, KOW[nx - 1]); }
+    U.round = nx; resort();
+    if (nx === 5) { var f = U.series[U.series.length - 1]; F.news('The Champions League final is set: ' + F.teamName(f.hi) + ' against ' + F.teamName(f.lo) + '.', 'league', f.hi); }
+  }
+  F.startPlayoffs = function () { var L = F.L, U = L.ucl; L.playoffs = { season: L.season, seeds: { UCL: U.final8.slice(0, 24) }, round: 5, series: U.series, champion: null, runnerUp: null }; };
+  S.regularOver = function () { ORDER.forEach(function (c) { var o = S.table(CC[c].league); F.news(F.teamName(o[0]) + ' are ' + CC[c].league + ' champions with ' + F.standings()[o[0]].pts + ' points.', 'champ', o[0]); }); };
+  F.simPlayoffRound = function () {
+    var L = F.L, U = L.ucl, s = U.series[U.series.length - 1], g = F.gameById(s.games[0]);
+    L.day = FINAL_DAY; F.playGame(g); settle(s);
+    U.champion = L.playoffs.champion = s.winner; L.playoffs.runnerUp = s.winner === s.hi ? s.lo : s.hi;
+  };
+  F.seedOf = function (tid) { var U = F.L.ucl; return U && U.seed && U.seed[tid] ? U.seed[tid] : null; };
+
+  // ---------- Standings ----------
+  S.recText = function (r) { return r.w + '-' + r.t + '-' + r.l; };
+  S.pct = function (r) { return r.gp ? (3 * r.w + r.t) / (3 * r.gp) : 0; };
+  S.points = function (r) { return 3 * r.w + r.t; };
+  S.rankKey = function (r) { return 3 * r.w + r.t + (r.pf - r.pa) * 1e-3 + r.pf * 1e-6; };
+  S.table = function (conf) { return F.sortTeams(F.confTeams(conf), F.standings()); };
+
+  // ---------- Match simulation ----------
+  var LAM = { ENG: 1.32, ESP: 1.19, ITA: 1.17, GER: 1.44, FRA: 1.29, CL: 1.38 }, K = 17.5, HOME = 1.13, AWAY = 0.91;
+  var SHW = { ST: 3.1, LW: 2, RW: 2, AM: 1.7, CM: 0.95, DM: 0.5, LB: 0.42, RB: 0.42, CB: 0.5, GK: 0 }, ASW = { AM: 2.3, LW: 2.1, RW: 2.1, CM: 1.6, LB: 1.3, RB: 1.3, DM: 0.9, ST: 1.05, CB: 0.3, GK: 0.06 };
+  var CARD = { CB: 1.3, DM: 1.7, CM: 1.15, LB: 1.2, RB: 1.2, AM: 0.8, LW: 0.7, RW: 0.7, ST: 0.75, GK: 0.3 }, TKL = { CB: 1.6, DM: 2.6, CM: 1.8, LB: 2.1, RB: 2.1, AM: 1, LW: 0.9, RW: 0.9, ST: 0.5, GK: 0.05 };
+  var lastPlayed = {};
+  function squadFor(tid, g) {
+    var dk = g.season * 400 + g.day, t = F.L.teams[tid], act = F.active(tid), ok = [];
+    act.forEach(function (p) { if (p.inj) return; if (p.sus > 0) { p.sus--; return; } ok.push(p); });
+    if (ok.length < 16) F.roster(tid).filter(function (p) { return p.res && !p.inj; }).sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, 18 - ok.length).forEach(function (p) { ok.push(p); });
+    var big = g.type === 'cl' && g.sid != null;
+    var tired = {}; ok.forEach(function (p) { var l = lastPlayed[p.id]; var gap = l ? dk - l[0] : 99, f = gap <= 3 ? 4.2 : gap === 4 ? 2 : 0; tired[p.id] = f * (l ? l[1] / 90 : 0) * (F.age(p) >= 32 ? 1.5 : 1) * (big ? 0.6 : 1); });
+    var xi = pickXI(ok, t.form, function (p) { return -tired[p.id] + F.gauss(0, 1.1); });
+    xi.forEach(function (x) { x.v -= tired[x.p.id] * 0.5; x.on = 0; });
+    var used = {}; xi.forEach(function (x) { used[x.p.id] = 1; });
+    var bench = ok.filter(function (p) { return !used[p.id]; }).sort(function (a, b) { return b.ovr - a.ovr; }), gk = bench.filter(function (p) { return p.pos === 'GK'; })[0];
+    bench = bench.filter(function (p) { return p.pos !== 'GK'; }).slice(0, gk ? 8 : 9); if (gk) bench.push(gk);
+    var hc = t.hc && F.L.staff[t.hc], r = rate(xi);
+    return { tid: tid, xi: xi, pitch: xi.slice(), bench: bench, a: r.a + (hc ? (hc.rating - 70) * 0.05 : 0), d: r.d + (hc ? (hc.rating - 70) * 0.05 : 0), men: 11, goals: 0, sh: 0, sot: 0, xg: 0, form: t.form };
+  }
+  S.simGame = function (g) {
+    var L = F.L, cl = g.type === 'cl', T = [squadFor(g.home, g), squadFor(g.away, g)], ev = [], box = {}, dk = g.season * 400 + g.day;
+    var lam0 = cl ? LAM.CL : LAM[L.teams[g.home].country] || 1.4, hf = g.neutral ? 1.02 : HOME, af = g.neutral ? 1.02 : AWAY;
+    T.forEach(function (X, i) {
+      var O = T[1 - i]; X.i = i; X.lam = lam0 * Math.exp((X.a - O.d) / K) * (i ? af : hf);
+      X.shots = 12.6 * Math.pow(X.lam / 1.4, 0.55); X.q = X.lam / X.shots;
+      X.xi.forEach(function (x, k) { line(X, x, k); });
+    });
+    function line(X, x, k) { return box[x.p.id] || (box[x.p.id] = { tid: X.tid, name: x.p.name, pos: x.slot, gp: 1, gs: x.on === 0 ? 1 : 0, min: 0, g: 0, a: 0, sh: 0, sot: 0, kp: 0, tkl: 0, sv: 0, cs: 0, ga: 0, yc: 0, rc: 0, rt: 0, ord: String(k + 1) }); }
+    function off(x, m) { box[x.p.id].min = Math.max(1, m - x.on); }
+    function choose(X, W0, attr, sp, not) { return F.weighted(X.pitch, function (x) { return x === not ? 0 : W0[x.slot] * Math.exp((x.p.r[attr] - 74) / sp); }); }
+    function goal(X, m, sh, as, kind) { var O = T[1 - X.i]; X.goals++; box[sh.p.id].g++; if (as) { box[as.p.id].a++; box[as.p.id].kp++; } O.pitch.forEach(function (x) { box[x.p.id].ga++; }); ev.push([m, X.i, kind || 'g', sh.p.id, as ? as.p.id : 0]); }
+    function shot(X, m) {
+      var O = T[1 - X.i], sh = choose(X, SHW, 'sho', 46), b = box[sh.p.id], r = F.rand(), q = X.q * (r < 0.55 ? 0.36 : r < 0.85 ? 1.03 : 3.3);
+      b.sh++; X.sh++; X.xg += Math.min(0.8, q);
+      var p = Math.min(0.8, q * Math.exp((sh.p.r.sho - 80) / 95)), z = F.rand();
+      if (z < p) { b.sot++; X.sot++; goal(X, m, sh, F.chance(0.76) ? choose(X, ASW, 'pas', 24, sh) : null); return; }
+      if (z < p + 0.25) { b.sot++; X.sot++; var gk = O.pitch[0] && O.pitch.filter(function (x) { return x.slot === 'GK'; })[0]; if (gk) box[gk.p.id].sv++; }
+      if (F.chance(0.6)) box[choose(X, ASW, 'pas', 24, sh).p.id].kp++;
+    }
+    function minute(m) {
+      for (var i = 0; i < 2; i++) {
+        var X = T[i], O = T[1 - i], df = X.goals - O.goals + (g.leg === 2 ? X.agg - O.agg : 0), st = (df < 0 ? 1.14 : df > 1 ? 0.84 : df > 0 ? 0.92 : 1) * Math.pow(0.7, 11 - X.men) * Math.pow(1.3, 11 - O.men);
+        if (F.rand() < X.shots / 96 * st) shot(X, m);
+        if (F.rand() < 0.115 / 96) { // penalty
+          var pk = X.pitch.slice().sort(function (a, b) { return b.p.r.sho - a.p.r.sho; })[0]; X.xg += 0.78; X.sh++; X.sot++; box[pk.p.id].sh++; box[pk.p.id].sot++;
+          if (F.chance(0.78 + (pk.p.r.sho - 82) * 0.004)) goal(X, m, pk, null, 'p'); else { ev.push([m, i, 'pm', pk.p.id, 0]); var gk = O.pitch.filter(function (x) { return x.slot === 'GK'; })[0]; if (gk && F.chance(0.7)) box[gk.p.id].sv++; }
+        }
+        if (F.rand() < 2.05 / 96) {
+          var c = F.weighted(X.pitch, function (x) { return CARD[x.slot]; }), b = box[c.p.id];
+          if (b.yc) { if (!F.chance(0.3)) continue; b.rc = 1; ev.push([m, i, 'r', c.p.id, 0]); sendOff(X, c, m, 1); }
+          else { b.yc = 1; ev.push([m, i, 'y', c.p.id, 0]); if (!cl) { var prev = c.p.stats[g.season] ? c.p.stats[g.season].yc || 0 : 0; if (prev % 5 === 4) c.p.sus = 1; } }
+        } else if (F.rand() < 0.045 / 96) { var c2 = F.weighted(X.pitch, function (x) { return CARD[x.slot]; }); box[c2.p.id].rc = 1; ev.push([m, i, 'r', c2.p.id, 0]); sendOff(X, c2, m, F.randInt(1, 3)); }
+      }
+    }
+    function sendOff(X, x, m, ban) { if (x.slot === 'GK' && X.pitch.length < 9) return; off(x, m); X.pitch.splice(X.pitch.indexOf(x), 1); X.men--; x.p.sus = ban; }
+    var SUBS = [58, 65, 71, 78, 84];
+    function sub(X, m) {
+      var cand = X.pitch.filter(function (x) { return x.slot !== 'GK' && x.on === 0; }); if (!cand.length || !X.bench.length) return;
+      var o = F.weighted(cand, function (x) { return (x.slot === 'CB' ? 0.35 : 1) * (1 + Math.max(0, F.age(x.p) - 29) * 0.12) * (box[x.p.id].yc ? 1.6 : 1); });
+      var best = null, bv = -1e9; X.bench.forEach(function (p) { if (p.pos === 'GK') return; var v = p.ovr - pen(o.slot, p.pos) + F.gauss(0, 2.5); if (v > bv) { bv = v; best = p; } });
+      if (!best || bv < o.v - 11) return;
+      off(o, m); X.pitch.splice(X.pitch.indexOf(o), 1); X.bench.splice(X.bench.indexOf(best), 1);
+      var n = { p: best, slot: o.slot, v: bv, on: m }; X.pitch.push(n); line(X, n, 11 + SUBS.indexOf(m)); ev.push([m, X.i, 's', best.id, o.p.id]);
+    }
+    if (g.leg === 2) { var s0 = L.ucl.series.filter(function (s) { return s.id === g.sid; })[0], g1 = F.gameById(s0.games[0]); T[0].agg = g1.as; T[1].agg = g1.hs; }
+    var end = 90 + F.randInt(3, 8), m;
+    for (m = 1; m <= end; m++) { if (SUBS.indexOf(m) >= 0) T.forEach(function (X) { if (F.chance(0.86)) sub(X, m); }); minute(Math.min(m, 90)); }
+    var ot = 0, so = false, pens = null, last = 90;
+    function level() { return g.leg === 2 ? T[0].goals + T[0].agg === T[1].goals + T[1].agg : g.round === 5 && T[0].goals === T[1].goals; }
+    if (level()) {
+      ot = 1; last = 120; for (m = 91; m <= 120; m++) minute(m);
+      if (level()) {
+        so = true; pens = [0, 0]; var kq = T.map(function (X, i) { var gk = T[1 - i].pitch.filter(function (x) { return x.slot === 'GK'; })[0]; return F.clamp(0.75 + (X.a - 80) * 0.004 - ((gk ? gk.p.ovr : 70) - 80) * 0.006, 0.6, 0.88); }), k = 0;
+        while (true) { k++; if (F.chance(kq[0])) pens[0]++; var rem0 = Math.max(0, 5 - k); if (k <= 5 && pens[0] > pens[1] + (5 - k + 1)) break; if (F.chance(kq[1])) pens[1]++; if (k < 5 ? Math.abs(pens[0] - pens[1]) > rem0 : pens[0] !== pens[1]) break; if (k > 25) { pens[0]++; break; } }
+        g.sw = pens[0] > pens[1] ? g.home : g.away;
+      }
+    }
+    var inj = [];
+    T.forEach(function (X, i) {
+      var O = T[1 - i], won = X.goals > O.goals, lost = X.goals < O.goals;
+      X.pitch.forEach(function (x) { off(x, last); });
+      Object.keys(box).forEach(function (pid) {
+        var b = box[pid]; if (b.tid !== X.tid) return;
+        var p = L.players[pid], def = b.pos === 'CB' || b.pos === 'LB' || b.pos === 'RB', mins = b.min / 90;
+        b.tkl = F.poisson((TKL[b.pos] || 1) * mins * Math.exp((p.r.def - 74) / 60));
+        if (b.min >= 60 && O.goals === 0 && (def || b.pos === 'GK' || b.pos === 'DM')) b.cs = 1;
+        var rt = 6.35 + b.g * 0.95 + b.a * 0.6 + Math.min(0.6, b.kp * 0.09) + Math.min(0.4, b.sot * 0.1) + (won ? 0.25 : lost ? -0.2 : 0) + b.tkl * 0.05 + (def ? (O.goals === 0 ? 0.45 : -0.16 * O.goals + 0.1) : 0) + (b.pos === 'GK' ? b.sv * 0.13 + (O.goals === 0 ? 0.4 : -0.22 * O.goals) : 0) - b.yc * 0.15 - b.rc * 1.4 + (p.ovr - 76) * 0.018 + F.gauss(0, 0.32);
+        b.rt = Math.round(F.clamp(rt, 3.5, 10) * 10) / 10;
+        lastPlayed[pid] = [dk, b.min];
+        if (F.rand() < 0.0085 * Math.max(0.35, mins) * (F.age(p) >= 31 ? 1.25 : 1)) { var z = F.rand(); inj.push({ pid: +pid, days: z < 0.45 ? F.randInt(8, 21) : z < 0.8 ? F.randInt(22, 55) : z < 0.95 ? F.randInt(56, 130) : F.randInt(170, 270), type: z >= 0.95 ? 'ACL rupture' : F.pick(['hamstring strain', 'calf strain', 'groin strain', 'ankle sprain', 'knee ligament injury', 'thigh strain', 'muscle fatigue', 'foot injury', 'concussion']) }); }
+      });
+    });
+    var ps = F.clamp(50 + (T[0].a + T[0].d - T[1].a - T[1].d) * 0.75 + (g.neutral ? 0 : 2.5) + F.gauss(0, 4), 26, 74);
+    return { hs: T[0].goals, as: T[1].goals, ot: ot, so: so, box: box, inj: inj, extra: { ev: ev, xg: [Math.round(T[0].xg * 100) / 100, Math.round(T[1].xg * 100) / 100], sh: [T[0].sh, T[1].sh], sot: [T[0].sot, T[1].sot], pos: Math.round(ps), form: [T[0].form, T[1].form], pens: pens } };
+  };
+  S.drawProb = function (v) { return F.clamp(0.275 - Math.pow(Math.abs(v - 0.5), 2) * 0.72, 0.09, 0.3); };
+  F.lineText = function (g) { var v = g.line != null ? g.line : F.computeLine(g), d = S.drawProb(v), o = function (q) { return (0.95 / Math.max(0.03, q)).toFixed(2); }; return o(v * (1 - d)) + ' / ' + o(d) + ' / ' + o((1 - v) * (1 - d)); };
+  // Second-division box scores are not kept (goals and stats are), and struggling managers get sacked during the season.
+  S.afterDay = function (day) {
+    var L = F.L;
+    F.gamesOn(day).forEach(function (g) { if (g.played && g.type === 'reg' && L.teams[g.home].tier === 2) delete L.boxes[g.id]; });
+    uclStep(day);
+    if (day >= 63 && day <= 240 && day % 21 === 0) {
+      var st = F.standings();
+      S.LEAGUES.forEach(function (lg) {
+        var o = S.table(lg), n = o.length;
+        o.forEach(function (tid, i) {
+          var t = L.teams[tid], hc = F.Staff.get(t.hc); if (!hc || t.sackedIn === L.season) return;
+          var miss = (i + 1 - t.exp) / n, recent = st[tid].last.slice(-6), pts = F.sum(recent, function (x) { return x === 'W' ? 3 : x === 'T' ? 1 : 0; });
+          var ten = L.season - hc.since, pr = Math.max(0, miss - 0.2) * 0.42 + (i >= n - 3 ? 0.05 : 0) + (pts <= 3 ? 0.08 : pts >= 8 ? -0.2 : 0);
+          pr *= (ten >= 4 ? 0.3 : ten >= 2 ? 0.6 : 1) * (hc.champs ? 0.5 : 1) * (hc.rating >= 76 ? 0.7 : 1) * (day < 84 ? 0.4 : 1);
+          if (F.chance(F.clamp(pr, 0, 0.45))) { t.sackedIn = L.season; F.Staff.sack(tid, 'with the club ' + F.ordinal(i + 1) + ' in ' + lg); }
+        });
+      });
+    }
+  };
+
+  // ---------- Transfer market ----------
+  S.windowOpen = function () { var L = F.L; return L.phase === 'fa' || (L.phase === 'regular' && L.day >= 133 && L.day <= S.deadlineDay); };
+  function log(kind, buyer, seller, p, fee) { var L = F.L; L.tradeLog.push({ season: L.season, when: F.stamp().when, kind: kind, buyer: buyer, seller: seller, pid: p.id, name: p.name, pos: p.pos, age: F.age(p), ovr: p.ovr, fee: Math.round(fee * 10) / 10 }); if (L.tradeLog.length > 3500) L.tradeLog.splice(0, L.tradeLog.length - 3000); }
+  function join(p, t, how) { p.res = false; p.moved = F.L.season; F.setTeam(p, t.id); p.lastTid = t.id; p.history.push({ season: F.L.season, tid: t.id, how: how }); }
+  function ranks(tid) { var m = {}; F.active(tid).sort(function (a, b) { return b.ovr - a.ovr; }).forEach(function (p, i) { m[p.id] = i + 1; }); return m; }
+  function market(rate1, winter) {
+    var L = F.L, pool = { GK: [], CB: [], FB: [], MID: [], WG: [], ST: [] }, rk = {};
+    L.teams.forEach(function (t) { rk[t.id] = ranks(t.id); });
+    F.allPlayers().forEach(function (p) {
+      if (p.tid < -1 || p.loan != null || p.res || p.moved === L.season || (p.inj && p.inj.days > 60) || F.age(p) > 35 || p.ovr < 62) return;
+      var r = p.tid >= 0 ? rk[p.tid][p.id] || 25 : 30;
+      // Key players are only for sale if the club is open to it this window; big clubs rarely are
+      var gem = p.tid >= 0 && F.age(p) <= 21 && p.pot >= S.level(L.teams[p.tid]) + 1;
+      if (p.tid >= 0 && (r <= 13 || gem)) {
+        var win = L.season * 2 + (winter ? 1 : 0);
+        if (p.avw !== win) { var yl = p.contract ? p.contract.exp - L.season + 1 : 0, sr = L.teams[p.tid].rep; p.avw = win; p.av = F.chance((p.unsettled || yl <= 1 ? 0.62 : yl === 2 ? 0.3 : 0.15) * (sr >= 92 ? 0.3 : sr >= 86 ? 0.5 : sr >= 80 ? 0.75 : 1) * (F.age(p) >= 30 ? 0.6 : 1) * (gem ? 0.5 : 1) * (winter ? 0.4 : 1)); }
+        if (!p.av) return;
+      }
+      pool[GRP[p.pos]].push({ p: p, r: r, ask: p.tid < 0 ? 0 : S.fee(p) * (r <= 3 ? 1.35 : r <= 11 ? 1.14 : r <= 16 ? 0.95 : 0.78) * (p.unsettled ? 0.88 : 1) * (winter ? 1.12 : 1) });
+    });
+    F.shuffle(L.teams.slice()).sort(function (a, b) { return (b.rep + F.rand() * 25) - (a.rep + F.rand() * 25); }).forEach(function (t) {
+      if (!F.chance(rate1 * (t.tier === 1 ? 1 : t.tier === 2 ? 0.7 : 0.6))) return;
+      var act = F.active(t.id); if (act.length >= S.rosterMax) return;
+      var lvl = S.level(t), by = {}, need = {}; act.forEach(function (p) { (by[GRP[p.pos]] || (by[GRP[p.pos]] = [])).push(p); });
+      Object.keys(S.rosterTarget).forEach(function (g) {
+        var l = (by[g] || []).sort(function (a, b) { return b.ovr - a.ovr; }), ns = S.starters[g], s = 0, i; by[g] = l;
+        for (i = 0; i < ns; i++) s += l[i] ? l[i].ovr - (F.age(l[i]) >= 32 ? 1.5 : 0) : lvl - 12; s /= ns;
+        var dp = l[ns] ? l[ns].ovr : lvl - 14;
+        need[g] = Math.max(0, lvl + 1.5 - s) * 1.3 + Math.max(0, lvl - 5 - dp) * 0.45 + Math.max(0, S.rosterTarget[g] - l.length) * 2.2 + 0.25;
+      });
+      var g = F.weighted(Object.keys(need), function (k) { return Math.pow(need[k], 1.6); }), l = by[g], ns = S.starters[g], short = l.length < S.rosterTarget[g];
+      var bar = short ? Math.min(lvl - 6, l[ns - 1] ? l[ns - 1].ovr - 5 : lvl - 7) : (l[ns - 1] ? l[ns - 1].ovr - 0.5 : lvl - 5), room = t.budget * F.capScale() * 1.03 - F.payroll(t.id), cash = t.cash;
+      var c = [];
+      pool[g].forEach(function (x) {
+        var p = x.p; if (p.tid === t.id || p.moved === L.season || x.ask > cash) return;
+        var age = F.age(p), q = p.ovr + Math.max(0, p.pot - p.ovr) * (age <= 21 ? 0.34 : age <= 23 ? 0.2 : 0) - Math.max(0, age - 29) * 1.1;
+        if (q < bar || p.ovr < bar - 4 || p.ovr > lvl + 7) return;
+        if (p.tid >= 0) { var sT = L.teams[p.tid], gap = sT.rep - t.rep; if (gap > 3 && x.r <= 13) return; if (gap > 11 && x.r <= 17) return; if (sT.rep >= 92 && p.ovr >= 87 && age <= 30 && !p.unsettled) return; }
+        if (clubWage(p, t) > room + 0.3) return;
+        c.push({ x: x, w: Math.exp((q - bar) / 2.4) / (1 + x.ask / Math.max(2, cash) * 1.4) });
+      });
+      if (!c.length) return;
+      c.sort(function (a, b) { return b.w - a.w; }); var ch = F.weighted(c.slice(0, 7), function (z) { return z.w; }), p = ch.x.p, from = p.tid, sell = from >= 0 ? L.teams[from] : null, fee = ch.x.ask * F.clamp(F.gauss(1, 0.07), 0.86, 1.18);
+      if (sell) { var gn = F.active(from).filter(function (y) { return GRP[y.pos] === g; }).length; if (gn <= ns || (gn <= ns + 1 && F.chance(0.75))) return; }
+      if (fee > cash) return;
+      if (sell) { t.cash = Math.round((t.cash - fee) * 10) / 10; sell.cash = Math.round(Math.min(Math.max(sell.cash, income(sell) * 2.2), sell.cash + fee * 0.68) * 10) / 10; }
+      p.unsettled = false; join(p, t, sell ? 'transfer' : 'free transfer'); newDeal(p, t, F.age(p) >= 32 ? F.randInt(1, 2) : F.randInt(3, 5), sell ? 1.08 : 1.12);
+      log(sell ? 'transfer' : 'free', t.id, from, p, sell ? fee : 0);
+      if (p.ovr >= S.newsOvr - 1 || fee >= 45) F.news(F.teamName(t.id) + ' sign ' + F.pdesc(p) + ', age ' + F.age(p) + (sell ? ', from ' + F.teamName(from) + ' for ' + F.money(fee) : ' on a free transfer'), 'transfer', t.id, { pid: p.id });
+    });
+  }
+  function loans(max) {
+    var L = F.L, takers = L.teams.filter(function (t) { return t.tier > 0; });
+    L.teams.filter(function (t) { return t.rep >= 78 && t.tier === 1; }).forEach(function (t) {
+      var lvl = S.level(t), n = 0;
+      F.roster(t.id).filter(function (p) { return p.loan == null && F.age(p) <= 21 && F.age(p) >= 18 && p.ovr >= 65 && p.ovr < lvl - 6 && p.pot >= 77 && p.moved !== L.season && !p.inj; }).sort(function (a, b) { return b.pot - a.pot; }).forEach(function (p) {
+        if (n >= max || !F.chance(0.6)) return;
+        var g = GRP[p.pos], c = takers.filter(function (x) { return x.rep < t.rep - 6 && x.id !== t.id && p.ovr >= S.level(x) - 5 && F.active(x.id).length < S.rosterMax - 1 && F.active(x.id).filter(function (y) { return GRP[y.pos] === g && y.ovr > p.ovr; }).length <= S.starters[g]; });
+        if (!c.length) return;
+        var x = F.weighted(c, function (y) { return 1 + Math.max(0, y.rep - 60) / 8 + (y.country === t.country ? 2 : 0); });
+        var con = p.contract; join(p, x, 'loan'); p.contract = con; if (con.exp <= L.season) con.exp = L.season + 2; p.loan = t.id; n++;
+        log('loan', x.id, t.id, p, 0);
+        if (p.pot >= 86) F.news(F.teamName(x.id) + ' take ' + p.pos + ' ' + p.name + ' (' + p.ovr + ' OVR, age ' + F.age(p) + ') on loan from ' + F.teamName(t.id), 'transfer', x.id, { pid: p.id });
+      });
+    });
+  }
+  F.tradeRound = function (mult) { if (F.L.phase === 'regular' && S.windowOpen()) market(0.2 * (mult || 1) * F.L.settings.tradeFreq, true); };
+  F.faDay = function () {
+    var L = F.L; market(0.86 * Math.max(0.4, L.settings.tradeFreq), false);
+    if (L.faDay >= 1) market(0.55 * Math.max(0.4, L.settings.tradeFreq), false);
+    if (L.faDay >= 4) { market(0.7 * Math.max(0.4, L.settings.tradeFreq), false); if (L.faDay >= 5) market(0.8, false); }
+    if (L.faDay >= 2) loans(1);
+    F.freeAgents().forEach(function (p) { p.ask = F.marketValue(p); });
+  };
+  F.fillFromFA = function (tid) {
+    var t = F.L.teams[tid], lvl = S.level(t), g0 = 0;
+    while (g0++ < 20) {
+      var nd = F.needs(tid), g = nd.GK ? 'GK' : Object.keys(nd).sort(function (a, b) { return nd[b] - nd[a]; })[0]; if (g !== 'GK' && nd[g] <= 1 && F.active(tid).length >= S.rosterMin) break; if (!nd[g]) break;
+      var yth = F.roster(tid).filter(function (p) { return p.res && GRP[p.pos] === g && F.age(p) >= 18 && p.ovr >= lvl - 11; }).sort(function (a, b) { return b.ovr - a.ovr; })[0];
+      if (yth) { yth.res = false; continue; }
+      var fa = F.freeAgents().filter(function (p) { return GRP[p.pos] === g && F.age(p) < 36 && p.ovr <= lvl + 3 && p.ovr >= lvl - 12; }).sort(function (a, b) { return b.ovr - a.ovr; })[0];
+      if (fa) { join(fa, t, 'free transfer'); newDeal(fa, t, F.randInt(1, 2), 0.95); log('free', tid, -1, fa, 0); } else break;
+    }
+    if (F.active(tid).length < S.rosterMin || F.needs(tid).GK || Object.keys(F.needs(tid)).some(function (k) { return F.needs(tid)[k] > 1; })) F.fillRoster(tid);
+  };
+  S.toReserve = function (p) { return F.age(p) <= 19; };
+  F.trimRoster = function (tid) {
+    var act = F.active(tid), n = 0;
+    while (act.length > S.rosterMax && n++ < 20) { var cnt = {}; act.forEach(function (p) { var g = GRP[p.pos]; cnt[g] = (cnt[g] || 0) + 1; }); var cut = act.filter(function (p) { return p.loan == null; }).sort(function (a, b) { return (a.ovr + Math.max(0, a.pot - a.ovr) * 0.5 - (cnt[GRP[a.pos]] - S.rosterTarget[GRP[a.pos]]) * 1.5) - (b.ovr + Math.max(0, b.pot - b.ovr) * 0.5 - (cnt[GRP[b.pos]] - S.rosterTarget[GRP[b.pos]]) * 1.5); })[0]; if (S.toReserve(cut)) cut.res = true; else F.release(cut); act = F.active(tid); }
+  };
+  S.manageRoster = function (tid) { if (F.active(tid).filter(function (p) { return !p.inj; }).length >= S.minHealthy) return; F.roster(tid).filter(function (p) { return p.res && !p.inj; }).sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, 2).forEach(function (p) { p.res = false; }); };
+  S.promoteAll = function () {
+    F.L.teams.forEach(function (t) {
+      var lvl = S.level(t);
+      F.roster(t.id).forEach(function (p) {
+        p.sus = 0; if (!p.res) return; var a = F.age(p);
+        if (a >= 18 && (p.ovr >= lvl - 9 || (p.pot >= lvl + 3 && p.ovr >= lvl - 12))) { p.res = false; p.history.push({ season: F.L.season, tid: t.id, how: 'first team' }); if (p.pot >= 88 && a <= 19) F.news(F.teamName(t.id) + ' promote ' + a + '-year-old ' + p.pos + ' ' + p.name + ' (' + p.ovr + ' OVR) from the academy', 'player', t.id, { pid: p.id }); }
+        else if (a >= 21) { F.setTeam(p, -1); p.res = false; p.contract = null; p.lastTid = t.id; p.ask = F.marketValue(p); p.history.push({ season: F.L.season, tid: -1, how: 'released' }); }
+      });
+    });
+  };
+
+  // ---------- Season end: titles, relegation, European places, reputation ----------
+  S.awards = [
+    { key: 'ballon', name: "Ballon d'Or", filter: function (p, s) { return s.gp >= 15 && topLeague(s); }, score: function (p, s, r) { return best(p, s) + (r.pct - 0.5) * 9 + clScore(p); } },
+    { key: 'shoe', name: 'European Golden Shoe', filter: function (p, s) { return topLeague(s); }, score: function (p, s) { return (s.g || 0) + (s.a || 0) * 0.001; } },
+    { key: 'boy', name: 'Golden Boy (21 and under)', filter: function (p, s) { return F.age(p) <= 20 && s.gp >= 12 && topLeague(s); }, score: function (p, s) { return best(p, s) + clScore(p) * 0.7 + p.ovr * 0.15; } },
+    { key: 'yashin', name: 'Yashin Trophy (goalkeeper)', filter: function (p, s) { return p.pos === 'GK' && s.gp >= 20 && topLeague(s); }, score: function (p, s) { return (s.rt / s.gp - 6.5) * 10 + (s.cs || 0) * 0.35 + p.ovr * 0.12; } }
+  ];
+  function topLeague(s) { var t = F.L.teams[s.tid]; return t && t.tier === 1; }
+  function best(p, s) { return (s.g || 0) * 0.62 + (s.a || 0) * 0.45 + (s.rt / s.gp - 6.6) * s.gp * 0.42 + (p.pos === 'CB' || p.pos === 'DM' || p.pos === 'GK' ? 2 : 0); }
+  function clScore(p) { var c = p.stats[F.L.season + 'p']; return c && c.gp ? best(p, c) * 1.25 + (F.L.playoffs.champion === c.tid ? 3 : 0) : 0; }
+  ORDER.forEach(function (c) {
+    var lg = CC[c].league, inL = function (s) { var t = F.L.teams[s.tid]; return t && t.conf === lg; };
+    S.awards.push({ key: c + 'pots', name: lg + ' Player of the Season', filter: function (p, s) { return s.gp >= 18 && inL(s); }, score: function (p, s, r) { return best(p, s) + (r.pct - 0.5) * 8; } },
+      { key: c + 'boot', name: lg + ' top scorer', filter: function (p, s) { return inL(s); }, score: function (p, s) { return (s.g || 0) + (s.a || 0) * 0.001; } },
+      { key: c + 'mgr', name: lg + ' Manager of the Season', team: true, score: function (t, r) { if (t.conf !== lg) return -1e10; var o = S.table(lg), n = o.length; return (t.exp - o.indexOf(t.id) - 1) / n * 1.4 + r.pct; } });
+  });
+  S.allLeague = { teams: 1, slots: ['GK', 'FB', 'CB', 'CB', 'FB', 'MID', 'MID', 'MID', 'FWD', 'FWD', 'FWD'], minGp: 18, name: function () { return 'European Team of the Season'; }, score: function (p, s, r) { return topLeague(s) ? best(p, s) + (r.pct - 0.5) * 5 + clScore(p) * 0.6 : -1e8; } };
+  S.finalsMvp = 'Champions League final player of the match';
+  S.perfScore = function (b) { return b.rt; };
+  var RN = ['', 'play-off round', 'round of 16', 'quarter-finals', 'semi-finals', 'final'];
+  S.uclRun = function (tid) { var U = F.L.ucl; if (!U || U.teams.indexOf(tid) < 0) return ''; if (U.champion === tid) return 'won the Champions League'; var d = 0; U.series.forEach(function (s) { if (s.hi === tid || s.lo === tid) d = Math.max(d, s.round); }); return d ? 'Champions League ' + RN[d] : 'Champions League league phase'; };
+  S.seasonResult = function (t) { var run = S.uclRun(t.id), txt = ''; if (t.tier) { var i = S.table(t.conf).indexOf(t.id) + 1; txt = i === 1 ? t.conf + ' champions' : F.ordinal(i) + ', ' + t.conf; var mv = F.L.moves && F.L.moves[t.id]; if (mv) txt += mv > 0 ? ' (promoted)' : ' (relegated)'; } return txt + (run ? (txt ? '; ' : '') + run : ''); };
+  // Everything decided by the final tables. Runs before season results are written.
+  var coreAwards = F.doAwards;
+  F.doAwards = function () { promotion(); coreAwards(); reputation(); nextEurope(); };
+  function promotion() {
+    var L = F.L; L.moves = {};
+    ORDER.forEach(function (c) {
+      var C = CC[c], top = S.table(C.league), sec = S.table(C.second), n = top.length, up = [], down = [];
+      if (C.playoff) {
+        up = sec.slice(0, 2); down = top.slice(n - 2);
+        var a = top[n - 3], b = sec[2], pw = 1 / (1 + Math.exp(-((F.teamOvr(a) - F.teamOvr(b)) * 0.22 + 0.2)));
+        if (F.chance(pw)) F.news(F.teamName(a) + ' beat ' + F.teamName(b) + ' in the relegation play-off and stay in ' + C.league + '.', 'promo', a);
+        else { up.push(b); down.push(a); F.news(F.teamName(b) + ' beat ' + F.teamName(a) + ' in the relegation play-off to reach ' + C.league + '.', 'promo', b); }
+      } else { up = sec.slice(0, 2); down = top.slice(n - 3); var w = F.weighted(sec.slice(2, 6), function (t) { return Math.exp(F.teamOvr(t) * 0.35 - 24); }); up.push(w); F.news(F.teamName(w) + ' win the ' + C.second + ' play-offs.', 'promo', w); }
+      up.forEach(function (t) { L.moves[t] = 1; }); down.forEach(function (t) { L.moves[t] = -1; });
+      F.news('PROMOTED to ' + C.league + ': ' + up.map(F.teamName).join(', ') + '. RELEGATED: ' + down.map(F.teamName).join(', ') + '.', 'promo', up[0]);
+    });
+  }
+  S.countTitles = function (h) {
+    var L = F.L, P = L.playoffs, st = F.standings(); h.leagues = {}; h.tables = {};
+    ORDER.forEach(function (c) {
+      var lg = CC[c].league, o = S.table(lg); L.teams[o[0]].titles++; h.leagues[c] = { champ: o[0], pts: st[o[0]].pts, second: o[1], pts2: st[o[1]].pts };
+    });
+    (L.confBy || (L.confBy = {}))[L.season] = L.teams.map(function (t) { return t.conf; });
+    L.teams[P.champion].cl = (L.teams[P.champion].cl || 0) + 1; L.uclHolder = P.champion;
+    // Final tables stay on the Standings page until the next season starts.
+    L.finalTables = {}; S.LEAGUES.concat(S.SECOND).forEach(function (lg) { L.finalTables[lg] = S.table(lg).map(function (t) { var r = st[t]; return { tid: t, w: r.w, t: r.t, l: r.l, pf: r.pf, pa: r.pa, gp: r.gp, pts: r.pts, last: r.last.slice(-5) }; }); });
+  };
+  function reputation() {
+    var L = F.L, base = { ENG: 0, ESP: -1.5, ITA: -1.5, GER: -2, FRA: -3.5 };
+    L.teams.forEach(function (t) {
+      var target = t.rep;
+      if (t.tier === 1) { var o = S.table(t.conf), i = o.indexOf(t.id), n = o.length; target = F.interp([[0, 95], [0.1, 91], [0.25, 85], [0.45, 78], [0.7, 73], [1, 67]], i / (n - 1)) + base[t.country]; }
+      else if (t.tier === 2) { target = F.interp([[0, 69], [0.4, 66], [1, 60]], S.table(t.conf).indexOf(t.id) / 9) + base[t.country] / 2; }
+      t.rep += (target - t.rep) * (t.tier ? 0.09 : 0);
+      if (t.id === L.playoffs.champion) t.rep += 1.2;
+      if (L.moves[t.id] > 0) t.rep += 1.5; else if (L.moves[t.id] < 0) t.rep -= 2;
+      if (t.tier === 0) t.rep = F.clamp(t.rep + F.gauss(0, 0.8), 64, 86);
+      t.rep = Math.round(F.clamp(t.rep, 56, 98) * 10) / 10;
+    });
+  }
+  function nextEurope() {
+    var L = F.L, coef = {}, out = [];
+    ORDER.forEach(function (c) { coef[c] = [0, 0]; });
+    L.schedule.forEach(function (g) { if (g.type !== 'cl' || !g.played) return; [[g.home, g.hs, g.as], [g.away, g.as, g.hs]].forEach(function (x) { var c = coef[L.teams[x[0]].country]; if (c) { c[0] += x[1] > x[2] ? 2 : x[1] === x[2] ? 1 : 0; } }); });
+    L.ucl.teams.forEach(function (t) { var c = coef[L.teams[t].country]; if (c) c[1]++; });
+    var extra = ORDER.slice().sort(function (a, b) { return coef[b][0] / Math.max(1, coef[b][1]) - coef[a][0] / Math.max(1, coef[a][1]); }).slice(0, 2);
+    L.uclSpots = {};
+    ORDER.forEach(function (c) { var n = (c === 'FRA' ? 3 : 4) + (extra.indexOf(c) >= 0 ? 1 : 0); L.uclSpots[c] = n; out = out.concat(S.table(CC[c].league).slice(0, n)); });
+    if (out.indexOf(L.playoffs.champion) < 0) out.push(L.playoffs.champion);
+    var ext = clubs(0).map(function (t) { return { id: t.id, v: t.rep + F.gauss(0, 5) }; }).filter(function (x) { return out.indexOf(x.id) < 0; }).sort(function (a, b) { return b.v - a.v; });
+    while (out.length < 36) out.push(ext.shift().id);
+    L.nextUcl = out;
+    F.news('Extra Champions League places for next season go to ' + CC[extra[0]].adj + ' and ' + CC[extra[1]].adj + ', the two best-performing countries in Europe.', 'league');
+  }
+  S.spots = function (c) { return (F.L.uclSpotsNow || { ENG: 4, ESP: 4, ITA: 4, GER: 4, FRA: 3 })[c]; };
+  // ---------- Summer: loans end, contracts, promotion takes effect, new academy class ----------
+  F.processResign = function () {
+    var L = F.L;
+    L.teams.forEach(function (t) { var m = L.moves && L.moves[t.id]; if (!m) return; t.tier = m > 0 ? 1 : 2; t.conf = m > 0 ? CC[t.country].league : CC[t.country].second; });
+    F.allPlayers().forEach(function (p) { if (p.loan == null) return; if (p.tid >= 0 && L.teams[p.loan]) { F.setTeam(p, p.loan); p.lastTid = p.loan; p.history.push({ season: L.season, tid: p.loan, how: 'loan ended' }); if (F.age(p) >= 21) p.res = false; } p.loan = null; });
+    L.teams.forEach(function (t) {
+      setBudgets(t, false);
+      var inc = income(t), u = L.ucl.teams.indexOf(t.id) >= 0 ? 12 : 0; L.ucl.series.forEach(function (s) { if (s.hi === t.id || s.lo === t.id) u += 8; }); if (L.ucl.champion === t.id) u += 15;
+      t.cash = Math.round(Math.max(0, F.clamp(t.cash * 0.5, 0, inc * 0.8) + inc + u * F.capScale() + (L.moves && L.moves[t.id] > 0 ? 12 : 0)) * 10) / 10;
+      var rk = ranks(t.id), lvl = S.level(t);
+      F.roster(t.id).forEach(function (p) {
+        if (!p.contract) { newDeal(p, t, 1); return; }
+        var left = p.contract.exp - L.season + 1, age = F.age(p), key = rk[p.id] <= 15 || (age <= 21 && p.pot >= lvl), big = p.ovr > lvl + 3.5 && age <= 29;
+        if (p.res) { if (left <= 1) p.contract.exp = L.season + 2; return; }
+        if (left > 2 || (left === 2 && !(key && p.ovr >= 82 && F.chance(0.4)))) return;
+        var stay = F.chance(F.clamp((key ? 0.78 : age >= 31 ? 0.3 : 0.45) - (big ? 0.35 : 0) - (L.moves && L.moves[t.id] < 0 && p.ovr > lvl ? 0.3 : 0), 0.05, 0.95));
+        if (left <= 0) stay = key && age >= 30 && F.chance(0.35);
+        if (stay && F.payroll(t.id) <= t.budget * F.capScale() * 1.12) { newDeal(p, t, age >= 34 ? 1 : age >= 31 ? F.randInt(1, 2) : F.randInt(3, 5), 1.05); p.unsettled = false; p.history.push({ season: L.season, tid: t.id, how: 'new contract' }); if (p.ovr >= S.newsOvr) F.news(F.pdesc(p) + ' signs a new contract with ' + F.teamName(t.id) + ' to ' + (p.contract.exp + 1), 'extend', t.id, { pid: p.id }); return; }
+        if (left <= 0) { F.setTeam(p, -1); p.contract = null; p.lastTid = t.id; p.ask = F.marketValue(p); p.history.push({ season: L.season, tid: -1, how: 'out of contract' }); if (p.ovr >= S.newsOvr) F.news(F.pdesc(p) + ' leaves ' + F.teamName(t.id) + ' as a free agent', 'release', t.id, { pid: p.id }); }
+        else if (big || key) p.unsettled = true;
+      });
+      academy(t, t.tier === 0 ? 1 : 2);
+    });
+    F.news('The summer transfer window is open.', 'league');
+  };
+  var corePre = F.startPreseason;
+  F.startPreseason = function () { F.L.uclSpotsNow = null; corePre(); F.L.finalTables = null; };
+  F.endFA = function () {
+    var L = F.L; loans(2);
+    L.teams.forEach(function (t) { F.trimRoster(t.id); F.fillFromFA(t.id); });
+    F.freeAgents().sort(function (a, b) { return b.ovr - a.ovr; }).forEach(function (p, i) { if (i <= S.faKeep && F.age(p) < 36) return; if (!p.real && !p.awards.length) delete L.players[p.id]; else if (F.age(p) >= 30 || p.ovr < 68) F.retire(p); });
+    F.allPlayers().forEach(function (p) { if (p.tid === -3 && !p.hof && !p.awards.length && L.season - p.ret > 2 && !S.notable(F.careerTotals(p))) delete L.players[p.id]; });
+    F._rv++;
+    // keep saves small: zero stats are implied
+    F.allPlayers().forEach(function (p) { for (var k in p.stats) { var s = p.stats[k]; for (var f in s) if (s[f] === 0 && f !== 'tid') delete s[f]; } });
+    var ws = L.tradeLog.filter(function (x) { return x.season === L.season && x.kind === 'transfer'; }), top = ws.slice().sort(function (a, b) { return b.fee - a.fee; })[0];
+    if (top) F.news('Window closed: ' + ws.length + ' paid transfers worth ' + F.money(F.sum(ws, function (x) { return x.fee; })) + '. Biggest deal: ' + top.name + ' to ' + F.teamName(top.buyer) + ' for ' + F.money(top.fee) + '.', 'transfer', top.buyer, { pid: top.pid });
+  };
+  S.retireProb = function (age, ovr, fa) { var p = age <= 31 ? 0.002 : age === 32 ? 0.015 : age === 33 ? 0.05 : age === 34 ? 0.12 : age === 35 ? 0.24 : age === 36 ? 0.38 : age === 37 ? 0.52 : 0.68; if (ovr >= 84) p *= 0.45; else if (ovr >= 78) p *= 0.75; if (fa && age >= 30) p = Math.min(0.95, p * 2.2 + 0.12); return p; };
+  S.hofScore = function (p, c) { var aw = p.awards.filter(function (a) { return /ballon|pots|yashin|all1/.test(a.key); }).length; return (c.g || 0) / 220 + (c.a || 0) / 260 + (c.cs || 0) / 260 + (c.gp || 0) / 900 + aw * 0.17; };
+  S.notable = function (c) { return (c.gp || 0) > 180; };
+  S.coachChance = function (p) { return p.pos === 'DM' || p.pos === 'CM' || p.pos === 'CB' ? 0.12 : 0.07; };
+
+  // ---------- Summaries and records ----------
+  function sn(n) { var a = n.split(' '), l = a[a.length - 1]; return a.length < 2 || l === 'Junior' || /-[a-z]/.test(l) ? n : l; }
+  S.leaders = function (box, g) {
+    var rows = Object.keys(box).map(function (pid) { return Object.assign({ pid: +pid }, box[pid]); }), out = [];
+    rows.filter(function (b) { return b.g; }).sort(function (a, b) { return b.g - a.g || b.a - a.a; }).slice(0, 4).forEach(function (b) { out.push({ pid: b.pid, tid: b.tid, t: (b.g > 1 ? b.g + ' goals' : 'goal') + (b.a ? ', ' + (b.a > 1 ? b.a + ' assists' : 'assist') : '') }); });
+    if (!out.length) { var m = rows.sort(function (a, b) { return b.rt - a.rt; })[0]; out.push({ pid: m.pid, tid: m.tid, t: (m.sv ? m.sv + ' saves, ' : '') + 'rated ' + m.rt.toFixed(1) }); }
+    return out;
+  };
+  S.bigGame = function (b, g) {
+    var t = F.L.teams[b.tid]; if (t.tier === 2) return null;
+    var opp = F.teamName(b.tid === g.home ? g.away : g.home);
+    if (b.g >= 3) return b.name + ' (' + F.teamAbbr(b.tid) + ') scores ' + (b.g === 3 ? 'a hat-trick' : b.g + ' goals') + ' against ' + opp;
+    if (b.sv >= 10) return b.name + ' (' + F.teamAbbr(b.tid) + ') makes ' + b.sv + ' saves against ' + opp;
+    if (b.a >= 4) return b.name + ' (' + F.teamAbbr(b.tid) + ') has ' + b.a + ' assists against ' + opp;
+    return null;
+  };
+  S.statLine = function (s) { var r = s.gp ? (s.rt / s.gp).toFixed(2) : '-'; return s.sv > (s.g || 0) + 5 ? s.gp + ' apps, ' + (s.cs || 0) + ' clean sheets, ' + s.sv + ' saves' : s.gp + ' apps, ' + (s.g || 0) + ' G, ' + (s.a || 0) + ' A, ' + r; };
+  function f0(v) { return Math.round(v).toLocaleString(); }
+  function top1(s) { var t = F.L.teams[s.tid]; return t && t.tier === 1; }
+  S.seasonRecCats = [{ id: 'g', label: 'League goals', k: 'g', fmt: f0, min: top1 }, { id: 'a', label: 'League assists', k: 'a', fmt: f0, min: top1 }, { id: 'cs', label: 'Clean sheets (goalkeepers)', k: function (s) { return s.sv > 20 ? s.cs : 0; }, fmt: f0, min: top1 }, { id: 'sv', label: 'Saves', k: 'sv', fmt: f0, min: top1 }, { id: 'kp', label: 'Key passes', k: 'kp', fmt: f0, min: top1 }, { id: 'tkl', label: 'Tackles', k: 'tkl', fmt: f0, min: top1 }];
+  S.realRecords = { g: { v: 50, name: 'Lionel Messi, Barcelona (2011-12)' }, a: { v: 21, name: 'Lionel Messi (2019-20) and Thomas Muller (2019-20)' } };
+  S.realCareer = {}; S.realGame = {}; S.realTeam = { wins: { v: 33, name: 'Juventus (2013-14)' } };
+  S.gameRecCats = [{ id: 'g', label: 'Goals', k: 'g' }, { id: 'a', label: 'Assists', k: 'a' }, { id: 'sv', label: 'Saves', k: 'sv' }, { id: 'sh', label: 'Shots', k: 'sh' }];
+  S.countries = CC; S.ORDER = ORDER; S.GRP = GRP; S.sn = sn;
+})(this.FO = this.FO || {});

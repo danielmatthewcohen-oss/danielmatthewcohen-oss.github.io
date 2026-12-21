@@ -1,3 +1,5 @@
+// A page saved before ux.js existed may still load this file: fetch the missing module before anything runs.
+if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write('<script src="core/ux.js"><\/script>');
 // UI: hash-routed views, sim controls, save management. Plain DOM + template strings.
 (function (N) {
   'use strict';
@@ -46,7 +48,7 @@
       var txt = E(n.text);
       if (n.gid) txt = '<a href="#/game/' + n.gid + '">' + txt + '</a>';
       else if (n.pid && N.L.players[n.pid]) txt = '<a href="#/player/' + n.pid + '" style="color:inherit">' + txt + '</a>';
-      return '<div class="news-item"><div class="news-when">' + n.season + ' · ' + E(n.when) + '</div><div class="news-type t-' + n.type + '">' + newsType(n.type) + '</div><div>' + txt + '</div></div>';
+      return '<div class="news-item"><div class="news-when">' + (n.season === N.L.season ? '' : n.season + ' · ') + E(n.when) + '</div><div class="news-type t-' + n.type + '">' + newsType(n.type) + '</div><div>' + txt + '</div></div>';
     }).join('');
   }
   function allPlayers() { var P = N.L.players, out = []; for (var k in P) out.push(P[k]); return out; }
@@ -86,8 +88,9 @@
     h += '<button data-act="quicksave" title="Save to current slot">Save</button>';
     $('#controls').innerHTML = h;
     storyBadge();
-    $('#sideFoot').innerHTML = (L.slotId ? 'Slot: ' + E(L.name) : 'Unsaved league') + '<br>' + (U.settings.autosave ? 'Autosave on' : 'Autosave off');
+    renderFoot();
   }
+  function renderFoot() { var L = N.L; if (L) $('#sideFoot').innerHTML = (L.slotId ? 'Slot: ' + E(L.name) : 'Unsaved league') + '<br>' + (U.settings.autosave ? 'Autosave on' : 'Autosave off'); }
 
   function nextFrame() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function overlay(on, text, frac) {
@@ -101,10 +104,13 @@
     busy = true;
     var L0season = N.L.season, steps = 0, ok = true;
     var L0 = N.L, before = { newsId: L0.newsId, phase: L0.phase, week: L0.week, season: L0.season, faDay: L0.faDay, trades: (L0.tradeLog || []).length, draftIdx: L0.draft ? L0.draft.idx : 0, round: L0.playoffs ? L0.playoffs.round : 0 };
+    UX.beforeSim();
     try {
       do {
-        overlay(true, 'Simulating: ' + phaseText(), est ? steps / est : 0);
+        overlay(true, 'Simulating: ' + L0.season + ' ' + phaseText(), est ? steps / est : 0);
+        UX.overlayStop(!!until && steps > 0);
         await nextFrame();
+        if (UX.stopped) break;
         N.advance(mode);
         steps++;
         if (steps > 2000) break;
@@ -116,10 +122,18 @@
     if (ok && steps === 1 && !until && N.L === L0) N.Story.afterStep(before, mode);
     overlay(false);
     busy = false;
-    if (U.settings.autosave && N.L.slotId) await quickSave(true);
+    UX.afterSim();
     renderTop();
     route();
+    autosave();
   };
+  // Save after the page has redrawn, so results show immediately. Rapid sims share one save.
+  function autosave() {
+    if (!U.settings.autosave || !N.L || !N.L.slotId) return;
+    clearTimeout(U._as);
+    U._as = setTimeout(function () { if (busy) return autosave(); quickSave(true); }, 350);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && U._as && !busy) { clearTimeout(U._as); U._as = null; if (U.settings.autosave && N.L && N.L.slotId) quickSave(true); } });
   function estSteps(k) {
     var L = N.L;
     var toPO = L.phase === 'preseason' ? 19 : L.phase === 'regular' ? 19 - L.week : 0;
@@ -135,10 +149,11 @@
   async function quickSave(silent) {
     var L = N.L;
     if (!L) return;
+    U._as = null;
     if (!L.slotId) L.slotId = N.Save.newId();
     try { await N.Save.write(L.slotId, L.name); if (!silent) toast('Saved <b>' + E(L.name) + '</b>'); }
     catch (e) { toast('<span class="bad">Save failed:</span> ' + E(e.message)); }
-    renderTop();
+    renderFoot();
   }
 
   document.addEventListener('click', function (ev) {
@@ -223,6 +238,7 @@
     U._lastRoute = h;
     renderBack();
     if (V['_after_' + name]) V['_after_' + name](parts.slice(1));
+    UX.afterRender();
   }
   U.route = route;
   window.addEventListener('hashchange', function () { document.body.classList.remove('nav-open'); route(); });
@@ -277,7 +293,7 @@
   // ---------- Dashboard ----------
   V.home = function () {
     var L = N.L, st = N.standings();
-    var h = '<div class="grid g3">';
+    var h = UX.followPrompt() + '<div class="grid dash">';
     // Left: what's happening
     var hdr = '';
     if (L.phase === 'preseason') hdr = 'Training camp is open. Rosters are set at 53. Press <b>Start Regular Season</b> to kick off Week 1.';
@@ -288,7 +304,7 @@
     else if (L.phase === 'fa') hdr = 'Free agency, ' + N.FA_DAYS[L.faDay] + ' is next. <a href="#/freeagents">Best available</a>.';
     else if (L.phase === 'draft') hdr = 'The draft is live. <a href="#/draft">Draft board</a>.';
     else if (L.phase === 'postdraft') hdr = 'The draft is complete and UDFAs have signed. Next: progression in training camp and the new schedule.';
-    h += '<div style="grid-column: span 2">' + card('Status', '<div>' + hdr + '</div>');
+    h += '<div style="min-width:0">' + UX.recapCard() + card('Status', '<div>' + hdr + '</div>');
     // Last week's games
     if (L.lastWeekGames && L.lastWeekGames.length) {
       h += '<div style="height:16px"></div>' + card(L.phase === 'playoffs' || L.phase === 'awards' ? 'Latest playoff results' : 'Week ' + (L.week - 1 || 18) + ' results', gamesGrid(L.lastWeekGames.map(function (id) { return gameById(id); }).filter(Boolean)));
@@ -302,6 +318,7 @@
     h += '<div style="height:16px"></div>' + card('Latest news', newsList(L.news.slice(-25).reverse()));
     h += '</div><div>';
     // Right: power rankings + leaders
+    if (UX.fav() != null) h += myTeam(UX.fav(), st) + '<div style="height:16px"></div>';
     var pr = N.AI.powerRank().slice(0, 12);
     h += card('Power rankings', table(['#', 'Team', 'Rec', { t: 'OVR', num: true }], pr.map(function (x, i) { return [i + 1, chip(x.tid), rec(st[x.tid]), x.r.ovr.toFixed(1)]; }), { sortable: false }), 'tight');
     h += '<div style="height:16px"></div>';
@@ -320,6 +337,23 @@
     h += '</div></div>';
     return h;
   };
+  // Everything about the followed team in one card.
+  function myTeam(tid, st) {
+    var L = N.L, t = team(tid), r = st[tid], gp = r.w + r.l + (r.t || 0);
+    var place = N.divisionOrder(t.conf, t.div, st).indexOf(tid) + 1;
+    var gs = L.schedule.filter(function (g) { return g.home === tid || g.away === tid; }), done = gs.filter(function (g) { return g.played; }), next = gs.filter(function (g) { return !g.played; })[0];
+    var h = '<div class="card my-team" style="--tc:' + t.colors[0] + '"><div class="spread"><h3>★ ' + chip(tid, true) + '</h3><span class="rec">' + rec(r) + '</span></div>';
+    h += '<div class="muted">' + (gp ? ['', '1st', '2nd', '3rd', '4th'][place] + ' in ' + (t.conf ? 'NFC ' : 'AFC ') + ['East', 'North', 'South', 'West'][t.div] + ' · ' : '') + N.teamRatings(tid).ovr.toFixed(1) + ' OVR · ' + N.money(N.capSpace(tid)) + ' cap space</div>';
+    if (done.length) h += '<div class="mt-row"><span class="dim">Form</span>' + UX.formStrip(done.slice(-5), tid) + '</div>';
+    if (next && (L.phase === 'regular' || L.phase === 'preseason')) h += '<div class="mt-row"><span class="dim">Next</span><span>' + (next.home === tid ? 'vs ' : '@ ') + chip(next.home === tid ? next.away : next.home, true) + ' <span class="dim">Wk ' + next.week + ' · ' + E(N.lineText(next)) + '</span></span></div>';
+    var ps = N.teamPlayers(tid).sort(function (a, b) { return b.ovr - a.ovr; });
+    h += '<div class="mt-list">' + ps.slice(0, 4).map(function (p) { return '<div class="mt-p">' + plink(p) + ' <span class="dim">' + p.pos + '</span> ' + injTag(p) + '</div>'; }).join('') + '</div>';
+    var hurt = ps.filter(function (p) { return p.inj && p.inj.weeks > 0; }).slice(0, 4);
+    if (hurt.length) h += '<div class="mt-row"><span class="dim">Out</span><span>' + hurt.map(function (p) { return plink(p); }).join(', ') + '</span></div>';
+    var nw = L.news.filter(function (n) { return n.tid === tid && n.type !== 'game' && n.type !== 'injury'; }).slice(-3).reverse();
+    if (nw.length) h += '<div class="mt-news">' + newsList(nw) + '</div>';
+    return h + '</div>';
+  }
   function awardLink(a) { if (!a) return '-'; var p = a.pid && N.L.players[a.pid]; return (p ? plink(p) : E(a.name)) + (a.pos ? ' <span class="dim">' + a.pos + '</span>' : '') + (a.tid != null ? ' ' + chip(a.tid) : ''); }
   function gameById(id) { var L = N.L; for (var i = L.schedule.length - 1; i >= 0; i--) if (L.schedule[i].id === +id) return L.schedule[i]; return null; }
   function gameLeaders(g) {
@@ -533,14 +567,14 @@
     if (!t) return 'Team not found';
     var st = N.standings()[tid], r = N.teamRatings(tid);
     var h = '<div class="hero" style="background:linear-gradient(110deg,' + t.colors[0] + 'cc,' + t.colors[0] + '33 60%,transparent);">' +
-      '<div><div class="muted">' + (t.conf ? 'NFC ' : 'AFC ') + ['East', 'North', 'South', 'West'][t.div] + '</div><div class="big">' + E(t.city + ' ' + t.name) + '</div>' +
+      '<div><div class="muted">' + (t.conf ? 'NFC ' : 'AFC ') + ['East', 'North', 'South', 'West'][t.div] + '</div><div class="big">' + E(t.city + ' ' + t.name) + ' ' + UX.star(tid) + '</div>' +
       '<div style="margin-top:4px">HC <b>' + coachLink(t.hc) + '</b> <span class="muted">(' + E(t.hc.style) + ', since ' + t.hc.since + ')</span> · GM <b>' + coachLink(t.gm) + '</b> <span class="muted">(' + E(t.gm.style) + ')</span></div>' +
       '<div class="muted" style="margin-top:2px">OC ' + coachLink(t.oc) + ' · DC ' + coachLink(t.dc) + '</div></div>' +
       '<div class="stat-tiles"><div class="tile"><div class="v">' + rec(st) + '</div><div class="k">Record</div></div><div class="tile"><div class="v">' + r.ovr.toFixed(1) + '</div><div class="k">Team OVR</div></div>' +
       '<div class="tile"><div class="v">' + N.money(N.capSpace(tid)) + '</div><div class="k">Cap space</div></div><div class="tile"><div class="v">' + (t.titles || 0) + '</div><div class="k">Titles (sim)</div></div>' +
       '<div class="tile"><div class="v" style="text-transform:capitalize">' + t.strategy + '</div><div class="k">Mode</div></div></div></div>';
     var tabs = [['roster', 'Roster'], ['depth', 'Depth chart'], ['cap', 'Contracts & cap'], ['schedule', 'Schedule'], ['picks', 'Draft picks'], ['history', 'History'], ['news', 'Transactions']];
-    h += '<div class="tabs">' + tabs.map(function (x) { return '<a href="#/team/' + tid + '/' + x[0] + '" class="' + (tab === x[0] ? 'active' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>';
+    h += '<div class="tabs">' + tabs.map(function (x) { return '<a href="#/team/' + tid + '/' + x[0] + '" class="' + (tab === x[0] ? 'active' : '') + '">' + x[1] + '</a>'; }).join('') + UX.teamSwitch(tid) + '</div>';
     var players = N.teamPlayers(tid);
     if (tab === 'roster') {
       var order = N.POS;
@@ -621,6 +655,7 @@
     var aw = (p.awards || []).slice().reverse();
     h += card('Awards', aw.length ? aw.map(function (a) { return '<div class="spread"><span>' + E(a.award) + '</span><span class="muted">' + a.season + '</span></div>'; }).join('') : '<div class="dim">None yet.</div>');
     h += '</div><div style="height:16px"></div>';
+    if (p.oh && Object.keys(p.oh).length > 1) h += card('Overall rating by season', UX.ratingChart(p.oh)) + '<div style="height:16px"></div>';
     h += careerTable(p);
     var teams = []; (p.history || []).forEach(function (x) { if (!teams.length || teams[teams.length - 1].tid !== x.tid) teams.push(x); });
     h += '<div style="height:16px"></div>' + card('Team history', teams.map(function (x) { return '<span class="badge">' + x.season + '</span> ' + chip(x.tid, true); }).join(' &nbsp;→&nbsp; ') || '<div class="dim">-</div>');
@@ -1107,9 +1142,19 @@
 
   // ---------- Boot ----------
   function boot() {
+    var DV = ['East', 'North', 'South', 'West'];
+    UX.init({
+      L: function () { return N.L; }, route: route, toast: toast, newsList: newsList, phaseText: function () { return N.L ? N.L.season + ' ' + phaseText().split(' · ').slice(0, 2).join(' · ') : ''; },
+      teams: function () { return N.L.teams.map(function (t) { return { id: t.id, name: t.city + ' ' + t.name, abbr: t.abbr, colors: t.colors, group: (t.conf ? 'NFC ' : 'AFC ') + DV[t.div] }; }); },
+      players: allPlayers, teamName: function (tid) { var t = N.L.teams[tid]; return t ? t.city + ' ' + t.name : 'Free agent'; }, teamAbbr: N.teamAbbr,
+      pages: function () { return Array.prototype.map.call(document.querySelectorAll('#nav a'), function (a) { return [a.getAttribute('data-nav'), a.firstChild.textContent.trim()]; }); },
+      games: function (tid) { return N.L.schedule.filter(function (g) { return g.played && (g.home === tid || g.away === tid); }); },
+      changed: autosave, advance: function () { if (!busy) U.run(null, 0, N.L.phase === 'draft' ? 'round' : undefined); }
+    });
     renderTop();
     var last = N.Save.lastId();
     if (last) {
+      $('#view').innerHTML = '<div class="empty">Loading your league…</div>';
       N.Save.load(last).then(function () { renderTop(); route(); }).catch(function () { route(); });
     } else route();
   }

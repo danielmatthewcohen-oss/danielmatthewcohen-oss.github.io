@@ -445,47 +445,53 @@
   F.advanceLabel = function () {
     var L = F.L, S = F.S;
     switch (L.phase) {
-      case 'preseason': return 'Start Regular Season';
+      case 'preseason': return S.startLabel || 'Start Regular Season';
       case 'regular': return 'Sim Week';
       case 'playoffs': return 'Sim ' + F.roundName(L.playoffs.round);
       case 'awards': return S.draft.none ? 'Start Offseason' : 'Go to Draft';
       case 'draft': return L.draft && L.draft.done ? 'Open Re-signing' : 'Next Round';
-      case 'resign': return 'Open Free Agency';
-      case 'fa': return L.faDay >= S.faDays.length - 1 ? 'Open Training Camp' : 'Next: ' + S.faDays[L.faDay + 1];
+      case 'resign': return S.faLabel || 'Open Free Agency';
+      case 'fa': return L.faDay >= S.faDays.length - 1 ? (S.campLabel || 'Open Training Camp') : 'Next: ' + S.faDays[L.faDay + 1];
     }
     return 'Advance';
   };
+  // Long seasons drop older box scores so saves stay small. The followed team's games and European or playoff games stay.
+  function pruneBoxes(days) {
+    var L = F.L; L.schedule.forEach(function (g) { if (g.type === 'reg' && g.played && g.day < L.day - days && L.boxes[g.id] && g.home !== L.fav && g.away !== L.fav) delete L.boxes[g.id]; });
+  }
   F.advance = function (mode) {
     var L = F.L, S = F.S;
     switch (L.phase) {
       case 'preseason':
         L.phase = 'regular'; L.day = 0; L.week = 1;
         F.setLines(0, 6);
-        F.news('The ' + F.seasonLabel(L.season) + ' regular season begins.', 'league');
+        F.news(S.seasonNews ? S.seasonNews() : 'The ' + F.seasonLabel(L.season) + ' regular season begins.', 'league');
         break;
       case 'regular': {
         var n = mode === 'day' ? 1 : 7, deadlineWas = L.day <= S.deadlineDay;
         for (var i = 0; i < n && L.day <= L.lastRegDay; i++) {
           F.gamesOn(L.day).forEach(function (g) { if (!g.played) F.playGame(g); });
           F.healDays(1);
+          if (S.afterDay) S.afterDay(L.day);
           L.day++;
         }
         if (L.day <= S.deadlineDay) F.tradeRound(n / 7);
-        if (deadlineWas && L.day > S.deadlineDay) F.news('The trade deadline has passed.', 'league');
+        if (deadlineWas && L.day > S.deadlineDay) F.news(S.deadlineNews || 'The trade deadline has passed.', 'league');
         F.rosterCheck();
+        if (S.boxDays) pruneBoxes(S.boxDays);
         L.week = Math.floor(L.day / 7) + 1;
         F.setLines(L.day, L.day + 6);
         if (L.day > L.lastRegDay) {
           F.startPlayoffs();
           L.phase = 'playoffs';
-          F.news('The regular season is over. ' + S.playoffs.confs.map(function (c) { return F.teamName(L.playoffs.seeds[c][0]) + ' are the top seed in the ' + c; }).join('; ') + '.', 'league');
+          if (S.regularOver) S.regularOver(); else F.news('The regular season is over. ' + S.playoffs.confs.map(function (c) { return F.teamName(L.playoffs.seeds[c][0]) + ' are the top seed in the ' + c; }).join('; ') + '.', 'league');
         }
         break;
       }
       case 'playoffs':
         F.simPlayoffRound();
         if (L.playoffs.champion != null) {
-          F.news('CHAMPIONS: The ' + F.teamName(L.playoffs.champion) + ' win the ' + F.seasonLabel(L.season) + ' ' + S.title + '!', 'champ', L.playoffs.champion);
+          F.news('CHAMPIONS: ' + (S.noThe ? '' : 'The ') + F.teamName(L.playoffs.champion) + ' win the ' + F.seasonLabel(L.season) + ' ' + S.title + '!', 'champ', L.playoffs.champion);
           if (!S.draft.none) F.setDraftOrder();
           F.doAwards();
           if (F.Staff) F.Staff.seasonEnd();
@@ -534,7 +540,9 @@
     F.allPlayers().forEach(function (p) {
       if (p.tid < -1) return;
       if (p.tid >= 0) p.yrs = (p.yrs || 0) + 1;
+      if (!p.oh) { p.oh = {}; if (p.tid >= 0) p.oh[L.season - 1] = p.ovr; }
       var d = F.develop(p);
+      p.oh[L.season] = p.ovr;
       if (p.tid >= 0 && p.ovr >= S.newsOvr - 3 && Math.abs(d) >= 5) ups.push({ p: p, d: d });
       if (p.inj) { p.inj.days -= 90; if (p.inj.days <= 0) p.inj = null; }
     });
@@ -545,6 +553,6 @@
     L.teams.forEach(function (t) { F.fillFromFA(t.id); F.trimRoster(t.id); F.setStrategy(t); });
     F.makeSchedule();
     F.genClass(L.season + 1);
-    F.news('Training camps open for the ' + F.seasonLabel(L.season) + ' season.', 'league');
+    F.news(S.preseasonNews ? S.preseasonNews() : 'Training camps open for the ' + F.seasonLabel(L.season) + ' season.', 'league');
   };
 })(this.FO = this.FO || {});

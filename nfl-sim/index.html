@@ -18,7 +18,7 @@
 <div id="app">
   <aside id="sidebar">
     <div class="brand"><span class="brand-mark">FO</span><div><div class="brand-name">Front Office</div><div class="brand-sub">NFL League Simulator</div></div></div>
-    <div class="sport-pick"><select aria-label="Sport" onchange="location.href=this.value"><option value="./" selected>NFL</option><option value="nba/">NBA</option><option value="nhl/">NHL</option><option value="mlb/">MLB</option></select></div>
+    <div class="sport-pick"><select aria-label="Sport" onchange="location.href=this.value"><option value="./" selected>NFL</option><option value="nba/">NBA</option><option value="nhl/">NHL</option><option value="mlb/">MLB</option><option value="soccer/">European soccer</option></select></div>
     <nav id="nav">
       <a href="#/" data-nav="home">Dashboard</a>
       <a href="#/standings" data-nav="standings">Standings</a>
@@ -65,6 +65,7 @@
 <script src="js/staff.js"></script>
 <script src="js/save.js"></script>
 <script src="js/story.js"></script>
+<script src="core/ux.js"></script>
 <script src="js/ui.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
 </body>

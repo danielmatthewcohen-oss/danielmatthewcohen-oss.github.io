@@ -100,10 +100,13 @@
     host.classList.add('chart');
     const legend = h('div', { class: 'legend' }), box = h('div', { class: 'chart-box' }), tip = h('div', { class: 'chart-tip', hidden: true });
     host.append(legend, box); box.append(tip);
-    let cfg = null, svg = null;
+    let cfg = null, svg = null, animNow = false, lastW = -1;
+    const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const cc = k => (k === 'muted' ? 'var(--muted)' : k === 'ink' ? 'var(--ink)' : k === 'bad' ? 'var(--bad)' : k === 'good' ? 'var(--good)' : `var(--s${k || 1})`);
 
     function draw() {
       if (!cfg) return;
+      lastW = Math.round(box.clientWidth);
       const W = Math.max(260, Math.round(box.clientWidth || 600)), H = cfg.height || 260;
       const m = { l: 58, r: 18, t: 14, b: cfg.xLabel ? 46 : 28 };
       const pw = W - m.l - m.r, ph = H - m.t - m.b;
@@ -157,6 +160,12 @@
         if (r.name) { const t = s('text', { x: X(r.x) + 4, y: m.t + 12, class: 'ref-label' }); t.textContent = r.name; g.append(t); }
       });
 
+      // shaded x-ranges
+      (cfg.bandX || []).forEach(b => {
+        const a = Math.max(x0, b.x0), e = Math.min(x1, b.x1); if (e <= a) return;
+        g.append(s('rect', { x: X(a), y: m.t, width: X(e) - X(a), height: ph, style: `fill:${b.slot ? cc(b.slot) : 'var(--em)'};opacity:.14` }));
+        if (b.name) { const t = s('text', { x: (X(a) + X(e)) / 2, y: m.t + 14, 'text-anchor': 'middle', class: 'ref-label' }); t.textContent = b.name; g.append(t); }
+      });
       // bars
       if (cfg.bars) {
         const bw = Math.min(24, pw / (cfg.bars.length + 1) * 0.6), base = Y(0), rr = 4;
@@ -175,11 +184,26 @@
         const pts = se.pts.filter(p => Number.isFinite(p[1]));
         if (!se.noLine && pts.length > 1) {
           const dd = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('');
-          g.append(s('path', { d: dd, style: `fill:none;stroke:${col};stroke-width:${se.thin ? 1.5 : 2};stroke-linejoin:round;stroke-linecap:round${se.dash ? ';stroke-dasharray:6 4' : ''}` }));
+          const path = s('path', { d: dd, style: `fill:none;stroke:${col};stroke-width:${se.thin ? 1.5 : se.w || 2};stroke-linejoin:round;stroke-linecap:round${se.dash ? ';stroke-dasharray:6 4' : ''}` });
+          if (se.anim && animNow && !se.dash && !still()) { path.setAttribute('pathLength', '1'); path.setAttribute('class', 'draw-on'); }
+          g.append(path);
         }
         if (se.dots) {
           const every = Math.max(1, Math.ceil(pts.length / 45));
           pts.forEach((p, i) => { if (i % every === 0 || i === pts.length - 1) g.append(s('circle', { cx: X(p[0]), cy: Y(p[1]), r: 4, style: `fill:${col};stroke:var(--surface);stroke-width:2` })); });
+        }
+      });
+      // line segments (tangents, jumps, gaps) and labelled points
+      (cfg.segs || []).forEach(sg => {
+        g.append(s('line', { x1: X(sg.x0), y1: Y(sg.y0), x2: X(sg.x1), y2: Y(sg.y1), style: `stroke:${cc(sg.slot || 'ink')};stroke-width:${sg.w || 2.5};stroke-linecap:round${sg.dash ? ';stroke-dasharray:6 4' : ''}` }));
+        if (sg.name) { const t = s('text', { x: (X(sg.x0) + X(sg.x1)) / 2 + (sg.dx || 8), y: (Y(sg.y0) + Y(sg.y1)) / 2 + (sg.dy || 4), 'text-anchor': sg.anchor || 'start', class: 'mark-label' }); t.textContent = sg.name; g.append(t); }
+      });
+      (cfg.marks || []).forEach(mk => {
+        const cx = X(mk.x), cy = Y(mk.y);
+        g.append(s('circle', { cx, cy, r: 5.5, style: `fill:${cc(mk.slot || 'ink')};stroke:var(--surface);stroke-width:2` }));
+        if (mk.name) {
+          const left = mk.pos === 'l' || (mk.pos !== 'r' && cx > m.l + pw * 0.62);
+          const t = s('text', { x: cx + (left ? -10 : 10), y: cy + (mk.dy !== undefined ? mk.dy : -9), 'text-anchor': left ? 'end' : 'start', class: 'mark-label' }); t.textContent = mk.name; g.append(t);
         }
       });
       if (cfg.mark) g.append(s('circle', { cx: X(cfg.mark.x), cy: Y(cfg.mark.y), r: 5, style: 'fill:var(--ink);stroke:var(--surface);stroke-width:2' }));
@@ -235,9 +259,11 @@
         });
       }
       if (cfg.note) { const nn = h('span', { class: 'lg-note' }, cfg.note); legend.append(nn); }
+      keepInside(svg, Number(svg.getAttribute('width')) || lastW);
+      animNow = false;
     }
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe(box);
-    return { set(c) { cfg = Object.assign({ series: [] }, c); draw(); } };
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (Math.round(box.clientWidth) !== lastW) draw(); }).observe(box);
+    return { set(c) { cfg = Object.assign({ series: [] }, c); animNow = true; draw(); } };
   }
 
   function panel(host, title, intro) {
@@ -789,5 +815,13 @@
   };
 
   window.EXPLORERS = EX;
-  window.UI = { h, slider, choice, numIn, table, readout, chart, panel };
+  // Labels near the edge of a small screen: slide them back inside the picture.
+  function keepInside(svg, W) {
+    svg.querySelectorAll('.mark-label, .bv').forEach(t => {
+      let b; try { b = t.getBBox(); } catch (e) { return; }
+      const sh = b.x < 2 ? 2 - b.x : b.x + b.width > W - 2 ? W - 2 - b.x - b.width : 0;
+      if (sh) t.setAttribute('transform', `translate(${sh.toFixed(1)},0)`);
+    });
+  }
+  window.UI = { h, keepInside, slider, choice, numIn, table, readout, chart, panel };
 })();

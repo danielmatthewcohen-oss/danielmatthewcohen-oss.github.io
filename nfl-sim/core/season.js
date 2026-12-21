@@ -229,7 +229,7 @@
   };
   F.confTeams = function (conf) { return F.L.teams.filter(function (t) { return t.conf === conf; }).map(function (t) { return t.id; }); };
   F.divTeams = function (conf, div) { return F.L.teams.filter(function (t) { return t.conf === conf && t.div === div; }).map(function (t) { return t.id; }); };
-  F.recText = function (r) { var S = F.S; return r.w + '-' + r.l + (S.otLoss ? '-' + r.otl : r.t ? '-' + r.t : ''); };
+  F.recText = function (r) { var S = F.S; if (S.recText) return S.recText(r); return r.w + '-' + r.l + (S.otLoss ? '-' + r.otl : r.t ? '-' + r.t : ''); };
 
   // ---------- Playoffs (series brackets with optional play-in and byes) ----------
   F.roundName = function (r) { var PO = F.S.playoffs; return r === 0 ? 'Play-In Tournament' : PO.names[r - 1] || 'Round ' + r; };
@@ -407,11 +407,12 @@
       var r = st[t.id], seed = F.seedOf(t.id);
       var deep = 0; P.series.forEach(function (s) { if (s.round >= 1 && (s.hi === t.id || s.lo === t.id) && !s.bye) deep = Math.max(deep, s.round + (s.winner === t.id ? 1 : 0)); });
       var made = !!F.playoffTeams()[t.id];
-      var result = t.id === P.champion ? 'Champion' : !made ? 'Missed playoffs' : 'Lost in ' + F.roundName(Math.max(1, deep));
+      var result = S.seasonResult ? S.seasonResult(t, r) : t.id === P.champion ? 'Champion' : !made ? 'Missed playoffs' : 'Lost in ' + F.roundName(Math.max(1, deep));
       t.seasons.push({ season: L.season, w: r.w, l: r.l, otl: r.otl, t: r.t, pf: r.pf, pa: r.pa, seed: made ? seed : null, result: result, made: made });
     });
-    var champ = L.teams[P.champion]; champ.titles++;
-    if (P.runnerUp != null) { L.teams[P.champion].confTitles++; L.teams[P.runnerUp].confTitles++; }
+    if (S.countTitles) S.countTitles(h);
+    else L.teams[P.champion].titles++;
+    if (!S.countTitles && P.runnerUp != null) { L.teams[P.champion].confTitles++; L.teams[P.runnerUp].confTitles++; }
     F.updateSeasonRecords();
   };
   F.updateSeasonRecords = function () {

@@ -47,7 +47,7 @@
 
   /* ---------------------------------------------------------------- 1b */
   {
-    id: 'msm-kfe', topic: 1, title: 'Markov multiple state models and Kolmogorov', mins: 45, explorer: 'euler',
+    id: 'msm-kfe', topic: 1, title: 'Markov multiple state models and Kolmogorov', mins: 45, explorer: 'euler', sim: 'hsd',
     idea: L`A policyholder moves between states. Each possible move has an <em>intensity</em> (a rate per unit time). The Markov assumption says the future depends only on the present state and age. That one assumption turns the whole model into a set of ordinary differential equations you can step through by hand.`,
     body: L`
 <h3>Intensities are rates, not probabilities</h3>
@@ -151,7 +151,7 @@ If \(j\) is absorbing (death), this equals \({}_{k+1}p_x^{ij} - {}_kp_x^{ij}\): 
 
   /* ---------------------------------------------------------------- 1d */
   {
-    id: 'mdt', topic: 1, title: 'Multiple decrement tables', mins: 35, explorer: 'mdt',
+    id: 'mdt', topic: 1, title: 'Multiple decrement tables', mins: 35, explorer: 'mdt', sim: 'mdt',
     idea: L`Several causes compete to remove a life. A life removed by one cause can't be removed by another, so each cause's <em>actual</em> (dependent) rate is smaller than what it would be on its own (independent rate). Moving between the two needs an assumption about <em>when</em> in the year exits happen.`,
     body: L`
 <h3>Notation</h3>
@@ -412,7 +412,7 @@ If \(j\) is absorbing (death), this equals \({}_{k+1}p_x^{ij} - {}_kp_x^{ij}\): 
 
   /* ---------------------------------------------------------------- 3b */
   {
-    id: 'joint-dependence', topic: 3, title: 'Joint lives as a multiple state model; dependence', mins: 40,
+    id: 'joint-dependence', topic: 3, title: 'Joint lives as a multiple state model; dependence', mins: 40, sim: 'joint',
     idea: L`Couples' lifetimes are not independent. A four-state model lets you build dependence in explicitly: a common-shock arrow for dying together, and different intensities before and after a partner's death for the broken-heart effect.`,
     body: L`
 <h3>The model</h3>

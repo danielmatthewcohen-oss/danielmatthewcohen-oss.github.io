@@ -14,7 +14,7 @@
     rosterTarget: { C: 2, IF: 6, OF: 5, SP: 5, RP: 8 }, starters: { C: 1, IF: 4, OF: 4, SP: 5, RP: 4 },
     depthOvr: [66, 3, 58, 71], depthAge: [24, 32],
     upgradeSlot: 10, keepCore: 4, valueScale: 0.09, pickTop: 22, pickDecay: 8, pickFloor: 0, maxPkg: 5, tradeProspects: true, surplusW: 0.3,
-    deadlineDay: 127, rookieAge: 22, draftAge: 19, maxYears: 12,
+    boxDays: 40, deadlineDay: 127, rookieAge: 22, draftAge: 19, maxYears: 12,
     faDays: ['November (free agency opens)', 'Winter Meetings', 'Mid-December', 'Late December', 'January', 'Early February', 'Spring training', 'Late spring'], faKeep: 130,
     coachStyles: ['analytics driven', 'old school', 'player developer', 'bullpen innovator', 'veteran motivator', 'small ball'],
     gmStyles: ['analytics', 'star chaser', 'draft-and-develop', 'win-now', 'patient builder'],

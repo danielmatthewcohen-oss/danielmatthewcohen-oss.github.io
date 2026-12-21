@@ -13,8 +13,23 @@
     if (!el || typeof window.renderMathInElement !== 'function') return;
     try {
       window.renderMathInElement(el, { delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false, ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option', 'input'] });
+      window.fitMath(el);
     } catch (e) { /* leave the TeX visible */ }
   };
+
+  /* Long display equations: break them at = + and − rather than make the reader scroll sideways, and
+     shrink only what can't break. Hidden equations are fitted when they are shown (renderMath, watch.js). */
+  window.fitMath = function (root, again) {
+    (root || document).querySelectorAll('.katex-display').forEach(e => {
+      if (!e.offsetParent || (!again && e.dataset.fit)) return;
+      const k = e.querySelector('.katex'); if (!k) return;
+      e.style.fontSize = ''; k.style.whiteSpace = ''; k.classList.remove('fit-wrap'); e.dataset.fit = '1';
+      const have = e.clientWidth; if (!have || e.scrollWidth <= have + 1) return;
+      k.style.whiteSpace = 'normal'; k.classList.add('fit-wrap');
+      if (e.scrollWidth > have + 1) e.style.fontSize = Math.max(0.6, 0.985 * have / e.scrollWidth).toFixed(3) + 'em';
+    });
+  };
+  { let rt = 0, lw = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lw) return; lw = window.innerWidth; clearTimeout(rt); rt = setTimeout(() => window.fitMath(document, true), 200); }); }
 
   /* ---------------------------------------------------------------- dates */
   const pad = x => String(x).padStart(2, '0');
@@ -57,6 +72,8 @@
     function remove(id) { delete docs[id]; persist(); dirty.set(id, ++ver); queue(); }
     const list = prefix => Object.keys(docs).filter(k => k.startsWith(prefix) && docs[k] && docs[k].updatedAt).map(k => [k, docs[k]]);
     function queue() { if (!ready) return; clearTimeout(timer); timer = setTimeout(flush, 900); }
+    // restore a backup file: merge key by key, the newer side winning a clash
+    function mergeIn(inc) { let k = 0; Object.entries(inc || {}).forEach(([id, r]) => { if (!isObj(r)) return; const l = docs[id]; docs[id] = l ? ((r.updatedAt || 0) > (l.updatedAt || 0) ? deepMerge(l, r) : deepMerge(r, l)) : r; docs[id].updatedAt = Date.now(); dirty.set(id, ++ver); k++; }); persist(); queue(); return k; }
     async function flush() {
       if (writing || !ready) return;
       writing = true;
@@ -125,7 +142,7 @@
       } catch (e) { setStatus('local', 'Saved on this device only'); }
     }
     return {
-      doc, peek, save, remove, list, connect,
+      doc, peek, save, remove, list, connect, mergeIn, all: () => JSON.parse(JSON.stringify(docs)),
       get status() { return status; },
       set onStatus(f) { onStatus = f; f(status); },
       set onRemote(f) { onRemote = f; },
@@ -180,6 +197,11 @@
     const sig = [];
     let s = 0, pts = 0; QUESTIONS.filter(q => q.topic === t).forEach(q => { const r = qScore(q); if (r) { s += r.s; pts += r.pts; } });
     if (pts) sig.push(['Written answers', s / pts, 0.5]);
+    let ts = 0, tm = 0; // timed papers: mocks from the bank, and SOA papers scored in the tracker
+    Object.values(P().mocks || {}).forEach(r => { const b = r.kind === 'bank' && r.topic && r.topic[t]; if (b) { ts += b[0]; tm += b[1]; } });
+    const px = P().past || {};
+    PAST.forEach(e => e.qs.forEach(([qp, , tp], j) => { const v = px[`${e.id}-${j + 1}`]; if (v != null && v !== '' && tp.includes(t)) { ts += Number(v) / tp.length; tm += qp / tp.length; } }));
+    if (tm) sig.push(['Timed papers', ts / tm, 0.4]);
     const dr = P().drills || {}; let ok = 0, tot = 0;
     DRILLS.filter(d => d.topic === t).forEach(d => { const r = dr[d.id]; if (r && r.last) { ok += r.last.reduce((a, b) => a + b, 0); tot += r.last.length; } });
     if (tot) sig.push(['Drills', ok / tot, 0.2]);
@@ -196,7 +218,7 @@
   const cleanups = [], hiders = [];
   const onLeave = f => cleanups.push(f);
   const onHide = f => hiders.push(f); // run when the tab is hidden, so typed work is saved before it closes
-  const navKey = hsh => hsh.startsWith('lesson-') ? 'learn' : hsh.startsWith('q-') ? 'practice' : hsh.startsWith('drill-') ? 'drills' : hsh === 'grade-it' ? 'technique' : hsh;
+  const navKey = hsh => hsh.startsWith('lesson-') ? 'learn' : hsh.startsWith('q-') ? 'practice' : hsh.startsWith('drill-') ? 'drills' : hsh.startsWith('watch-') ? 'watch' : hsh.startsWith('exam-room') ? 'exam-room' : hsh === 'grade-it' ? 'technique' : hsh;
   const currentHash = () => { try { return decodeURIComponent(location.hash.slice(1)) || 'home'; } catch (e) { return 'home'; } };
   function route(keepScroll) {
     while (cleanups.length) { try { cleanups.pop()(); } catch (e) { /* ignore */ } }
@@ -205,6 +227,8 @@
     let view = VIEWS[hsh];
     if (!view) {
       if (hsh.startsWith('lesson-')) view = () => viewLesson(hsh.slice(7));
+      else if (hsh.startsWith('watch-')) view = () => window.LAB_VIEWS.watch(C, hsh.slice(6));
+      else if (hsh.startsWith('exam-room-')) view = () => window.LAB_VIEWS.examRoom(C, hsh.slice(10));
       else if (hsh.startsWith('q-')) view = () => viewQuestion(hsh);
       else if (hsh.startsWith('drill-')) view = () => viewDrill(hsh.slice(6));
       else view = viewHome;
@@ -214,6 +238,9 @@
     const key = navKey(hsh);
     document.querySelectorAll('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     window.renderMath(app); showAI();
+    // keep the current section visible in the scrolling navigation bar
+    const cur = document.querySelector('.nav a[aria-current]'), nv = cur && cur.closest('.nav');
+    if (nv) { const a = cur.getBoundingClientRect(), b = nv.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) nv.scrollLeft += a.left - b.left - (b.width - a.width) / 2; }
     if (keepScroll === true) return;
     if (hsh === 'grade-it') { const g = document.getElementById('grade-it-sec'); if (g) g.scrollIntoView(); } else window.scrollTo(0, 0);
   }
@@ -222,7 +249,7 @@
     const a = document.activeElement;
     if (a && app.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
     const hsh = currentHash();
-    if (/^(home|learn|practice|drills|plan|exams|errors)$/.test(hsh)) { const y = window.scrollY; route(true); window.scrollTo(0, y); return; }
+    if (/^(home|learn|watch|practice|drills|plan|exams|errors)$/.test(hsh)) { const y = window.scrollY; route(true); window.scrollTo(0, y); return; }
     if (hsh.startsWith('q-')) {
       const d = Store.peek('wa-' + hsh) || {};
       app.querySelectorAll('textarea.booklet').forEach(t => { const pid = t.id.split('-').pop(); if (!t.value && d.ans && d.ans[pid]) t.value = d.ans[pid]; });
@@ -230,7 +257,7 @@
   }
 
   const topicName = t => (t === 0 ? 'General' : TOPICS[t].name);
-  const taskHref = (k, ref) => ({ technique: ref === 'grade-it' ? '#grade-it' : '#technique', lesson: '#lesson-' + ref, question: '#' + ref, drill: '#drill-' + ref, cards: '#cards', past: '#exams' }[k] || ({ errors: '#errors', dashboard: '#home' }[ref] || null));
+  const taskHref = (k, ref) => ({ technique: ref === 'grade-it' ? '#grade-it' : '#technique', lesson: '#lesson-' + ref, question: '#' + ref, drill: '#drill-' + ref, cards: '#cards', past: /-all$/.test(ref) ? '#exam-room-' + ref.slice(0, -4) : '#exams', watch: '#watch-' + ref }[k] || ({ errors: '#errors', dashboard: '#home' }[ref] || null));
 
   /* ================================================================ HOME */
   function viewHome() {
@@ -253,7 +280,7 @@
 </section>
 <section class="band">
   <h2>Where you stand</h2>
-  <p class="lead">Built from your self-graded written answers (half the weight), drills, flashcards and lessons. Grade strictly: the bars are only as honest as your ticks.</p>
+  <p class="lead">Built mostly from your self-graded written answers and timed papers, plus drills, flashcards and lessons. Grade strictly: the bars are only as honest as your ticks.</p>
   <div class="bars" id="mastery"></div>
 </section>
 <section class="band">
@@ -307,7 +334,7 @@
     const pickQ = unseen.length ? unseen[(new Date().getDate()) % unseen.length] : (weakest ? weakest.q : QUESTIONS[0]);
     const due = dueCards().length;
     qk.innerHTML = `
-<div class="card"><h3>Question to do next</h3><p>${esc(pickQ.title)}</p><p class="muted small">${pickQ.points} points · ${esc(TOPICS[pickQ.topic].name)}${unseen.length ? '' : ' · your lowest score so far'}</p><a class="btn" href="#${pickQ.id}">Start it</a></div>
+<div class="card"><h3>Question to do next</h3><p>${esc(pickQ.title)}</p><p class="muted small">${pickQ.points} points · ${esc(TOPICS[pickQ.topic].name)}${unseen.length ? '' : ' · your lowest score so far'}</p><div class="row"><a class="btn" href="#${pickQ.id}">Start it</a><a class="btn ghost" href="#watch-${pickQ.id}">Watch it solved</a></div></div>
 <div class="card"><h3>Flashcards</h3><p><b>${due}</b> due today. Short, daily, and focused on why things work.</p><a class="btn" href="#cards">Review</a></div>
 <div class="card"><h3>Five-minute drill</h3><p>Randomised calculations with full working, across all seven topics.</p><a class="btn" href="#drill-mixed">Start a mixed drill</a></div>`;
   }
@@ -412,16 +439,18 @@ ${TECH.VERBS.map(v => `<tr><th>${v[0]}</th><td>${v[1]}</td><td>${v[2]}</td><td>$
 <h1>${esc(l.title)}</h1><p class="muted">${l.mins} minutes</p>
 <div class="idea"><b>The idea.</b> ${l.idea}</div>
 <div class="lesson-body">${l.body}</div>
+<div id="sim"></div>
 <div id="exp"></div>
 ${l.traps && l.traps.length ? `<div class="traps"><h3>Traps that cost points</h3><ul>${l.traps.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
 ${l.checks && l.checks.length ? '<h2>Check yourself</h2><div id="checks"></div>' : ''}
 <div class="row" style="margin-top:20px"><button class="btn ${done ? 'ghost' : 'em'}" id="mark" type="button">${done ? 'Marked as done ✓' : 'Mark lesson as done'}</button></div>
 <h2>Practise this topic</h2>
-<ul class="list">${qs.map(q => `<li><a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta"><span class="tag">${q.points} pts</span></span></a></li>`).join('')}
+<ul class="list">${qs.map(q => `<li class="q-li"><a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta"><span class="tag">${q.points} pts</span></span></a><a class="watch-link" href="#watch-${q.id}">Watch it solved</a></li>`).join('')}
 ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Drill: ${esc(d.title)}</span></a></li>`).join('')}</ul>
 <div class="tutor ai-only hidden"><div class="ex-head"><h3>Ask Claude about this lesson</h3><p class="ex-intro">Ask why something works, for another example, or to check your reasoning. Uses your own Claude account; the first question asks your permission.</p></div><div class="tb"><div id="msgs" aria-live="polite"></div><label class="ctl-name" for="tq-${l.id}">Your question</label><textarea id="tq-${l.id}" placeholder="e.g. Why does the forward equation have an inflow term?"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="ask" type="button">Ask</button><button class="btn ghost hidden" id="tstop" type="button">Stop</button></div></div></div>
 <div class="pager">${prev ? `<a class="btn ghost" href="#lesson-${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="btn ghost" href="#lesson-${next.id}">${esc(next.title)} →</a>` : ''}</div>`;
     app.append(wrap);
+    if (l.sim && window.SIMS && window.SIMS[l.sim]) { try { window.SIMS[l.sim](wrap.querySelector('#sim')); } catch (e) { console.error(e); wrap.querySelector('#sim').textContent = 'The simulation could not start.'; } }
     if (l.explorer && window.EXPLORERS[l.explorer]) { try { window.EXPLORERS[l.explorer](wrap.querySelector('#exp')); } catch (e) { wrap.querySelector('#exp').textContent = 'The explorer could not start.'; } }
     // checks
     const ck = wrap.querySelector('#checks');
@@ -463,14 +492,14 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     wrap.innerHTML = `<h1>Written-answer practice</h1>
 <p class="lead">Twelve original questions in the style of the exam, 118 points in all. Every number is calculated live, so solutions and rubrics always agree.</p>
 <section class="grid2" style="margin:18px 0">
-  <div class="block pink"><h2 style="margin-top:0">How to use them</h2><ol><li>Start the timer: 2.7 minutes per point.</li><li>Write the answer as in the booklet: on paper or in the yellow box.</li><li>Open the model solution and tick only the rubric steps your answer <em>clearly</em> shows.</li><li>Log each lost point in the error log.</li></ol></div>
+  <div class="block pink"><h2 style="margin-top:0">How to use them</h2><ol><li>Start the timer: 2.7 minutes per point.</li><li>Write the answer as in the booklet: on paper or in the yellow box.</li><li>Open the model solution and tick only the rubric steps your answer <em>clearly</em> shows.</li><li>Log each lost point in the error log.</li></ol><p style="margin:.6em 0 0">Stuck, or new to the topic? <a href="#watch">Watch a question solved</a> first.</p></div>
   <div class="block plain"><h2 style="margin-top:0">Then do the real thing</h2><p>After the bank, use the SOA's own past papers in the <a href="#exams">past exams</a> tracker. The plan schedules four full timed papers in the last five weeks.</p><p class="ai-only hidden">Each part also has <b>Ask Claude to grade</b>: it scores your typed answer against the rubric and says what was missing.</p></div>
 </section>`;
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
       const qs = QUESTIONS.filter(q => q.topic === t); if (!qs.length) return;
       const sec = h('section', { class: 'band', style: 'padding:12px 0' }); sec.innerHTML = `<h2 style="margin-top:.4em">${TOPICS[t].name}</h2>`;
       const ul = h('ul', { class: 'list' });
-      qs.forEach(q => { const r = qScore(q); const li = h('li'); li.innerHTML = `<a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta">${q.excel ? '<span class="tag em">Excel practice</span>' : ''}<span class="tag">${q.points} pts</span><span class="small ${r ? '' : 'muted'}">${r ? `${pf(r.s)} / ${r.pts}${r.all ? '' : ' (partly graded)'}` : 'not attempted'}</span></span></a>`; ul.append(li); });
+      qs.forEach(q => { const r = qScore(q); const li = h('li', { class: 'q-li' }); li.innerHTML = `<a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta">${q.excel ? '<span class="tag em">Excel practice</span>' : ''}<span class="tag">${q.points} pts</span><span class="small ${r ? '' : 'muted'}">${r ? `${pf(r.s)} / ${r.pts}${r.all ? '' : ' (partly graded)'}` : 'not attempted'}</span></span></a><a class="watch-link" href="#watch-${q.id}">Watch</a>`; ul.append(li); });
       sec.append(ul); wrap.append(sec);
     });
     app.append(wrap);
@@ -481,12 +510,13 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     const q = QUESTIONS.find(x => x.id === id); if (!q) return viewPractice();
     const v = q._v, D = () => Store.doc('wa-' + q.id);
     const wrap = h('div', { class: 'wrap content' });
-    const pace = Math.round(q.points * 2.7);
+    const pace = Math.round(q.points * 2.7), mode = ansMode();
     wrap.innerHTML = `
 <p class="small"><a href="#practice">All questions</a> · ${esc(TOPICS[q.topic].name)}</p>
 <div class="qhead"><div><h1>${esc(q.title)}</h1><div class="row"><span class="tag">${q.points} points</span>${q.excel ? '<span class="tag em">Good Excel practice: set it up as the Q1 workbook</span>' : ''}</div></div>
 <div class="timer" id="timer"><div><div class="t" id="tt">0:00</div><div class="small muted">Exam pace ${pace} min</div></div><button class="btn small" id="tgo" type="button">Start</button><button class="btn ghost small" id="treset" type="button">Reset</button></div></div>
 <div class="stem">${q.stem(v)}</div>
+<div class="row qmode"><b class="small">Answer by</b><div class="row" id="qmode"></div><span class="spacer"></span><a class="btn ghost small" href="#watch-${q.id}">Watch it solved</a><a class="btn ghost small" href="#watch-${q.id}-try">Write it step by step</a></div>
 <div id="parts"></div>
 <div class="card" style="margin-top:24px"><div class="score-line" id="total"></div><p class="muted small" id="totnote"></p><div class="row"><button class="btn ghost" id="logerr" type="button">Log a lost point</button><a class="btn ghost" href="#practice">Back to the list</a></div></div>`;
     app.append(wrap);
@@ -497,6 +527,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     tgo.addEventListener('click', () => { if (t0) { acc += Date.now() - t0; t0 = null; clearInterval(iv); tgo.textContent = 'Resume'; } else { t0 = Date.now(); iv = setInterval(show, 500); tgo.textContent = 'Pause'; } show(); });
     wrap.querySelector('#treset').addEventListener('click', () => { t0 = null; acc = 0; clearInterval(iv); tgo.textContent = 'Start'; show(); });
     onLeave(() => clearInterval(iv));
+    modeChips(wrap.querySelector('#qmode'), () => route(true));
     // parts
     const partsEl = wrap.querySelector('#parts');
     const total = () => {
@@ -508,13 +539,10 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     q.parts.forEach(p => {
       const d = D(), box = h('div', { class: 'part', id: 'part-' + p.id });
       box.innerHTML = `<div class="part-q"><span class="pts">${p.pts} pt${p.pts > 1 ? 's' : ''}</span> <b>(${p.id})</b> ${p.q(v)}</div>`;
-      const ta = h('textarea', { class: 'booklet', spellcheck: 'false', id: `ans-${q.id}-${p.id}`, 'aria-label': `Answer to part (${p.id})`, placeholder: 'Write as in the booklet: what you are doing, the formula, the numbers, the result, the reason. Or work on paper and grade yourself below.' });
-      ta.value = (d.ans || {})[p.id] || '';
-      let tm = null;
-      const saveAns = () => { clearTimeout(tm); tm = null; if ((sub(D(), 'ans')[p.id] || '') === ta.value) return; sub(D(), 'ans')[p.id] = ta.value; Store.save('wa-' + q.id); };
-      ta.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(saveAns, 700); });
-      const pending = () => { if (tm) saveAns(); };
-      onLeave(pending); onHide(pending);
+      const est = window.PADS.estLines(p.sol(v)), host = h('div', { class: 'ansbox' }), wrote = h('p', { class: 'small wrote hidden' });
+      const tgt = h('p', { class: 'small muted target' }, `A full-credit answer takes about ${est} booklet lines and ${Math.max(1, Math.round(p.pts * 2.7))} minutes.`);
+      const ab = answerBox(host, { mode, key: `${q.id}:${p.id}`, id: `ans-${q.id}-${p.id}`, label: `Answer to part (${p.id})`, lines: est + 4, get: () => ((Store.peek('wa-' + q.id) || {}).ans || {})[p.id] || '', set: t => { sub(D(), 'ans')[p.id] = t; Store.save('wa-' + q.id); } });
+      onLeave(() => { if (ab.flush) ab.flush(); if (ab.destroy) ab.destroy(); }); onHide(() => { if (ab.flush) ab.flush(); });
       const btns = h('div', { class: 'row reveal' });
       const bShow = h('button', { type: 'button', class: 'btn ghost small' }, 'Show model solution and rubric');
       const bAI = h('button', { type: 'button', class: 'btn small ai-only hidden' }, 'Ask Claude to grade this part');
@@ -536,17 +564,17 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       if (p.lose) { const lz = h('div', { class: 'lose' }); lz.innerHTML = `<b>Where points are lost.</b> ${p.lose}`; sol.append(lz); }
       const ai = h('div', { class: 'ai-out hidden', 'aria-live': 'polite' });
       if ((d.ai || {})[p.id]) { ai.textContent = d.ai[p.id]; ai.classList.remove('hidden'); }
-      bShow.addEventListener('click', () => { const hid = sol.classList.toggle('hidden'); bShow.textContent = hid ? 'Show model solution and rubric' : 'Hide model solution'; if (!hid) window.renderMath(sol); });
+      bShow.addEventListener('click', () => { const hid = sol.classList.toggle('hidden'); bShow.textContent = hid ? 'Show model solution and rubric' : 'Hide model solution'; if (!hid) { window.renderMath(sol); const k = ab.lines ? ab.lines() : 0; if (k) { wrote.textContent = k < 0.6 * est ? `You wrote about ${k} lines. A full-credit answer takes about ${est}: the missing ones are usually the formula, the substitution or the reason.` : `You wrote about ${k} lines. A full-credit answer takes about ${est}.`; wrote.classList.remove('hidden'); } } });
       bAI.addEventListener('click', async () => {
-        const ans = ta.value.trim();
-        if (!ans) { ai.classList.remove('hidden'); ai.textContent = 'Type your answer in the yellow box first (the key lines are enough).'; return; }
+        const ans = ab.el ? ab.el.value.trim() : '';
+        if (!ans) { ai.classList.remove('hidden'); ai.textContent = mode === 'type' ? 'Type your answer in the yellow box first (the key lines are enough).' : 'Claude can only read typed answers. Choose "Type it" above, enter your key lines, then ask again. Or grade yourself with the rubric.'; return; }
         const prompt = `You are an experienced grader for the Society of Actuaries written-answer exam ALTAM. Grade the candidate's answer to ONE part of a question exactly as an SOA grader would: award rubric points only for steps the answer clearly shows; errors carried forward from earlier parts are not penalised twice; a bare final answer earns little; forced "show that" answers are penalised; "explain"/"describe" need reasons.\n\nQUESTION CONTEXT:\n${plain(q.stem(v))}\n\nPART (${p.id}) [${p.pts} points]:\n${plain(p.q(v))}\n\nMODEL SOLUTION:\n${plain(p.sol(v))}\n\nRUBRIC:\n${rub.map(r => '- ' + r[0] + ' pt: ' + plain(r[1])).join('\n')}\n\nCANDIDATE'S ANSWER:\n${ans}\n\nReply in plain text (maths in plain text, no LaTeX, no Markdown headers or tables) with:\n1. "Score: X / ${p.pts}", then one line per rubric item saying awarded or not and why.\n2. What the candidate should have written to earn the missing points, written the way it should appear in the booklet.\n3. At most one presentation tip, only if it would have changed the score.\nBe specific and brief.`;
         bAI.disabled = true;
         const out = await askClaude(prompt, ai, { tier: 'complex', stop: bStop });
         bAI.disabled = false;
         if (out) { sub(D(), 'ai')[p.id] = out; Store.save('wa-' + q.id); }
       });
-      box.append(ta, btns, sol, ai); partsEl.append(box);
+      box.append(tgt, host, btns, wrote, sol, ai); partsEl.append(box);
     });
     total();
     wrap.querySelector('#logerr').addEventListener('click', () => { errPrefill = { source: 'Bank: ' + q.title, topic: q.topic }; location.hash = 'errors'; });
@@ -704,7 +732,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     PAST.forEach(e => {
       const card = h('section', { class: 'card', style: 'margin:16px 0' });
       const ps = sub(P(), 'past');
-      card.innerHTML = `<div class="row"><h2 style="margin:0">${esc(e.name)}</h2><span class="spacer"></span><span class="score-line tot"></span></div>${e.sol ? `<p class="small"><a href="${e.sol}">Solutions and graders' comments (PDF)</a></p>` : '<p class="small muted">Find the paper and solutions on the SOA past exams page.</p>'}`;
+      card.innerHTML = `<div class="row"><h2 style="margin:0">${esc(e.name)}</h2><span class="spacer"></span><span class="score-line tot"></span></div>${e.sol ? `<p class="small"><a href="${e.sol}">Solutions and graders' comments (PDF)</a></p>` : '<p class="small muted">Find the paper and solutions on the SOA past exams page.</p>'}<p class="row"><a class="btn ghost small" href="#exam-room-${e.id}">Sit it with the clock</a></p>`;
       const tw = h('div', { class: 'table-wrap' }), tb = h('table', { class: 'num exam-q' });
       tb.innerHTML = '<thead><tr><th>Q</th><th>Topic</th><th>Points</th><th>Your score</th></tr></thead>';
       const body = h('tbody');
@@ -813,7 +841,53 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     draw();
   }
 
-  const VIEWS = { home: viewHome, technique: viewTechnique, 'grade-it': viewTechnique, learn: viewLearn, practice: viewPractice, drills: viewDrills, cards: viewCards, plan: viewPlan, exams: viewExams, errors: viewErrors, tables: viewTables };
+  /* ---------------------------------------------------------------- how answers are written: typed, by hand (pads) or on paper */
+  // The choice is kept per device: handwriting on the iPad shouldn't switch the PC to handwriting.
+  const ANS = [['type', 'Type it'], ['hand', 'Handwrite it'], ['paper', 'On paper']];
+  function ansMode() {
+    let m = null; try { m = localStorage.getItem('altam-ans'); } catch (e) { /* no storage */ }
+    if (m) return m;
+    const tablet = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 600;
+    return tablet ? 'hand' : 'type';
+  }
+  function modeChips(host, cb) {
+    const cur = ansMode();
+    ANS.forEach(([m, lab]) => { const b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(m === cur) }, lab); b.addEventListener('click', () => { try { localStorage.setItem('altam-ans', m); } catch (e) { /* no storage */ } host.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b))); cb(m); }); host.append(b); });
+  }
+  // o: { mode, key (pad storage key), id?, label, lines, get(), set(text) } -> { flush?, destroy?, lines(), el? }
+  function answerBox(host, o) {
+    if (o.mode === 'hand') return window.PADS.make(host, o.key, { label: o.label, lines: o.lines });
+    if (o.mode === 'paper') { host.append(h('p', { class: 'paper-note' }, 'Write this part on paper, then come back to grade it.')); return { lines: () => 0 }; }
+    const ta = h('textarea', { class: 'booklet', spellcheck: 'false', id: o.id, 'aria-label': o.label, placeholder: 'Write as in the booklet: what you are doing, the formula, the numbers, the result, the reason.' });
+    ta.value = o.get() || ''; let tm = null;
+    const flush = () => { clearTimeout(tm); tm = null; if ((o.get() || '') !== ta.value) o.set(ta.value); };
+    ta.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(flush, 700); });
+    host.append(ta); return { flush, el: ta, lines: () => window.PADS.typedLines(ta.value) };
+  }
+
+  // helpers handed to the views in watch.js and exam.js
+  const C = { h, n, esc, plain, pf, app, QUESTIONS, TOPICS, PAST, PLAN, P, sub, Store, onLeave, onHide, partScore, qScore, weekIndex, localISO, today0, route, ansMode, modeChips, answerBox };
+
+  const VIEWS = { home: viewHome, watch: () => window.LAB_VIEWS.watchList(C), 'exam-room': () => window.LAB_VIEWS.examRoom(C), technique: viewTechnique, 'grade-it': viewTechnique, learn: viewLearn, practice: viewPractice, drills: viewDrills, cards: viewCards, plan: viewPlan, exams: viewExams, errors: viewErrors, tables: viewTables };
+
+  // Without a Claude account behind it, progress lives in this browser only: let the user move it.
+  function backupRow() {
+    const foot = document.querySelector('footer .in'); if (!foot) return;
+    const p = h('p', { class: 'row' }), save = h('button', { type: 'button', class: 'btn ghost small' }, 'Back up my progress'), load = h('button', { type: 'button', class: 'btn ghost small' }, 'Restore a backup'), msg = h('span', { class: 'small', 'aria-live': 'polite' });
+    save.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ app: 'altam-lab', v: 1, at: new Date().toISOString(), docs: Store.all() })], { type: 'application/json' });
+      const a = h('a', { href: URL.createObjectURL(blob), download: 'altam-progress-' + localISO(new Date()) + '.json' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      msg.textContent = 'Saved a file. Open it with Restore on your other device or browser. (Handwritten pages stay on this device.)';
+    });
+    const inp = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': 'Backup file' });
+    load.addEventListener('click', () => inp.click());
+    inp.addEventListener('change', async () => {
+      const f = inp.files[0]; inp.value = ''; if (!f) return;
+      try { const d = JSON.parse(await f.text()); if (d.app !== 'altam-lab' || !d.docs) throw new Error('not a backup'); const k = Store.mergeIn(d.docs); route(true); msg.textContent = `Restored ${k} item${k === 1 ? '' : 's'}. Where both copies had an answer, the newer one was kept.`; }
+      catch (e) { msg.textContent = 'That file is not an ALTAM study lab backup.'; }
+    });
+    p.append(save, load, inp, msg); foot.append(p);
+  }
 
   /* ---------------------------------------------------------------- boot */
   function start(data) {
@@ -838,6 +912,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     });
     Store.onRemote = onRemoteChange;
     Store.connect();
+    if (!window.claude) backupRow();
     getSample().then(s => { aiOK = !!s; showAI(); });
     if (window.claude && window.claude.hot && typeof window.claude.hot.snapshot === 'function') {
       window.claude.hot.snapshot(() => { const fields = {}; app.querySelectorAll('textarea[id], #e-src, #drill-ans').forEach(t => { if (t.value) fields[t.id] = t.value; }); return { fields }; });

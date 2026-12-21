@@ -97,4 +97,9 @@
         T('note', 'logistics', 'Check your Prometric confirmation, ID, approved calculator and route; plan a rest day on 19 April', 20)] },
     ],
   };
+  // Topic weeks also get the walkthrough of each bank question. Added at the end of each week, so saved ticks keep their places.
+  window.PLAN.weeks.slice(1, 9).forEach(w => {
+    const refs = Array.from(new Set(w.tasks.filter(t => t.kind === 'question').map(t => t.ref)));
+    refs.forEach(ref => { const q = (window.QUESTIONS || []).find(x => x.id === ref); w.tasks.push(T('watch', ref, `Watch "${q ? q.title : ref}" solved, then do Your turn`, 30)); });
+  });
 })();

@@ -1,0 +1,193 @@
+'use strict';
+/* Interface basics: icons, settings, top bar, messages and the build dock. */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// small stand-ins for iPads a few versions behind
+if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+const plural = (n, w, many) => n.toLocaleString() + ' ' + (n === 1 ? w : many || w + 's');
+
+// ---------- icons (24 x 24 line drawings) ----------
+const ICON = {
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  p1: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',
+  p2: '<path d="M4 6v12l8-6zM12.5 6v12l8-6z" fill="currentColor"/>',
+  p3: '<path d="M2 7v10l6.5-5zM8.8 7v10l6.5-5zM15.5 7v10l6.5-5z" fill="currentColor"/>',
+  p4: '<path d="M13 2.5 5 13.5h6l-1 8 8.5-11.5h-6z" fill="currentColor"/>',
+  auto: '<rect x="4.5" y="8" width="15" height="11" rx="3.5"/><path d="M12 8V4.5M9 13v1.5M15 13v1.5M2.5 12v3M21.5 12v3"/><circle cx="12" cy="3.8" r="1"/>',
+  heat: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/>',
+  undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  star: '<path d="m12 3 2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17l-5.5 3 1.1-6.2L3.1 9.5l6.2-.8z"/>',
+  cash: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>',
+  people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.4 2.6-5.2 5.5-5.2s5.1 1.8 5.5 5.2M15.5 5.7a3 3 0 0 1 0 5.6M17 14.2c2 .6 3.2 2.2 3.5 4.8"/>',
+  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c1.8 2.2 5.2 2.2 7 0M9 9.8v.01M15 9.8v.01"/>',
+  x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  look: '<path d="M9 11V5.7a1.6 1.6 0 0 1 3.2 0V10l5 1.2c1.3.3 2 1.3 1.8 2.6l-.6 3.7a3.5 3.5 0 0 1-3.5 3h-2.7c-1 0-1.9-.4-2.6-1.2L5.5 14.8c-.6-.7-.5-1.6.1-2.1.6-.5 1.5-.4 2 .2L9 14.3"/>',
+  floors: '<path d="M3.5 8 12 4l8.5 4L12 12zM3.5 12l8.5 4 8.5-4M3.5 16l8.5 4 8.5-4"/>',
+  lift: '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M12 3.5v17M8.5 13.5l0 0M7.5 11l1.2-1.6L9.9 11M14.1 13l1.2 1.6 1.2-1.6"/>',
+  office: '<rect x="3.5" y="8" width="17" height="11.5" rx="2.5"/><path d="M9 8V6.5A2 2 0 0 1 11 4.5h2a2 2 0 0 1 2 2V8M3.5 13h17M12 12v2"/>',
+  home: '<path d="M4 11.2 12 4.5l8 6.7M6 9.8V19.5h12V9.8M10 19.5v-5h4v5"/>',
+  hotel: '<path d="M3.5 19V6.5M3.5 16h17M20.5 19v-5.5a3 3 0 0 0-3-3H10V16"/><circle cx="6.8" cy="12" r="1.7"/>',
+  shop: '<path d="M5.5 8.5h13l1 11h-15zM8.8 11V7.2a3.2 3.2 0 0 1 6.4 0V11"/>',
+  del: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 11v5M13.8 11v5"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  warn: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.2M12 16.9v.01"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>',
+  check: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.6 2.5 4.8-5.3"/>',
+  ring: '<circle cx="12" cy="12" r="8.5"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>', minus: '<path d="M5.5 12h13"/>', up: '<path d="M12 19V5.5M6.5 11 12 5.5 17.5 11"/>', down: '<path d="M12 5v13.5M6.5 13l5.5 5.5 5.5-5.5"/>',
+  eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  pin: '<path d="M12 21s6.5-6.2 6.5-11a6.5 6.5 0 0 0-13 0c0 4.8 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  camera: '<path d="M4 8.5h3.5L9 6h6l1.5 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.3" r="3.3"/>',
+  book: '<path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2zM12 6.5v13"/>',
+  tag: '<path d="M4 4.5h7.5l8.5 8.5-7.5 7.5L4 12z"/><path d="M8 8.5v.01"/>',
+  save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 19.5h15"/>', load: '<path d="M12 15V4.5M7.5 9 12 4.5 16.5 9M4.5 19.5h15"/>',
+  stairs: '<path d="M3.5 19.5h4.3v-4.3h4.3V11h4.3V6.7h4.1"/>',
+  bolt: '<path d="M13 3 5.5 13.5H11L10 21l8.5-11.5h-6z"/>',
+};
+const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
+
+// ---------- settings kept on this device ----------
+const PKEY = 'skyward-prefs';
+const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
+const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) {} };
+const calm = () => prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- messages ----------
+const TOAST_ICON = { bad: 'x', warn: 'warn', auto: 'auto', big: 'star' };
+function showToast(text, kind = '') {
+  const box = $('toasts'), quiet = kind === 'auto' || kind === 'warn' || !kind;
+  if (kind === 'bad') Sound.play('bad');
+  if (kind === 'bad') for (const t of [...box.children]) if (t.dataset.k === 'bad') t.remove(); // only the latest reason matters
+  if (quiet && box.childElementCount >= (speed >= 4 ? 1 : 3)) { const old = [...box.children].find(t => t.dataset.k !== 'big'); if (!old) return; old.remove(); }
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.dataset.k = kind;
+  el.innerHTML = icon(TOAST_ICON[kind] || 'bell') + '<span></span>'; el.lastChild.textContent = text; box.append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, kind === 'big' ? 6500 : kind === 'bad' ? 2200 : 3600);
+}
+
+// ---------- top bar ----------
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+const setHTML = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }; // touch the page only when something changed
+const clockText = () => { const m = Math.floor((G.tick % TPD) / 6), h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60 - m % 5).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+let moodAvg = 0, moodAt = -1;
+function averageMood() { // at most twice a second
+  const t = Math.floor(performance.now() / 500); if (t === moodAt) return moodAvg; moodAt = t;
+  let s = 0, n = 0; for (const o of allObjs()) if (o.occ && o.ev != null) { s += rating(o); n++; }
+  return moodAvg = n ? s / n : 0;
+}
+const moodWord = r => r >= 70 ? 'Happy' : r >= 40 ? 'Getting by' : 'Unhappy';
+const moodCol = r => r >= 70 ? '#6db3ff' : r >= 40 ? '#ffc046' : '#ff6b64';
+function starProgress() { const R = STAR_REQS[G.stars + 1]; return R ? R.reduce((a, r) => a + Math.min(1, r[1](G) / r[2]), 0) / R.length : 1; }
+function updateHud() {
+  setHTML($('sStars'), [1, 2, 3, 4, 5].map(i => `<svg class="i f${i > G.stars ? ' off' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON.star}</svg>`).join(''));
+  const w = Math.round(starProgress() * 100) + '%'; if ($('sNext').style.width !== w) $('sNext').style.width = w;
+  const net = G.ledger.inc - G.ledger.exp, d = Math.floor(G.tick / TPD);
+  setHTML($('sMoney'), `${icon('cash')}<span><b class="${G.money < 0 ? 'neg' : ''}">${fmt(G.money)}</b><small>${net >= 0 ? '+' : ''}${fmt(net)} today</small></span>`);
+  setHTML($('sTime'), `${icon('clock')}<span><b>${clockText()}</b><small>${DAYN[d % 7]}, day ${d + 1} · ${SEASONS[Math.floor((d % 28) / 7)]}</small></span>`);
+  setHTML($('sPop'), `${icon('people')}<span><b>${G.pop.toLocaleString()}</b><small>tenants</small></span>`);
+  const m = averageMood(); setHTML($('sMood'), `${icon('smile')}<span><b>${m ? Math.round(m) + '%' : '–'}</b><small>${m ? moodWord(m) : 'no tenants'}</small></span>`);
+  [...$('speeds').children].forEach((b, i) => { const on = i === speed; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
+  $('bAuto').classList.toggle('on', !!G.auto); $('bView').classList.toggle('on', rateView); $('bUndo').disabled = !undoStack.length; $('rateKey').classList.toggle('hidden', !rateView);
+  // prices turn red when there isn't enough money
+  for (const c of document.querySelectorAll('.card[data-t]')) c.classList.toggle('poor', G.money < toolCost(c.dataset.t));
+}
+let rateView = false, lastSpeed = 1;
+function setSpeed(i) { if (i) lastSpeed = i; speed = i; updateHud(); }
+function buildHud() {
+  $('speeds').innerHTML = ['pause', 'p1', 'p2', 'p3', 'p4'].map((n, i) => `<button data-s="${i}" aria-label="${['Pause', 'Slow, watch people walk', 'Normal speed', 'Fast', 'Fastest'][i]}">${icon(n)}</button>`).join('');
+  $('speeds').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { Sound.play('tap'); setSpeed(+b.dataset.s); } };
+  $('bAuto').innerHTML = icon('auto'); $('bView').innerHTML = icon('heat'); $('bUndo').innerHTML = icon('undo'); $('bMenu').innerHTML = icon('menu');
+  $('bAuto').onclick = toggleAuto; $('bUndo').onclick = doUndo; $('bMenu').onclick = () => { Sound.play('tap'); showMenu(); };
+  $('bView').onclick = () => { Sound.play('tap'); rateView = !rateView; updateHud(); };
+  $('rateKey').innerHTML = [['#3f8cff', 'Happy'], ['#ffc531', 'Getting by'], ['#ff4646', 'Unhappy']].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
+  $('bGoals').onclick = () => { Sound.play('tap'); showReports('goals'); };
+  $('stats').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { Sound.play('tap'); showReports(b.dataset.tab); } };
+}
+function toggleAuto() {
+  Sound.play('tap'); G.auto = !G.auto;
+  if (G.auto) { showToast('Autopilot is on. It builds, prices and runs the tower for you.', 'auto'); if (speed < 2) setSpeed(2); autopilot((G.tick % TPD) / TPH | 0); }
+  else showToast('Autopilot is off. The tower is yours again.', 'auto');
+  save(); updateHud();
+}
+function doUndo() { if (undoLast()) { Sound.play('undo'); save(); refreshPanel(); } updateHud(); }
+
+// ---------- build dock ----------
+const CATS = [
+  { id: 'look', name: 'Look', icon: 'look' }, null,
+  { id: 'floors', name: 'Floors', icon: 'floors', tools: ['floor', 'lobby'] },
+  { id: 'travel', name: 'Elevators', icon: 'lift', tools: ['elev', 'express', 'stairs'] },
+  { id: 'office', name: 'Offices', icon: 'office', tools: ['startup', 'office', 'exec', 'hq'] },
+  { id: 'condo', name: 'Homes', icon: 'home', tools: ['studio', 'condo', 'loft', 'penthouse'] },
+  { id: 'hotel', name: 'Hotel', icon: 'hotel', tools: ['hotel', 'twin', 'suite'] },
+  { id: 'fun', name: 'Places', icon: 'shop', tools: ['cafe', 'shop', 'parking', 'cinema', 'garden'] }, null,
+  { id: 'demolish', name: 'Remove', icon: 'del' },
+];
+const EXTRA = {
+  floor: { name: 'Empty floor', star: 1, desc: 'Drag along a level. Rooms lay their own floor, so this is for walkways and gaps.' },
+  stairs: { name: 'Stairs', star: 1, desc: 'Links two floors. Good for short hops, and takes pressure off elevators.' },
+  elev: { name: 'Elevator', star: 1, desc: 'Drag up or down to span up to 30 floors. Tap it afterwards to add cars.' },
+  express: { name: 'Express', star: 2, desc: 'Fast, any height. Stops at the ground, every 10th floor and its ends.' },
+};
+const toolInfo = t => EXTRA[t] || TYPES[t];
+const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' ? STAIR_COST : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
+const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' ? fmt(STAIR_COST) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
+let tool = 'look', openCat = 'look'; const lastTool = {};
+const BUILDING = () => tool !== 'look';
+
+const thumbs = new Map(), thumbQueue = [];
+const THUMB = { lobby: ['prop', 'lounge', 4], elev: ['prop', 'door', 3], express: ['prop', 'door', 3], stairs: ['prop', 'stairs', 3] };
+function wantThumb(t) { if (t !== 'floor' && !thumbs.has(t) && !thumbQueue.includes(t)) thumbQueue.push(t); }
+function makeThumb() { // one picture at a time, just before a frame is drawn
+  const t = thumbQueue.shift(); if (!t) return; const [k, n, w] = THUMB[t] || ['room', t, TYPES[t].w];
+  try { const h = 76; thumbs.set(t, View.thumb(k, n, w, Math.round(Math.min(w, 11) === w ? h / 2.75 * w : h / 2.75 * w), h)); } catch (e) { thumbs.set(t, null); }
+  for (const el of document.querySelectorAll(`[data-pic="${t}"]`)) fillPic(el);
+}
+function fillPic(el) { // copies the shared picture into a card or panel
+  const src = thumbs.get(el.dataset.pic); if (!src) { wantThumb(el.dataset.pic); return; }
+  const c = document.createElement('canvas'), bw = el.clientWidth || 152, bh = el.clientHeight || 66, k = Math.min(2, devicePixelRatio || 1); c.width = bw * k; c.height = bh * k;
+  const g = c.getContext('2d'), s = Math.max(c.height / src.height, Math.min(c.width / src.width, c.height / src.height * 1.35)), w = src.width * s, h = src.height * s;
+  g.imageSmoothingQuality = 'high'; g.drawImage(src, (c.width - w) / 2, (c.height - h) * .72, w, h); el.replaceChildren(c);
+}
+
+function buildDock() {
+  $('cats').innerHTML = CATS.map(c => c ? `<button data-c="${c.id}" class="${c.id === 'demolish' ? 'del ' : ''}${openCat === c.id ? 'on' : ''}" aria-pressed="${openCat === c.id}">${icon(c.icon)}${c.name}</button>` : '<div class="sep"></div>').join('');
+  buildTray(); document.body.classList.toggle('building', openCat !== 'look'); moreCats();
+}
+function buildTray() {
+  const c = CATS.find(q => q && q.id === openCat), T = $('tray'), keep = T.querySelector('.cards'), sx = keep && T.dataset.c === openCat ? keep.scrollLeft : 0;
+  if (openCat === 'demolish') { T.dataset.c = openCat; T.innerHTML = `<div class="about"><p><b>Remove.</b> Tap a room, elevator or stairs to take it out, or drag along empty floor to clear it. You don't get money back, but you can undo a build.</p></div>`; T.classList.remove('hidden'); return; }
+  if (!c.tools) { T.classList.add('hidden'); T.dataset.c = ''; return; }
+  const info = toolInfo(tool);
+  T.innerHTML = `<div class="cards">` + c.tools.map(t => {
+    const I = toolInfo(t), lock = G.stars < I.star;
+    return `<button class="card${tool === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${tool === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
+  }).join('') + `</div>` + (info && c.tools.includes(tool) ? `<div class="about"><p>${info.desc}${TYPES[tool] && tool !== 'lobby' ? ' <b>Drag to fill a block.</b>' : ''}</p>${priced(tool) ? `<div class="seg" role="group" aria-label="Starting price">${priceSeg(tool, defTier(tool), 'data-d')}</div>` : ''}</div>` : '');
+  T.classList.remove('hidden'); T.dataset.c = openCat;
+  T.querySelectorAll('[data-pic]').forEach(el => { if (el.dataset.pic !== 'floor') fillPic(el); });
+  const cards = T.querySelector('.cards'), on = cards.querySelector('.on'); cards.scrollLeft = sx || (on ? on.offsetLeft - 60 : 0);
+}
+const priceSeg = (type, tier, attr) => TIERS.map((n, i) => `<button ${attr}="${i}" class="${i === tier ? 'on' : ''}" aria-pressed="${i === tier}"><b>${fmt(tierPrice(type, i))}</b>${n}</button>`).join('');
+function chooseCat(id) {
+  if (id === openCat && id !== 'look') id = 'look'; openCat = id;
+  if (id === 'look' || id === 'demolish') tool = id;
+  else { const c = CATS.find(q => q && q.id === id); tool = lastTool[id] || c.tools.find(t => G.stars >= toolInfo(t).star) || c.tools[0]; if (G.stars < toolInfo(tool).star) tool = 'look'; closePanel(); }
+  View.ghost = null; ghostLabel = null; buildDock(); updateHud();
+  if (openCat !== 'look') { // the tray would cover the street: lift the view so there is something to build on
+    const lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + cam.y * cam.z; if (g > lim && g < innerHeight + 60) flyTo(cam.x, cam.y - (g - lim) / cam.z, cam.z, 380);
+  }
+}
+function chooseTool(t) {
+  const I = toolInfo(t); if (G.stars < I.star) return showToast(`${I.name} unlocks at ${I.star} stars`, 'bad');
+  tool = t; lastTool[openCat] = t; buildTray(); updateHud();
+}
+const moreCats = () => { const c = $('cats'); c.classList.toggle('more', c.scrollWidth - c.scrollLeft - c.clientWidth > 8); }; // a faded edge says there is more to scroll to
+$('cats').addEventListener('scroll', moreCats, { passive: true }); addEventListener('resize', moreCats);
+$('cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { Sound.play('tap'); chooseCat(b.dataset.c); } };
+$('tray').onclick = e => {
+  const t = e.target.closest('[data-t]'), d = e.target.closest('[data-d]');
+  if (t) { Sound.play('tap'); chooseTool(t.dataset.t); }
+  if (d) { Sound.play('tap'); G.defTier[tool] = +d.dataset.d; buildTray(); save(); }
+};

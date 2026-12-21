@@ -3,43 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#101624">
+<meta name="theme-color" content="#0d121b">
+<meta name="description" content="Build a living 3D tower, fill it with tenants, and keep them happy.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Skyward">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=11">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=11">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Skyward — Tower Tycoon</title>
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
-<div id="hud">
-  <div class="brand">Skyward</div>
-  <div class="stat money" id="sMoney"></div>
-  <div class="stat" id="sTime"></div>
-  <div class="stat stars" id="sStars"></div>
-  <div class="stat" id="sPop"></div>
-  <div class="speeds" id="speeds">
-    <button data-speed="0" aria-label="Pause">⏸</button>
-    <button data-speed="1" aria-label="Normal speed">▶</button>
-    <button data-speed="2" aria-label="Fast">▶▶</button>
-    <button data-speed="3" aria-label="Fastest">▶▶▶</button>
+<canvas id="cv" aria-label="Your tower"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+
+<header id="hud">
+  <button class="glass" id="bGoals" aria-label="Goals and reports"><span id="sStars"></span><span class="track"><i id="sNext"></i></span></button>
+  <div class="glass" id="stats">
+    <button class="stat" data-tab="money" id="sMoney" aria-label="Money"></button>
+    <div class="stat" id="sTime"></div>
+    <button class="stat" data-tab="tower" id="sPop" aria-label="Population"></button>
+    <button class="stat" data-tab="tenants" id="sMood" aria-label="Average happiness"></button>
   </div>
-  <button class="hbtn" id="bAuto" title="Autopilot">🤖</button>
-  <button class="hbtn" id="bView" title="Rating view">🌡️</button>
-  <button class="hbtn" id="bGoals" title="Goals and finances">📊</button>
-  <button class="hbtn" id="bHelp" title="How to play">❓</button>
+  <div class="glass" id="speeds" role="group" aria-label="Game speed"></div>
+  <div class="glass" id="acts">
+    <button id="bAuto" aria-label="Autopilot"></button>
+    <button id="bView" aria-label="Color rooms by happiness"></button>
+    <button id="bUndo" aria-label="Undo last build"></button>
+    <button id="bMenu" aria-label="Menu"></button>
+  </div>
+</header>
+
+<div id="toasts" aria-live="polite"></div>
+<canvas id="mini" class="glass" aria-label="Floor map: drag to move"></canvas>
+<aside id="panel" class="glass hidden"></aside>
+<div id="coach" class="glass hidden"></div>
+<div id="rateKey" class="glass hidden"></div>
+
+<footer id="dock">
+  <div id="tray" class="glass hidden"></div>
+  <nav id="cats" class="glass" aria-label="Build menu"></nav>
+</footer>
+
+<div id="photo" class="hidden">
+  <label class="glass">Time of day<input type="range" id="phTime" min="0" max="23.9" step="0.1" aria-label="Time of day in the picture"></label>
+  <div><button class="glass" id="phShot"></button><button class="glass" id="phDone">Done</button></div>
 </div>
-<canvas id="cv"></canvas>
-<div id="hint"></div>
-<div id="pricebar" class="hidden"></div>
-<div id="tools"></div>
-<div id="panel" class="hidden"></div>
-<div id="modal" class="hidden"><div class="box" id="modalBox"></div></div>
-<div id="toasts"></div>
-<script src="js/game.js?v=6"></script>
+<div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="box glass" id="modalBox"></div></div>
+<div id="ask" class="hidden" role="alertdialog" aria-modal="true"><div class="box glass" id="askBox"></div></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<div id="boot"><div class="mark"><i></i><i></i><i></i><i></i></div><h1>Skyward</h1><p id="bootMsg">Raising the skyline…</p></div>
+
+<script src="js/sim.js?v=11"></script>
+<script src="js/models.js?v=11"></script>
+<script src="js/shaders.js?v=11"></script>
+<script src="js/gl.js?v=11"></script>
+<script src="js/audio.js?v=11"></script>
+<script src="js/ui.js?v=11"></script>
+<script src="js/input.js?v=11"></script>
+<script src="js/panel.js?v=11"></script>
+<script src="js/reports.js?v=11"></script>
+<script src="js/menu.js?v=11"></script>
+<script src="js/main.js?v=11"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
 </body>
 </html>

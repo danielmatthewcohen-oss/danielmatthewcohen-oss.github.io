@@ -34,11 +34,22 @@ for (let s = 0; s < seasons; s++) {
   // line calibration: regress margin on strength diff
   let sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0;
   reg.forEach(g => { if (g.line == null) return; const x = g.line, y = g.hs - g.as; sx += x; sy += y; sxx += x * x; sxy += x * y; n++; });
-  const b = (n * sxy - sx * sy) / (n * sxx - sx * sx); console.log('  line slope (want ~1):', b.toFixed(2), ' favorites covered/won:', (reg.filter(g => (g.line > 0) === (g.hs > g.as)).length / reg.length * 100).toFixed(1) + '%');
+  const b = (n * sxy - sx * sy) / (n * sxx - sx * sx); console.log('  line slope (want ~1):', b.toFixed(2), ' favorites covered/won:', (reg.filter(g => (S.lineType === 'spread' ? g.line > 0 : g.line > 0.5) === (g.hs > g.as)).length / reg.length * 100).toFixed(1) + '%');
+  if (S.lineType !== 'spread') { const bins = {}; reg.forEach(g => { const p = g.line, k = Math.min(9, Math.floor(p * 10)); const b = bins[k] || (bins[k] = [0, 0, 0]); b[0]++; b[1] += p; b[2] += g.hs > g.as ? 1 : 0; });
+    console.log('  calib', Object.keys(bins).sort().map(k => { const b = bins[k]; return (b[1] / b[0]).toFixed(2) + '->' + (b[2] / b[0]).toFixed(2) + '(' + b[0] + ')'; }).join(' ')); }
   const order = L.teams.map(t => t.id).sort((a, b) => st[b].pct - st[a].pct);
   console.log('  best', order.slice(0, 4).map(t => L.teams[t].abbr + ' ' + F.recText(st[t])).join(', '), '| worst', order.slice(-3).map(t => L.teams[t].abbr + ' ' + F.recText(st[t])).join(', '));
   const pl = F.allPlayers().filter(p => p.stats[String(L.season)] && p.stats[String(L.season)].gp >= 40).map(p => ({ p, s: p.stats[String(L.season)] }));
   const top = (f, k = 5) => pl.slice().sort((a, b) => f(b.s) - f(a.s)).slice(0, k).map(x => x.p.name + ' ' + f(x.s).toFixed(1)).join(', ');
+  if (S.id === 'nhl') {
+    const sk = pl.filter(x => x.p.pos !== 'G'), gl = F.allPlayers().filter(p => p.pos === 'G' && p.stats[String(L.season)] && p.stats[String(L.season)].gp >= 30).map(p => ({ p, s: p.stats[String(L.season)] }));
+    const tops = (arr, f, k = 5, d = 0) => arr.slice().sort((a, b) => f(b.s) - f(a.s)).slice(0, k).map(x => x.p.name + ' ' + f(x.s).toFixed(d)).join(', ');
+    console.log('  PTS:', tops(sk, s => s.pts), '| G:', tops(sk, s => s.g, 3));
+    console.log('  SV%:', tops(gl, s => s.sv / s.sa, 4, 3), '| W:', tops(gl, s => s.w, 3));
+    const ot = reg.filter(g => g.ot && !g.so).length, so = reg.filter(g => g.so).length;
+    console.log('  OT games ' + (ot / reg.length * 100).toFixed(1) + '%, shootouts ' + (so / reg.length * 100).toFixed(1) + '%, sv% league ' + (tot.sv / tot.sa).toFixed(3) + ', PPG share ' + (tot.ppg / tot.g * 100).toFixed(1) + '%');
+    const pts = L.teams.map(t => st[t.id].pts).sort((a, b) => b - a); console.log('  points max/min', pts[0], pts[pts.length - 1], '| reserves/team', (F.allPlayers().filter(p => p.res).length / 32).toFixed(1));
+  }
   if (S.id === 'nba') { console.log('  PPG:', top(s => s.pts / s.gp)); console.log('  RPG:', top(s => s.reb / s.gp, 3), '| APG:', top(s => s.ast / s.gp, 3)); }
   const h = L.history[L.history.length - 1];
   console.log('  champion', F.teamName(h.champ), '| awards', Object.keys(h.awards).map(k => k + ': ' + (h.awards[k].name || F.teamAbbr(h.awards[k].tid))).join('; '));

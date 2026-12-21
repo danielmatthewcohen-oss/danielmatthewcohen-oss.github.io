@@ -282,7 +282,7 @@
           var a = prev[k].winner, b = prev[k + 1] ? prev[k + 1].winner : null;
           if (b == null) { var se0 = mkSeries(c, r, k / 2, a, null, F.seedOf(a), null, bo); se0.winner = a; se0.bye = true; P.series.push(se0); continue; }
           var sa = F.seedOf(a), sb = F.seedOf(b);
-          var hiT = sa < sb || (sa === sb && st[a].pct >= st[b].pct) ? a : b, loT = hiT === a ? b : a;
+          var hiT = (PO.homeByRecord ? F.sortTeams([a, b], st)[0] === a : sa < sb || (sa === sb && st[a].pct >= st[b].pct)) ? a : b, loT = hiT === a ? b : a;
           P.series.push(mkSeries(c, r, k / 2, hiT, loT, F.seedOf(hiT), F.seedOf(loT), bo));
         }
       });
@@ -397,7 +397,7 @@
     var fin = P.series.filter(function (s) { return s.round === S.playoffs.bestOf.length; })[0];
     if (fin && S.finalsMvp) {
       var tally = {};
-      fin.games.forEach(function (gid) { var b = L.boxes[gid]; if (!b) return; for (var pid in b) if (b[pid].tid === P.champion) tally[pid] = (tally[pid] || 0) + S.perfScore(b[pid]); });
+      (S.finalsMvpAllRounds ? P.series.filter(function (x) { return x.hi === P.champion || x.lo === P.champion; }).reduce(function (a, x) { return a.concat(x.games); }, []) : fin.games).forEach(function (gid) { var b = L.boxes[gid]; if (!b) return; for (var pid in b) if (b[pid].tid === P.champion) tally[pid] = (tally[pid] || 0) + S.perfScore(b[pid]); });
       var bp = Object.keys(tally).sort(function (a, b) { return tally[b] - tally[a]; })[0];
       if (bp) { var fp = L.players[bp]; h.awards.fmvp = { pid: fp.id, tid: P.champion, name: fp.name }; fp.awards.push({ season: L.season, key: 'fmvp', name: S.finalsMvp }); F.news(S.finalsMvp + ': ' + fp.name + ' (' + F.teamAbbr(P.champion) + ')', 'award', P.champion, { pid: fp.id }); }
     }

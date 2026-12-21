@@ -9,7 +9,7 @@
   try { Object.assign(U.settings, JSON.parse(localStorage.getItem('fo:ui') || '{}')); } catch (e) { /* ignore */ }
   function saveUI() { try { localStorage.setItem('fo:ui', JSON.stringify(U.settings)); } catch (e) { /* ignore */ } }
   U.SPORTS = [{ id: 'nfl', name: 'NFL', href: '../' }, { id: 'nba', name: 'NBA', href: '../nba/' }, { id: 'nhl', name: 'NHL', href: '../nhl/' }, { id: 'mlb', name: 'MLB', href: '../mlb/' }, { id: 'soccer', name: 'European soccer', href: '../soccer/' }];
-  U.available = ['nfl', 'nba'];
+  U.available = ['nfl', 'nba', 'nhl'];
 
   // ---------- Render helpers ----------
   function team(tid) { return F.L.teams[tid]; }
@@ -48,8 +48,9 @@
   }
   function contractText(p) { if (!p.contract) return '<span class="dim">-</span>'; return F.money(p.contract.amt) + ' <span class="dim">thru ' + F.seasonLabel(p.contract.exp) + '</span>'; }
   function seasonStats(p, season, po) { return p.stats[po ? season + 'p' : String(season)]; }
-  function statCells(s) { return S().ui.statCols.map(function (c) { return s ? (c.f ? c.f(s) : (s[c.k] || 0)) : ''; }); }
-  function statHead() { return S().ui.statCols.map(function (c) { return { t: c.t, num: true }; }); }
+  function colsFor(p) { var U = S().ui; return U.statColsBy && p ? U.statColsBy[U.statGroup(p)] : U.statCols; }
+  function statCells(s, p) { return colsFor(p).map(function (c) { return s ? (c.f ? c.f(s) : (s[c.k] || 0)) : ''; }); }
+  function statHead(p) { return colsFor(p).map(function (c) { return { t: c.t, num: true }; }); }
 
   // ---------- Top bar ----------
   function phaseText() {
@@ -193,7 +194,7 @@
     var lead = S().ui.dashLeaders, ps = F.allPlayers();
     var rows = lead.map(function (c) {
       var best = null, bv = -1;
-      ps.forEach(function (p) { var s = seasonStats(p, L.season); if (!s || s.gp < Math.max(1, (st[s.tid] ? st[s.tid].gp : 0) * 0.6)) return; var v = c.f(s); if (v > bv) { bv = v; best = p; } });
+      ps.forEach(function (p) { var s = seasonStats(p, L.season); if (!s || s.gp < Math.max(1, (st[s.tid] ? st[s.tid].gp : 0) * (c.minGp != null ? c.minGp : 0.6))) return; if (c.filter && !c.filter(p, s)) return; var v = c.f(s); if (v > bv) { bv = v; best = p; } });
       return best ? [c.t, plink(best), chip(seasonStats(best, L.season).tid), (bv % 1 ? bv.toFixed(c.d == null ? 1 : c.d) : bv)] : [c.t, '-', '', ''];
     });
     h += '<div style="height:16px"></div>' + card(F.seasonLabel(L.season) + ' leaders', table(['', 'Player', 'Team', { t: '', num: true }], rows, { sortable: false }), 'tight');
@@ -258,12 +259,12 @@
   V.standings = function (args) {
     var L = F.L, st = F.standings(), mode = args[0] || 'div', UI = S().ui;
     var h = '<h1>' + E(F.seasonLabel(L.season)) + ' Standings</h1>' + tabs('#/standings/', [['div', 'Division'], ['conf', 'Conference'], ['league', 'League']], mode);
-    var head = ['Team'].concat(UI.standHead.map(function (x) { return { t: x, num: true }; })).concat([{ t: 'GB', num: true }, 'Home', 'Away', 'Conf', 'L10', 'Strk', { t: UI.forLabel || 'PF/G', num: true }, { t: UI.agLabel || 'PA/G', num: true }, { t: 'Diff', num: true }]);
+    var head = ['Team'].concat(UI.standHead.map(function (x) { return { t: x, num: true }; })).concat((UI.noGB ? [] : [{ t: 'GB', num: true }]).concat(['Home']), [ 'Away', 'Conf', 'L10', 'Strk', { t: UI.forLabel || 'PF/G', num: true }, { t: UI.agLabel || 'PA/G', num: true }, { t: 'Diff', num: true }]);
     function rows(tids) {
       var lead = st[tids[0]];
       return tids.map(function (tid, i) {
         var r = st[tid], gb = ((lead.w - r.w) + (r.l - lead.l)) / 2, sd = F.seedOf(tid);
-        return [chip(tid, true) + (S().ui.standMark ? S().ui.standMark(tid, i) : '')].concat(UI.standCols(r)).concat([gb ? gb.toFixed(1) : '-', r.hw + '-' + r.hl, r.aw + '-' + r.al, r.cw + '-' + r.cl,
+        return [chip(tid, true) + (S().ui.standMark ? S().ui.standMark(tid, i) : '')].concat(UI.standCols(r)).concat((UI.noGB ? [] : [gb ? gb.toFixed(1) : '-']).concat([r.hw + '-' + r.hl]), [ r.aw + '-' + r.al, r.cw + '-' + r.cl,
           r.l10.filter(function (x) { return x === 'W'; }).length + '-' + r.l10.filter(function (x) { return x !== 'W'; }).length, r.streak,
           r.gp ? (r.pf / r.gp).toFixed(1) : '-', r.gp ? (r.pa / r.gp).toFixed(1) : '-', (r.pf - r.pa > 0 ? '+' : '') + (r.pf - r.pa)]);
       });
@@ -274,8 +275,9 @@
     confs.forEach(function (c) {
       h += '<div>';
       if (mode === 'conf') {
-        var o = F.sortTeams(F.confTeams(c), st), pos = S().playoffs;
-        h += card(c, table(['#'].concat(head), rows(o).map(function (r, i) { return [(i + 1) + (i < pos.seeds ? '' : pos.playIn && i < pos.seeds + 2 ? '<span class="dim">*</span>' : '')].concat(r); }), { sortable: false }), 'tight');
+        var o = F.sortTeams(F.confTeams(c), st), pos = S().playoffs, fld = pos.field ? pos.field(c, st) : null;
+        h += card(c, table(['#'].concat(head), rows(o).map(function (r, i) { if (fld) return [fld.indexOf(o[i]) >= 0 ? '<b>' + (i + 1) + ' ' + pos.seedLabel(fld.indexOf(o[i]) + 1) + '</b>' : '<span class="dim">' + (i + 1) + '</span>'].concat(r); return [(i + 1) + (i < pos.seeds ? '' : pos.playIn && i < pos.seeds + 2 ? '<span class="dim">*</span>' : '')].concat(r); }), { sortable: false }), 'tight');
+        if (UI.confNote) h += '<p class="dim" style="font-size:12px">' + E(UI.confNote) + '</p>';
         if (pos.playIn) h += '<p class="dim" style="font-size:12px">Seeds 7-10 (* = 9 and 10) go to the play-in tournament.</p>';
       } else {
         var divs = L.teams.filter(function (t) { return t.conf === c; }).map(function (t) { return t.div; }).filter(function (d, i, a) { return a.indexOf(d) === i; });
@@ -318,7 +320,7 @@
     }
     function row(tid, seed, w, won, done) {
       if (tid == null) return '<div class="bk-row tbd"><span class="bk-seed"></span><span class="dim">TBD</span><span></span></div>';
-      return '<div class="bk-row' + (done ? (won ? ' win' : ' lose') : '') + '"><span class="bk-seed">' + (seed || '') + '</span>' + chip(tid, true) + '<span class="bk-score">' + (w != null ? w : '') + '</span></div>';
+      return '<div class="bk-row' + (done ? (won ? ' win' : ' lose') : '') + '"><span class="bk-seed">' + (seed ? (S().playoffs.seedLabel ? S().playoffs.seedLabel(seed) : seed) : '') + '</span>' + chip(tid, true) + '<span class="bk-score">' + (w != null ? w : '') + '</span></div>';
     }
     function box(se) {
       if (!se) return '<div class="bk-game">' + row(null) + row(null) + '</div>';
@@ -380,7 +382,12 @@
           (p.inj ? '<span class="bad">Out ' + F.injText(p.inj.days) + '</span>' : '') + (p.res ? ' <span class="badge">' + E(S().ui.resLabel || 'Reserve') + '</span>' : ''), s ? E(S().statLine(s)) : ''];
       })), 'tight');
     } else if (tab === 'stats') {
-      h += card(F.seasonLabel(L.season), table(['Player', 'Pos'].concat(statHead()), ps.filter(function (p) { return seasonStats(p, L.season); }).map(function (p) { return [plink(p), p.pos].concat(statCells(seasonStats(p, L.season))); }), { tall: true }), 'tight');
+      var UIs = S().ui, groups = UIs.statColsBy ? Object.keys(UIs.statColsBy) : [null];
+      groups.forEach(function (gk, gi) {
+        var gp = ps.filter(function (p) { return seasonStats(p, L.season) && (gk == null || UIs.statGroup(p) === gk); });
+        if (!gp.length && gk != null) return;
+        h += (gi ? '<div style="height:16px"></div>' : '') + card(F.seasonLabel(L.season) + (gk != null ? ' · ' + (UIs.statGroupNames[gk] || gk) : ''), table(['Player', 'Pos'].concat(statHead(gp[0])), gp.map(function (p) { return [plink(p), p.pos].concat(statCells(seasonStats(p, L.season), p)); }), { tall: true }), 'tight');
+      });
     } else if (tab === 'schedule') {
       var gs = L.schedule.filter(function (g) { return g.home === tid || g.away === tid; });
       h += card('', table(['Date', 'Opponent', 'Line', 'Result'], gs.map(function (g) {
@@ -427,9 +434,9 @@
     h += '</div></div><div style="height:16px"></div>';
     var keys = Object.keys(p.stats).filter(function (k) { return !/p$/.test(k); }).sort();
     var car = F.careerTotals(p);
-    h += card('Regular season', table(['Season', 'Team'].concat(statHead()), keys.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(+k), chip(s.tid)].concat(statCells(s)); }).concat(keys.length ? [['<b>Career</b>', ''].concat(statCells(car))] : []), { sortable: false }), 'tight');
+    h += card('Regular season', table(['Season', 'Team'].concat(statHead(p)), keys.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(+k), chip(s.tid)].concat(statCells(s, p)); }).concat(keys.length ? [['<b>Career</b>', ''].concat(statCells(car, p))] : []), { sortable: false }), 'tight');
     var pk = Object.keys(p.stats).filter(function (k) { return /p$/.test(k); }).sort();
-    if (pk.length) h += '<div style="height:16px"></div>' + card('Playoffs', table(['Season', 'Team'].concat(statHead()), pk.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s)); }), { sortable: false }), 'tight');
+    if (pk.length) h += '<div style="height:16px"></div>' + card('Playoffs', table(['Season', 'Team'].concat(statHead(p)), pk.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
     return h;
   };
 

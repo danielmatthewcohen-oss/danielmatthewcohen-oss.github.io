@@ -50,7 +50,7 @@
   F.capScale = function (season) { var C = F.S.cap; return Math.pow(1 + (C.growth || 0), (season || F.L.season) - F.S.startSeason); };
   F.capValue = function (key, season) { var v = F.S.cap[key]; return v == null ? null : v * F.capScale(season); };
   F.minSalary = function (p) { return F.S.cap.min * F.capScale() * (p && p.yrs >= 7 ? 1.4 : p && p.yrs >= 3 ? 1.15 : 1); };
-  F.capHit = function (p, season) { season = season || F.L.season; return p.contract && p.contract.exp >= season ? p.contract.amt : 0; };
+  F.capHit = function (p, season) { season = season || F.L.season; if (p.res && F.S.cap.resFree && (!p.contract || p.contract.amt <= F.S.cap.resFree * F.capScale(season))) return 0; return p.contract && p.contract.exp >= season ? p.contract.amt : 0; };
   F.payroll = function (tid, season) {
     season = season || F.L.season;
     var s = F.sum(F.roster(tid), function (p) { return F.capHit(p, season); });

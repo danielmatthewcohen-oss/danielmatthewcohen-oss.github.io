@@ -33,7 +33,8 @@ Stories stick to what happened in your league. Quotes are invented, and each sto
 Use the sport menu at the top of the sidebar to switch leagues. Each sport keeps its own saves.
 
 - **NBA** (`nba/`): it starts at the 2026 NBA Draft, with rosters as of the 2025-26 season and the real 2026 draft class. The simulated lottery sets the top picks. After the draft come re-signing, free agency (soft cap, luxury tax and aprons), an 82-game season, the play-in and best-of-seven playoffs. Awards are MVP, DPOY, ROY, Sixth Man, MIP, Coach of the Year and All-NBA. Games are simulated possession by possession, with full box scores.
-- NHL, MLB and European soccer are on the way. They share the engine in `core/`, and each sport's rules live in `sports/`.
+- **NHL** (`nhl/`): it starts at the 2026 NHL Draft, with rosters as of the 2025-26 season and the top of the real 2026 draft class. The draft has seven rounds. Unsigned picks wait on a reserve list until they are ready. The lottery uses NHL odds. Free agency runs under a hard cap. Then come an 82-game season with overtime and shootouts, and divisional playoffs with wild cards. Awards are the Hart, Art Ross, Rocket Richard, Vezina, Norris, Calder, Selke, Jack Adams, the Conn Smythe and the All-Star teams. Games are simulated minute by minute, with lines, power plays and goalies.
+- MLB and European soccer are on the way. They share the engine in `core/`, and each sport's rules live in `sports/`.
 
 The Newsroom (Claude storylines) is NFL-only for now.
 

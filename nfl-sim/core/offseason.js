@@ -176,6 +176,7 @@
   // ---------- Contracts ----------
   F.contractYears = function (p) {
     var age = F.age(p), S = F.S;
+    if (S.contractYears) return S.contractYears(p);
     var y = age <= 24 ? F.randInt(3, 5) : age <= 28 ? F.randInt(2, 5) : age <= 31 ? F.randInt(1, 3) : 1;
     if (p.ovr < S.replOvr + 3) y = Math.min(y, 2);
     return Math.min(y, S.maxYears || 5);
@@ -198,9 +199,23 @@
   F.processResign = function () {
     var L = F.L, S = F.S;
     L.teams.forEach(function (t) {
+      if (S.control) F.roster(t.id).forEach(function (p) { if (p.ir) { p.ir = false; p.res = false; } else if (p.res && p.contract && p.contract.exp < L.season) p.contract = null; });
       var exp = F.roster(t.id).filter(function (p) { return p.contract && p.contract.exp < L.season && !p.res; }).sort(function (a, b) { return F.tradeValue(b) - F.tradeValue(a); });
       exp.forEach(function (p) {
         var age = F.age(p), ask = F.askFor(p);
+        var ctl = S.control ? S.control(p) : null;
+        if (ctl) {
+          // Still under team control: tender a pre-arbitration or arbitration contract, or non-tender him
+          var keep = ctl.how === 'pre-arbitration' ? (p.ovr >= S.replOvr - 2 || p.pot >= S.replOvr + 6) : (p.ovr >= S.replOvr + 3 && (ctl.amt <= 6 * F.capScale() || F.canAfford(t.id, ctl.amt, p, 'bird')));
+          if (keep) {
+            F.sign(p, t.id, ctl.amt, 1, ctl.how);
+            if (ctl.how === 'arbitration' && p.ovr >= S.newsOvr) F.news(F.teamName(t.id) + ' settle with ' + F.pdesc(p) + ' in arbitration: ' + F.money(ctl.amt), 'resign', t.id, { pid: p.id });
+          } else {
+            F.setTeam(p, -1); p.contract = null; p.lastTid = t.id; p.ask = F.askFor(p);
+            p.history.push({ season: L.season, tid: -1, how: 'non-tendered' });
+          }
+          return;
+        }
         var rank = F.active(t.id).filter(function (x) { return x !== p && x.ovr > p.ovr && !(x.contract && x.contract.exp < L.season); }).length + 1;
         var want = rank <= (S.rotation || 9) + 1 && p.ovr >= S.replOvr + 2;
         if (t.strategy === 'rebuild' && age >= 30) want = want && F.chance(0.35);
@@ -296,6 +311,7 @@
   F.rosterCheck = function () {
     var S = F.S;
     F.L.teams.forEach(function (t) {
+      if (S.manageRoster) { S.manageRoster(t.id); return; }
       var healthy = F.active(t.id).filter(function (p) { return !p.inj; });
       if (healthy.length >= (S.minHealthy || S.rosterMin - 2)) return;
       if (S.promote && S.promote(t.id)) return;

@@ -50,6 +50,16 @@ for (let s = 0; s < seasons; s++) {
     console.log('  OT games ' + (ot / reg.length * 100).toFixed(1) + '%, shootouts ' + (so / reg.length * 100).toFixed(1) + '%, sv% league ' + (tot.sv / tot.sa).toFixed(3) + ', PPG share ' + (tot.ppg / tot.g * 100).toFixed(1) + '%');
     const pts = L.teams.map(t => st[t.id].pts).sort((a, b) => b - a); console.log('  points max/min', pts[0], pts[pts.length - 1], '| reserves/team', (F.allPlayers().filter(p => p.res).length / 32).toFixed(1));
   }
+  if (S.id === 'mlb') {
+    const T = tot, PA = T.pa, AB = T.ab, H = T.h, avg = H / AB, obp = (H + T.bb + T.hbp) / (AB + T.bb + T.hbp + T.sf), slg = (H + T.d + 2 * T.t + 3 * T.hr) / AB;
+    console.log(`  slash ${avg.toFixed(3)}/${obp.toFixed(3)}/${slg.toFixed(3)} | R ${(T.r / tg).toFixed(2)} H ${(H / tg).toFixed(2)} HR ${(T.hr / tg).toFixed(2)} K% ${(T.so / PA * 100).toFixed(1)} BB% ${(T.bb / PA * 100).toFixed(1)} SB ${(T.sb / tg).toFixed(2)} CS ${(T.cs / tg).toFixed(2)} | ERA ${(T.er * 27 / T.outs).toFixed(2)} unearned ${((T.pr - T.er) / T.pr * 100).toFixed(1)}% | NP/g ${(T.np / tg).toFixed(0)}`);
+    const hit = pl.filter(x => x.s.pa >= 502), pit = F.allPlayers().map(p => ({ p, s: p.stats[String(L.season)] })).filter(x => x.s && x.s.outs >= 486);
+    const tops = (arr, f, k = 5, d = 0) => arr.slice().sort((a, b) => f(b.s) - f(a.s)).slice(0, k).map(x => x.p.name + ' ' + f(x.s).toFixed(d)).join(', ');
+    console.log('  AVG:', tops(hit, s => s.h / s.ab, 3, 3), '| HR:', tops(pl, s => s.hr || 0, 4), '| SB:', tops(pl, s => s.sb || 0, 3));
+    console.log('  ERA:', tops(pit, s => -s.er * 27 / s.outs, 4, 2), '| K:', tops(pit, s => s.pk, 3), '| W:', tops(pit, s => s.w, 3), '| SV:', tops(F.allPlayers().map(p => ({ p, s: p.stats[String(L.season)] })).filter(x => x.s), s => s.sv || 0, 3));
+    const qual = pit.length, gs = F.allPlayers().map(p => p.stats[String(L.season)]).filter(s => s && s.gs >= 25).length;
+    console.log('  qualified hitters', hit.length, 'pitchers', qual, '| 25+ GS', gs, '| xtra inn ' + (reg.filter(g => g.ot).length / reg.length * 100).toFixed(1) + '% | IP/GS', (F.allPlayers().reduce((a, p) => { const s = p.stats[String(L.season)]; return s && s.gs ? [a[0] + 0, a[1]] : a; }, [0, 0]), ''), '| W range', Math.max(...L.teams.map(t => st[t.id].w)), Math.min(...L.teams.map(t => st[t.id].w)), '| minors/team', (F.allPlayers().filter(p => p.res && p.tid >= 0).length / 30).toFixed(1));
+  }
   if (S.id === 'nba') { console.log('  PPG:', top(s => s.pts / s.gp)); console.log('  RPG:', top(s => s.reb / s.gp, 3), '| APG:', top(s => s.ast / s.gp, 3)); }
   const h = L.history[L.history.length - 1];
   console.log('  champion', F.teamName(h.champ), '| awards', Object.keys(h.awards).map(k => k + ': ' + (h.awards[k].name || F.teamAbbr(h.awards[k].tid))).join('; '));

@@ -19,10 +19,11 @@
   /* Puts answer boxes for every part of p into host. get() reads them, mark() colors them, lock() freezes them. */
   MO.answers = function (host, p, opt = {}) {
     const base = 'a' + (++uid);
-    host.innerHTML = p.a.map((a, i) => { const id = base + '-' + i; return `<div class="part" data-i="${i}">${a.k === 'num' ? numBox(a, id, opt, p.a.length === 1) : a.k === 'mc' ? mcBox(a, id) : a.k === 'dir' ? dirBox(a) : a.k === 'fbd' ? fbdBox() : a.k === 'bal' ? balBox(a, id) : txtBox(a, id)}<p class="part-say" hidden></p></div>`; }).join('');
+    host.innerHTML = p.a.map((a, i) => { const id = base + '-' + i; return `<div class="part" data-i="${i}">${MO.boxes && MO.kinds[a.k] ? MO.boxes.html(a, id, p.a.length === 1) : a.k === 'num' ? numBox(a, id, opt, p.a.length === 1) : a.k === 'mc' ? mcBox(a, id) : a.k === 'dir' ? dirBox(a) : a.k === 'fbd' ? fbdBox() : a.k === 'bal' ? balBox(a, id) : txtBox(a, id)}<p class="part-say" hidden></p></div>`; }).join('');
     const parts = [...host.querySelectorAll('.part')], val = p.a.map(() => ({})), changed = i => { parts[i].classList.remove('right', 'wrong', 'nudge'); const s = parts[i].querySelector('.part-say'); s.hidden = true; if (opt.onChange) opt.onChange(); };
     parts.forEach((el, i) => {
       const a = p.a[i];
+      if (MO.boxes && MO.kinds[a.k]) { MO.boxes.wire(a, el, v => { val[i] = v; changed(i); }); return; }
       if (a.k === 'num') {
         const n = el.querySelector('.n'), u = el.querySelector('.u'); let last = n; const chips = () => el.querySelectorAll('[data-unit]').forEach(b => b.setAttribute('aria-pressed', String(!!u && u.value.trim() !== '' && MO.pu(u.value.trim()) === MO.pu(b.dataset.unit))));
         const sync = () => { val[i] = { n: n.value, u: u ? u.value : '' }; chips(); changed(i); }; el.addEventListener('input', sync); [n, u].forEach(x => x && x.addEventListener('focus', () => { last = x; }));
@@ -48,8 +49,8 @@
     return {
       get: () => val.map(v => Object.assign({}, v)),
       mark(res) { res.parts.forEach((r, i) => { const el = parts[i], s = el.querySelector('.part-say'); el.classList.remove('right', 'wrong', 'nudge'); s.hidden = true; if (!r) return; el.classList.add(r.ok ? 'right' : r.nudge ? 'nudge' : 'wrong'); if (parts.length > 1) { s.innerHTML = r.ok ? 'Right.' : MO.t(r.say || 'Not yet.'); s.hidden = false; } }); },
-      lock() { parts.forEach(el => { el.classList.add('locked'); el.querySelectorAll('input,button').forEach(x => { x.disabled = true; }); const d = el.querySelector('.dial'); if (d) d.setAttribute('tabindex', '-1'); }); },
-      focus() { const x = host.querySelector('input,.dial,button'); if (x) x.focus({ preventScroll: true }); }
+      lock() { parts.forEach(el => { el.classList.add('locked'); el.querySelectorAll('input,button').forEach(x => { x.disabled = true; }); el.querySelectorAll('.dial,.gp').forEach(d => d.setAttribute('tabindex', '-1')); }); },
+      focus() { const x = host.querySelector('input,.dial,.gp,button'); if (x) x.focus({ preventScroll: true }); }
     };
   };
 

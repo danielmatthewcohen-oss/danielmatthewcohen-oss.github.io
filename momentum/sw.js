@@ -2,7 +2,7 @@
    Online: every file is checked with the server on each visit, so the newest version always opens.
    Offline, or on a connection too slow to answer in 4 seconds: the copy saved on this device opens instead.
    The list of files is read from index.html itself, so nothing here needs editing when a file is added. */
-const CACHE = 'momentum-v1';
+const CACHE = 'momentum-v2';
 const BASE = self.registration.scope;                       // https://…/momentum/
 const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const mine = url => url.href.startsWith(BASE);

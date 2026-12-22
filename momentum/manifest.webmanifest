@@ -1,7 +1,7 @@
 {
   "name": "Momentum",
   "short_name": "Momentum",
-  "description": "Physics and chemistry you figure out before you’re told.",
+  "description": "Science and math you figure out before you’re told.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

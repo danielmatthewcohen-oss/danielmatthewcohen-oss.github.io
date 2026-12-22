@@ -54,8 +54,8 @@
   MO.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   MO.plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 
-  /* ---------- a small equation language: frac{a}{b}, sqrt{x}, v_0, x^2 ---------- */
-  const UPRIGHT = new Set('sin cos tan net max min top mol PE KE total new old if and or so then is the of for with left right up down in out per part whole mass moles volume before after heat gained lost avg percent yield actual theoretical protons neutrons electrons charge density distance time speed slope rise run area each'.split(' '));
+  /* ---------- a small equation language: frac{a}{b}, sqrt{x}, v_0, x^2, lim{x→2}, int{0}{3} ---------- */
+  const UPRIGHT = new Set('sin cos tan net max min top mol PE KE total new old if and or so then is the of for with left right up down in out per part whole mass moles volume before after heat gained lost avg percent yield actual theoretical protons neutrons electrons charge density distance time speed slope rise run area each ln log lim base height adjacent opposite hypotenuse circumference radius diameter mean median outcomes favorable length width original amount rate years number small big perimeter arc sector angle side'.split(' '));
   MO.eq = function (s) {
     let i = 0;
     const braced = () => { while (s[i] === ' ') i++; if (s[i] === '{') { i++; const r = run('}'); i++; return r; } return atom(true); };
@@ -63,6 +63,8 @@
     function atom(sub) {
       if (s.startsWith('frac{', i)) { i += 4; const a = braced(), b = braced(); return `<span class="fr"><span>${a}</span><span>${b}</span></span>`; }
       if (s.startsWith('sqrt{', i)) { i += 4; return `<span class="rt">√<span>${braced()}</span></span>`; }
+      if (s.startsWith('lim{', i)) { i += 3; return `<span class="lm"><span>lim</span><span>${braced()}</span></span>`; }
+      if (s.startsWith('int{', i)) { i += 3; const a = braced(), b = braced(); return `<span class="ig">∫<span><span>${b}</span><span>${a}</span></span></span>`; }
       const c = s[i];
       if (c === '_' || c === '^') { i++; const t = c === '_' ? 'sub' : 'sup'; return `<${t}>${braced()}</${t}>`; }
       if (c === '<') { // finished HTML, such as a number with its unit, passes straight through

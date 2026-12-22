@@ -4,7 +4,11 @@
   'use strict';
   const MO = root.MO = root.MO || {};
   MO.units = []; MO.topics = []; MO.byId = {};
-  MO.unit = u => { MO.units.push(Object.assign(u, { topics: [] })); return u; };
+  MO.unit = u => { MO.units.push(Object.assign({ subject: 'science' }, u, { topics: [] })); return u; };
+  MO.SUBJECTS = [['science', 'Science'], ['math', 'Math']];
+  MO.unitsOf = s => MO.units.filter(u => u.subject === s);
+  MO.unitFor = id => MO.units.find(u => u.id === MO.byId[id].unit);
+  MO.subjectOf = id => MO.unitFor(id).subject;
   MO.topic = t => { MO.topics.push(t); MO.byId[t.id] = t; MO.units.find(u => u.id === t.unit).topics.push(t); return t; };
   MO.CONTENT = 1; // raise when a generator changes in a way that breaks old seeds
 
@@ -34,6 +38,7 @@
   const angleGap = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
   MO.near = near; MO.angleGap = angleGap;
   const ok = say => ({ ok: true, say }), nudge = (say, tag) => ({ ok: false, nudge: true, say, tag }), miss = (say, tag) => ({ ok: false, say, tag }), empty = say => ({ ok: false, nudge: true, blank: true, say });
+  MO.say = { ok, nudge, miss, empty };
 
   /* ---------- reading one answer box ---------- */
   function checkNum(a, r, p, i, opt) {
@@ -147,6 +152,7 @@
 
   MO.checkPart = function (p, i, r, opt) {
     const a = p.a[i]; opt = opt || {};
+    if (MO.kinds && MO.kinds[a.k]) return MO.kinds[a.k].check(a, r || {}, p, i); // the math kinds live in algebra.js
     if (a.k === 'num') return checkNum(a, r || {}, p, i, opt);
     if (a.k === 'mc') { const o = r && r.o != null && a.o[r.o]; return !o ? empty('Choose an answer first.') : o.ok ? ok(o.why) : miss(o.why, o.tag); }
     if (a.k === 'dir') return checkDir(a, r);
@@ -170,6 +176,7 @@
 
   /* ---------- the model answer, as a response and as words ---------- */
   MO.key = p => p.a.map(a => {
+    if (MO.kinds && MO.kinds[a.k]) return MO.kinds[a.k].key(a);
     if (a.k === 'num') return { n: a.form === 'sci' ? a.v.toExponential(a.dig == null ? 2 : a.dig) : a.sf ? MO.fixSF(a.v, a.sf) : String(a.v), u: a.u || '' };
     if (a.k === 'mc') return { o: a.o.findIndex(o => o.ok) };
     if (a.k === 'dir') return { d: a.d === null ? 'none' : a.d };
@@ -181,6 +188,7 @@
   const compass = d => (DIRS[Math.round(((d % 360) + 360) % 360)] || Math.round(((d % 360) + 360) % 360) + '° from the +x axis');
   MO.sayPart = function (a, r) { // how a response reads in a sentence (HTML)
     if (!r) return '(blank)';
+    if (MO.kinds && MO.kinds[a.k]) return MO.kinds[a.k].say(a, r);
     if (a.k === 'num') return MO.esc(r.n || '(blank)') + (r.u ? ' <span class="u">' + MO.esc(MO.pu(r.u)) + '</span>' : '');
     if (a.k === 'mc') return a.o[r.o] ? MO.t(a.o[r.o].pic ? a.o[r.o].name : a.o[r.o].h) : '(blank)';
     if (a.k === 'dir') return r.d === 'none' ? 'no direction' : r.d == null ? '(blank)' : compass(r.d);
@@ -190,6 +198,7 @@
   };
   MO.sayKey = p => p.a.map(a => {
     const lead = a.label && p.a.length > 1 ? MO.t(a.label) + ' ' : '';
+    if (MO.kinds && MO.kinds[a.k]) return lead + MO.kinds[a.k].sayKey(a);
     if (a.k === 'num') return lead + (a.whole ? MO.g(a.v) : a.show ? a.show : a.sf ? MO.t(a.show || MO.fixSF(a.v, a.sf).replace(/\.$/, '.')) + (a.u ? ' ' + MO.pu(a.u) : '') : a.form === 'sci' ? MO.sci(a.v, a.dig == null ? 3 : a.dig + 1) + (a.u ? ' ' + MO.pu(a.u) : '') : a.exact ? MO.q(a.v, a.u) : a.dp ? a.v.toFixed(a.dp) + ' ' + MO.pu(a.u) : MO.r(a.v, a.u));
     return lead + MO.sayPart(a, MO.key({ a: [a] })[0]);
   }).join(', ');

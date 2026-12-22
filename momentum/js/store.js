@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const MO = root.MO, KEY = 'momentum.v1', DAY = 864e5;
-  const fresh = () => ({ v: 1, name: '', opt: { fillUnits: false, theme: '' }, t: {}, slips: [], flags: [], days: {}, sets: [], roster: '', size: 3, last: null, seen: false });
+  const fresh = () => ({ v: 1, name: '', opt: { fillUnits: false, theme: '', subject: '' }, t: {}, slips: [], flags: [], days: {}, sets: [], roster: '', size: 3, last: null, lastOf: {}, seen: false });
   const mem = {}, ls = { get(k) { try { return root.localStorage.getItem(k); } catch (e) { return mem[k] || null; } }, set(k, v) { mem[k] = v; try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { delete mem[k]; try { root.localStorage.removeItem(k); } catch (e) { /* blocked */ } } };
   const db = MO.db = { data: fresh(), ok: true };
   db.load = () => { try { const d = JSON.parse(ls.get(KEY)); if (d && d.v === 1) db.data = Object.assign(fresh(), d, { opt: Object.assign(fresh().opt, d.opt) }); } catch (e) { db.data = fresh(); } return db.data; };
@@ -65,7 +65,7 @@
   // A brief can come from anyone's link, so every field is checked before it is used.
   const str = (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), int = (x, lo, hi) => (Number.isFinite(+x) ? Math.max(lo, Math.min(hi, Math.round(+x))) : lo);
   const FORCES = ['Gravity', 'Normal force', 'Applied push', 'Friction', 'Tension', 'Air resistance', 'Push of motion'];
-  const cleanResp = r => (Array.isArray(r) ? r.slice(0, 6).map(x => { const o = {}; if (!x || typeof x !== 'object') return o; if (x.n != null) o.n = str(String(x.n), 40); if (x.u != null) o.u = str(String(x.u), 24); if (x.o != null) o.o = int(x.o, 0, 9); if (x.d != null) o.d = x.d === 'none' ? 'none' : int(x.d, -360, 720); if (Array.isArray(x.c)) o.c = x.c.slice(0, 6).map(c => int(c, 0, 99)); if (x.s != null) o.s = str(String(x.s), 40); if (x.f && typeof x.f === 'object') { o.f = {}; FORCES.forEach(k => { if (x.f[k] != null) o.f[k] = int(x.f[k], 0, 360); }); } return o; }) : null);
+  const cleanResp = r => (Array.isArray(r) ? r.slice(0, 6).map(x => { const o = {}; if (!x || typeof x !== 'object') return o; if (x.n != null) o.n = str(String(x.n), 40); if (x.u != null) o.u = str(String(x.u), 24); if (x.o != null) o.o = int(x.o, 0, 9); if (x.d != null) o.d = x.d === 'none' ? 'none' : int(x.d, -360, 720); if (Array.isArray(x.c)) o.c = x.c.slice(0, 6).map(c => int(c, 0, 99)); if (x.s != null) o.s = str(String(x.s), 80); if (Array.isArray(x.g)) o.g = x.g.slice(0, 2).map(p => [0, 1].map(k => int(Array.isArray(p) ? p[k] : 0, -20, 20))); if (x.f && typeof x.f === 'object') { o.f = {}; FORCES.forEach(k => { if (x.f[k] != null) o.f[k] = int(x.f[k], 0, 360); }); } return o; }) : null);
   MO.readBrief = function (b) {
     if (!b || b.v !== 1 || !Array.isArray(b.t)) throw new Error('not a brief');
     const item = x => (x && MO.byId[x.t] && MO.byId[x.t].slices[x.l] && Number.isFinite(x.s) ? { t: x.t, l: x.l, s: x.s, r: cleanResp(x.r), a: int(x.a, 0, 1e9) * 6e4, g: MO.tags[x.g] ? x.g : '', w: str(x.w, 300) } : null), items = l => (Array.isArray(l) ? l.slice(0, 20).map(item).filter(Boolean) : []);

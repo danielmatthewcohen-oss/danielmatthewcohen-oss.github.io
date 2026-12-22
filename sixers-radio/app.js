@@ -165,7 +165,8 @@
     const at = plays.length ? gameAt(plays, player.stationNow() - RadioPlayer.LEAD - i.target + (i.drift || 0) - S.radioLag) : null;
     if (!at) { $('whereClock').textContent = '…'; $('wherePlay').textContent = 'Finding the spot in the game'; return; }
     const over = at.clock < 0.5 && /^end of/i.test(at.text);
-    const label = over ? (at.q === 2 ? 'Halftime' : 'End ' + quarterName(at.q)) : `${quarterName(at.q)} ${clockText(at.clock)}`;
+    text('whereHint', at.sure ? 'Your TV’s clock should match. More time left on TV means the radio is early. Less means it’s late.' : 'The ~ means this is a guess until the play-by-play catches up, usually within half a minute.');
+    const label = over ? (at.q === 2 ? 'Halftime' : 'End ' + quarterName(at.q)) : `${at.sure ? '' : '~'}${quarterName(at.q)} ${clockText(at.clock)}`;
     if ($('whereClock').textContent !== label) $('whereClock').textContent = label;
     if ($('wherePlay').textContent !== at.text) $('wherePlay').textContent = at.text;
   }

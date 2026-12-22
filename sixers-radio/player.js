@@ -1,16 +1,19 @@
 // Time-shifted live radio player.
 //
-// The station's browser feed is HLS: a playlist of 10-second raw AAC (ADTS) files. Safari
-// cannot buffer raw AAC in a way we can seek, so each AAC frame is repackaged here into fragmented MP4, which every
-// browser's streaming player accepts. Playback then sits a chosen number of
-// seconds behind the newest audio received (the "live edge").
+// The station's browser feed is HLS: a playlist of 10-second raw AAC (ADTS) files, stamped
+// with the time they were made. Safari cannot buffer raw AAC in a way we can seek, so each
+// AAC frame is repackaged here into fragmented MP4, which every browser's streaming player
+// accepts. Playback sits a chosen number of seconds behind the station's clock.
+//
+// Once playing, the sound is left alone. Safari restarts it on every jump or speed change,
+// so constant small corrections make it stutter.
 (() => {
   'use strict';
 
-  const MIN_DELAY = 2;      // seconds of cushion so playback never runs dry
-  const LEAD = 12;          // audio arrives in 10 s pieces, so "live" is this far behind the newest arrival
+  const LEAD = 15.5;        // audio arrives in 10 s pieces, so this far behind the station's clock counts as "no delay"
+  const MIN_DELAY = 0;
   const KEEP = 360;         // seconds of audio kept in memory
-  const MAX_DELAY = KEEP - 15;
+  const MAX_DELAY = KEEP - 40;
   const TAIL = 4096;        // bytes remembered to splice reconnects together
   const RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
 
@@ -142,13 +145,19 @@
       this.message = '';
       this.session = 0;
       this.restarts = [];
+      this.skew = 0;              // this device's clock minus the station's, when clearly wrong
+      this.comp = 0;              // how long this browser takes to resume after a jump
+      this.stats = { waits: 0, jumps: 0, rejoins: 0, restarts: 0 };
       this.clear();
       audio.addEventListener('pause', () => {
         // Paused from the lock screen, by a call, or by unplugged headphones: keep buffering.
         if (this.state === 'playing' && now() - this.ownPause > 1) { this.wantPlay = false; this.setState('ready'); }
       });
+      audio.addEventListener('waiting', () => {
+        if (this.state === 'playing' && now() - this.jumpAt > 2) { this.stats.waits++; this.waitAt = now(); }
+      });
       audio.addEventListener('error', () => { if (this.state !== 'idle' && audio.error) this.recover('Playback error ' + audio.error.code); });
-      setInterval(() => this.tick(), 200);
+      setInterval(() => this.tick(), 250);
     }
     static get MediaSourceClass() { return window.ManagedMediaSource || window.MediaSource || null; }
     static supported() {
@@ -158,8 +167,9 @@
     clear() {
       this.ms = null; this.sb = null; this.reader = new FrameReader();
       this.frames = []; this.fedTicks = 0; this.queuedTick = 0; this.seq = 1; this.initSent = false;
-      this.samples = []; this.tail = null; this.splicing = false; this.pending = [];
-      this.lastData = 0; this.holdLeft = 0; this.ownPause = -10; this.retry = 0; this.bytes = 0;
+      this.marks = []; this.ads = []; this.tail = null; this.lastEnd = null;
+      this.holdLeft = 0; this.ownPause = -10; this.retry = 0;
+      this.jumpAt = -10; this.waitAt = -10; this.checked = false; this.fixes = [];
     }
     setState(s) { if (s !== this.state) { this.state = s; this.dispatchEvent(new Event('change')); } }
     setNet(s) { if (s !== this.net) { this.net = s; this.dispatchEvent(new Event('change')); } }
@@ -205,6 +215,7 @@
     recover(why) {
       const t = now();
       this.restarts = this.restarts.filter(x => t - x < 60); this.restarts.push(t);
+      this.stats.restarts++;
       const urls = this.urls, want = this.wantPlay;
       console.warn('[radio] restarting:', why);
       this.close();
@@ -213,70 +224,112 @@
       setTimeout(() => { if (this.state === 'idle') this.open(urls); }, 800);
     }
 
+    // ---------- receiving ----------
     async connect(my) {
       this.abort = new AbortController();
-      this.setNet(this.tail ? 'reconnecting' : 'connecting');
-      try {
-        const signal = this.abort.signal, url = this.urls[this.retry % this.urls.length];
-        const get = async u => {
-          const res = await fetch(u, { signal, cache: 'no-store' });
-          if (!res.ok) throw new Error('Station answered ' + res.status);
-          return res;
-        };
-        const lines = async u => (await (await get(u)).text()).split(/\r?\n/).filter(Boolean);
-        const list = new URL((await lines(url)).find(l => l[0] !== '#'), url).href;
-        if (this.tail && this.tail.length >= 1024) { this.splicing = true; this.spliceStart = now(); this.pending = []; }
-        let next = -1, fresh = now();
-        for (;;) {
-          const pl = await lines(list);
-          const tag = pl.find(l => l.startsWith('#EXT-X-MEDIA-SEQUENCE:'));
-          let n = tag ? parseInt(tag.split(':')[1], 10) : 0;
-          for (const file of pl.filter(l => l[0] !== '#')) {
-            if (n >= next) {
-              const piece = new Uint8Array(await (await get(new URL(file, list).href)).arrayBuffer());
-              if (my !== this.session) return;
-              next = n + 1; fresh = now(); this.retry = 0;
-              this.setNet('live');
-              this.receive(stripTag(piece));
-            }
-            n++;
+      const signal = this.abort.signal, url = this.urls[Math.floor(this.retry / 2) % this.urls.length];
+      this.setNet(this.lastEnd ? 'reconnecting' : 'connecting');
+      const rest = ms => new Promise(r => setTimeout(r, ms));
+      const get = async u => {
+        for (let tries = 1; ; tries++) {
+          try {
+            const res = await fetch(u, { signal, cache: 'no-store' });
+            if (res.ok) return res;
+            const err = new Error('Station answered ' + res.status);
+            err.final = res.status < 500; // the session is over: start a new one
+            throw err;
+          } catch (err) {
+            if (err.final || tries >= 3 || my !== this.session || signal.aborted) throw err;
+            await rest(600);
           }
-          if (now() - fresh > 30) throw new Error('Station stopped sending audio');
-          await new Promise(r => setTimeout(r, 1000));
+        }
+      };
+      const lines = async u => (await (await get(u)).text()).split(/\r?\n/).filter(Boolean);
+      try {
+        const list = new URL((await lines(url)).find(l => l[0] !== '#'), url).href;
+        const rejoining = !!this.lastEnd;
+        let next = -1, clock = null, newest = now(), length = 10;
+        for (;;) {
+          const first = next < 0, opening = [];
+          let n = 0, dur = 10, title = '', stamp = null;
+          for (const l of await lines(list)) {
+            if (l.startsWith('#EXT-X-MEDIA-SEQUENCE:')) n = parseInt(l.split(':')[1], 10);
+            else if (l.startsWith('#EXT-X-PROGRAM-DATE-TIME:')) stamp = Date.parse(l.slice(25)) / 1000;
+            else if (l.startsWith('#EXTINF:')) { dur = parseFloat(l.slice(8)); title = l.slice(l.indexOf(',') + 1); }
+            else if (l[0] !== '#') {
+              if (n >= next) {
+                // Only the first playlist carries a time stamp; after that, count forward from it.
+                if (clock == null) clock = stamp || this.stationNow() - 45;
+                else if (n > next) clock += (n - next) * dur;
+                const bytes = stripTag(new Uint8Array(await (await get(new URL(l, list).href)).arrayBuffer()));
+                if (my !== this.session) return;
+                const piece = { bytes, at: clock, dur, ad: /^advert/i.test(title) };
+                clock += dur; next = n + 1; length = dur; newest = now();
+                if (first && rejoining) opening.push(piece);
+                else { if (!first) this.checkClock(clock); this.receive(piece); }
+              }
+              n++;
+            }
+          }
+          if (opening.length) this.rejoin(opening);
+          if (first && !rejoining && clock != null) this.checkClock(clock, true);
+          this.setNet('live');
+          this.retry = 0;
+          if (now() - newest > 40) throw new Error('Station stopped sending audio');
+          // Ask again when the next piece is due, not constantly.
+          await rest(Math.max(900, (newest + length - 0.6 - now()) * 1000));
           if (my !== this.session) return;
         }
       } catch (err) {
         if (my !== this.session) return;
         this.setNet('reconnecting');
-        const wait = Math.min(8, 2 ** this.retry++);
+        const wait = Math.min(8, 2 ** this.retry++ / 2);
         this.reconnectTimer = setTimeout(() => { if (my === this.session) this.connect(my); }, wait * 1000);
       }
     }
 
-    receive(bytes) {
-      this.bytes += bytes.length;
-      this.lastData = now();
-      if (this.splicing) {
-        // A new connection replays the last half minute; skip to where the old one stopped.
-        this.pending.push(bytes);
-        const all = concat(this.pending);
-        const at = indexOfBytes(all, this.tail);
-        if (at < 0 && now() - this.spliceStart < 5) { this.pending = [all]; return; }
-        this.splicing = false; this.pending = [];
-        if (at >= 0) bytes = all.subarray(at + this.tail.length);
-        else { this.reader.reset(); this.samples = []; bytes = all; }
-        if (!bytes.length) return;
+    // Station time, by this device's clock.
+    stationNow() { return Date.now() / 1000 - this.skew; }
+    // A piece shows up about 2 s after it ends. If ours looks far off, this device's clock is wrong.
+    checkClock(end, first) {
+      const age = this.stationNow() - end;
+      if (age < -0.5 || age > (first ? 25 : 9)) this.skew += age - (first ? 7 : 2.2);
+    }
+
+    // A new session replays the last few pieces, usually with ads over them. Carry on from where we stopped.
+    rejoin(pieces) {
+      this.stats.rejoins++;
+      const last = pieces[pieces.length - 1];
+      const all = concat(pieces.map(p => p.bytes));
+      const at = this.tail ? indexOfBytes(all, this.tail) : -1;
+      if (at >= 0) {
+        this.feed(all.subarray(at + this.tail.length));
+        this.lastEnd = last.at + last.dur;
+        return;
       }
+      this.reader.reset();
+      const from = this.lastEnd - 5;
+      for (const p of pieces) if (p.at >= from) this.receive(p);
+    }
+
+    // Add one piece, noting which moment of station time each stretch of audio belongs to.
+    receive({ bytes, at, dur, ad }) {
+      const m = this.fed(), mark = this.marks[this.marks.length - 1];
+      // Time stamps are whole seconds, so ignore small disagreements between sessions.
+      if (!mark || Math.abs(mark.at + (m - mark.m) - at) > 1.6) this.marks.push({ m, at });
+      if (ad) this.ads.push([m, m + dur]);
+      this.lastEnd = at + dur;
+      this.feed(bytes);
+    }
+    feed(bytes) {
+      if (!bytes.length) return;
       this.tail = bytes.length >= TAIL ? bytes.slice(-TAIL) : concat([this.tail || new Uint8Array(0), bytes]).slice(-TAIL);
       const frames = this.reader.push(bytes);
-      if (!frames.length) return;
       for (const f of frames) this.frames.push(f);
       this.fedTicks += frames.length * 1024;
-      const t = now();
-      this.samples.push({ t, off: this.fedTicks / this.reader.cfg.rate - t });
-      while (this.samples.length > 2 && t - this.samples[0].t > 30) this.samples.shift();
       this.pump();
     }
+    fed() { return this.reader.cfg ? this.fedTicks / this.reader.cfg.rate : 0; }
 
     pump() {
       const { ms } = this;
@@ -308,30 +361,53 @@
       }
     }
 
+    // ---------- position ----------
+    // The stretch of audio that runs up to now, ignoring hairline seams.
     range() {
       const b = this.audio.buffered;
-      return b.length ? { s: b.start(b.length - 1), e: b.end(b.length - 1) } : null;
+      let i = b.length - 1;
+      if (i < 0) return null;
+      const e = b.end(i);
+      while (i > 0 && b.start(i) - b.end(i - 1) < 0.3) i--;
+      return { s: b.start(i), e };
     }
-    liveEdge() {
-      if (!this.samples.length) return null;
-      let m = -Infinity; for (const s of this.samples) if (s.off > m) m = s.off;
-      return now() + m - LEAD;
+    // Where in our audio a moment of station time sits.
+    positionFor(at) {
+      let i = this.marks.length - 1;
+      if (i < 0) return null;
+      while (i > 0 && this.marks[i].at > at) i--;
+      const p = this.marks[i].m + (at - this.marks[i].at), after = this.marks[i + 1];
+      return after ? Math.min(p, after.m) : p;
     }
-    quietPause() { this.ownPause = now(); if (!this.audio.paused) this.audio.pause(); }
+    want() { return this.positionFor(this.stationNow() - LEAD - this.target); }
 
     // Everything the page needs to draw itself.
     info() {
-      const e = this.liveEdge(), r = this.range();
-      const lag = e != null && this.state === 'playing' ? e - this.audio.currentTime : null;
-      return { state: this.state, net: this.net, target: this.target, lag, history: e != null && r ? Math.max(0, e - r.s) : 0, holdLeft: this.holdLeft, message: this.message };
+      const want = this.want(), r = this.range(), c = this.audio.currentTime, playing = this.state === 'playing';
+      return {
+        state: this.state, net: this.net, target: this.target, holdLeft: this.holdLeft, message: this.message,
+        drift: want != null && playing ? c - want : null,
+        history: want != null && r ? Math.max(0, want + this.target - r.s) : 0,
+        ad: playing && this.ads.some(([a, b]) => c >= a && c < b),
+      };
     }
+
+    quietPause() { this.ownPause = now(); if (!this.audio.paused) this.audio.pause(); }
+    jump(pos) {
+      const r = this.range(), lo = r.s + 0.02;
+      this.stats.jumps++;
+      this.jumpAt = now();
+      this.audio.currentTime = clamp(pos, lo, Math.max(lo, r.e - 0.4));
+    }
+    // Not enough audio saved up for this delay: rewind as far as possible and wait out the rest.
+    hold(r) { this.quietPause(); this.jump(r.s); this.setState('holding'); }
 
     setTarget(v) {
       this.target = clamp(v, MIN_DELAY, MAX_DELAY);
-      const e = this.liveEdge(), r = this.range();
-      if (this.state === 'playing' && e != null && r) {
-        const want = e - this.target;
-        if (want >= r.s) { this.audio.currentTime = clamp(want, r.s, r.e - 0.4); this.audio.playbackRate = 1; }
+      const want = this.want(), r = this.range();
+      if (this.state === 'playing' && want != null && r) {
+        this.checked = false; this.fixes = [];
+        if (want < r.s) this.hold(r); else this.jump(want + this.comp);
       }
       this.tick();
       return this.target;
@@ -339,32 +415,38 @@
 
     tick() {
       if (!this.ms || this.state === 'idle' || this.state === 'error') return;
-      const e = this.liveEdge(), r = this.range(), a = this.audio;
-      if (e == null || !r) { if (this.state !== 'connecting') this.setState('connecting'); return; }
-      const want = e - this.target;
-      if (want < r.s) {
-        // Not enough audio saved up yet for this delay: rewind as far as possible and wait out the rest.
-        this.holdLeft = r.s - want;
-        if (this.state !== 'holding') { this.quietPause(); a.currentTime = r.s + 0.02; this.setState('holding'); }
-        return;
+      const want = this.want(), r = this.range(), a = this.audio;
+      if (want == null || !r) { if (this.state !== 'connecting') this.setState('connecting'); return; }
+      if (this.state === 'playing') { this.settle(want, r); return; }
+      this.holdLeft = Math.max(0, r.s - want);
+      if (want < r.s) { if (this.state !== 'holding') this.hold(r); return; }
+      if (r.e - want < 0.5) { this.setState('connecting'); return; }
+      if (!this.wantPlay) { this.setState('ready'); return; }
+      this.checked = false; this.fixes = [];
+      this.jump(want + this.comp);
+      a.muted = this.muted;
+      this.setState('playing');
+      const p = a.play();
+      if (p) p.catch(err => { if (err.name === 'NotAllowedError') { this.wantPlay = false; this.setState('ready'); } });
+    }
+
+    // Leave playback alone unless it is clearly out of place, and never correct it often.
+    settle(want, r) {
+      const t = now(), a = this.audio, off = a.currentTime - want;
+      if (a.paused || a.seeking || t - this.jumpAt < 2.5 || t - this.waitAt < 2.5 || want < r.s || r.e - want < 2) return;
+      if (!this.checked) {
+        // First look after a jump: learn how late this browser resumes, so the next jump lands right.
+        this.checked = true;
+        if (Math.abs(off) > 0.12 && Math.abs(off) < 2) this.comp = clamp(this.comp - off, 0, 2);
       }
-      this.holdLeft = 0;
-      if (this.state !== 'playing') {
-        if (r.e - want < 0.5) { this.setState('connecting'); return; }
-        if (!this.wantPlay) { this.setState('ready'); return; }
-        a.currentTime = want; a.playbackRate = 1; a.muted = this.muted;
-        this.setState('playing');
-        const p = a.play();
-        if (p) p.catch(err => { if (err.name === 'NotAllowedError') { this.wantPlay = false; this.setState('ready'); } });
-        return;
-      }
-      if (now() - this.lastData > 20) return;   // network gap: play on through what is saved
-      const err = (e - a.currentTime) - this.target;
-      if (Math.abs(err) > 0.8) { a.currentTime = clamp(want, r.s, r.e - 0.4); a.playbackRate = 1; }
-      else if (Math.abs(err) > 0.1) a.playbackRate = 1 + clamp(err * 0.06, -0.03, 0.03);
-      else if (a.playbackRate !== 1) a.playbackRate = 1;
+      if (Math.abs(off) < 0.4) return;
+      this.fixes = this.fixes.filter(x => t - x < 120);
+      if (this.fixes.length >= 3) return;
+      this.fixes.push(t);
+      this.jump(want + this.comp);
     }
   }
+  RadioPlayer.LEAD = LEAD;
   RadioPlayer.MIN_DELAY = MIN_DELAY;
   RadioPlayer.MAX_DELAY = MAX_DELAY;
   window.RadioPlayer = RadioPlayer;

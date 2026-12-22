@@ -30,7 +30,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-a
 main{max-width:540px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom))}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button:focus-visible,select:focus-visible,summary:focus-visible,.bar:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.bar:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 [hidden]{display:none!important}
 h1{font-size:21px;line-height:1.2;margin:0}
 h2{font-size:16px;margin:0}
@@ -58,6 +58,15 @@ p{margin:0}
 .tap.next{border-color:var(--blue);background:#1b3157}
 .tap:disabled{opacity:.45;cursor:default}
 .hint{margin-top:6px}
+.quarters{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
+.quarters button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise)}
+.quarters button[aria-pressed=true]{border-color:var(--blue);background:#1b3157;font-weight:650}
+.clock{display:grid;grid-template-columns:104px 1fr;gap:8px;margin-top:8px}
+.clock input{min-width:0;height:60px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums}
+.clock input::placeholder{color:#6b7993;font-weight:500}
+.clock button{height:60px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
+.quarters button:disabled,.clock :disabled{opacity:.45;cursor:default}
+.or{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 .result{margin-top:12px;padding:10px 12px;border-radius:12px;background:#143326;font-size:14.5px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .link{background:none;border:0;padding:8px 4px;color:#8ab8ff;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .warn{border-color:#6b5620;background:#241e10}
@@ -114,18 +123,25 @@ summary{cursor:pointer;font-weight:600}
   </section>
 
   <section class="card">
-    <h2>Line it up</h2>
+    <h2>Line it up by the game clock</h2>
+    <p class="hint" id="clockHint"></p>
+    <div class="quarters" id="quarters" role="group" aria-label="Quarter"></div>
+    <div class="clock">
+      <input id="clockIn" inputmode="numeric" autocomplete="off" placeholder="7:30" aria-label="Time left in the quarter">
+      <button id="clockGo" disabled>My TV shows…</button>
+    </div>
+    <div class="result" id="result" role="status" hidden><span id="resultText"></span><button class="link" id="undo">Undo</button></div>
+    <h2 class="or">Or match one basket by ear</h2>
     <p class="hint" id="syncHint"></p>
     <div class="taps">
       <button class="tap" id="tapHeard" disabled>Heard it<small>on the radio</small></button>
       <button class="tap" id="tapSaw" disabled>Saw it<small>on the TV</small></button>
     </div>
-    <div class="result" id="result" hidden><span id="resultText"></span><button class="link" id="undo">Undo</button></div>
   </section>
 
   <section class="card">
     <div class="row"><h2>Fine-tune</h2><div class="delay"><span id="delay">0.0</span><small>s delay</small></div></div>
-    <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Radio delay in seconds" aria-valuemin="2"><div class="buf" id="buf"></div><div class="head" id="head"></div></div>
+    <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Radio delay in seconds" aria-valuemin="0"><div class="buf" id="buf"></div><div class="head" id="head"></div></div>
     <div class="ends"><span>more delay</span><span>live</span></div>
     <div class="nudge">
       <div><p>Radio is <b>early</b></p><div><button data-d="5">+5</button><button data-d="1">+1</button><button data-d="0.25">+¼</button></div></div>
@@ -144,11 +160,12 @@ summary{cursor:pointer;font-weight:600}
     <summary>More</summary>
     <label class="set" id="volRow">Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label>
     <p class="hint" style="margin-top:14px">On an iPhone, keep this page open while you listen. An unofficial fan page that plays the station's own public stream.</p>
+    <button class="link" id="details">Copy playback details</button>
     <p class="hint keys">Keys: R heard it, T saw it, ← more delay, → less delay (Shift for 1 s), M mute, Space listen or stop.</p>
   </details>
 </main>
 <audio id="audio" preload="none"></audio>
-<script src="player.js"></script>
-<script src="app.js"></script>
+<script src="player.js?v=202612212033"></script>
+<script src="app.js?v=202612212033"></script>
 </body>
 </html>

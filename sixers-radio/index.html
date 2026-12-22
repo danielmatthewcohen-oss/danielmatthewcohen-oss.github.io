@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sixers Radio Sync</title>
+<meta name="description" content="Tom McGinnis's radio call, lined up with the game on your TV. Tap to listen.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sixers Radio Sync">
+<meta property="og:description" content="Tom McGinnis's radio call, lined up with the game on your TV. Tap to listen.">
+<meta property="og:url" content="https://danielmatthewcohen-oss.github.io/sixers-radio/">
+<meta property="og:image" content="https://danielmatthewcohen-oss.github.io/sixers-radio/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b111d">
+<meta name="apple-mobile-web-app-title" content="Sixers Radio">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0b111d; --card:#131c2d; --raise:#1c2840; --line:#27344e;
+  --text:#edf2fb; --muted:#9aa8c0; --blue:#3b82f6; --red:#f0435f; --green:#3ecf8e; --amber:#f5b942;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:540px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom))}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,select:focus-visible,summary:focus-visible,.bar:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+[hidden]{display:none!important}
+h1{font-size:21px;line-height:1.2;margin:0}
+h2{font-size:16px;margin:0}
+p{margin:0}
+.top p,.hint{color:var(--muted);font-size:14px}
+.top p{margin-top:3px}
+.game{margin-top:12px;font-size:14px;color:var(--muted);min-height:20px;font-variant-numeric:tabular-nums}
+.game b{color:var(--text)}
+.game .on{color:var(--red);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
+.hero{display:flex;align-items:center;gap:16px}
+.hero .txt{flex:1;min-width:0}
+.play{flex:none;width:76px;height:76px;border-radius:50%;border:0;background:var(--blue);display:grid;place-items:center}
+.play svg{width:32px;height:32px;fill:#fff}
+.play.on{background:var(--raise);box-shadow:inset 0 0 0 2px var(--blue)}
+.play.wait{background:var(--raise);box-shadow:inset 0 0 0 2px var(--amber)}
+.status{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.sub{font-size:14px;color:var(--muted);margin-top:2px}
+.ghost{flex:none;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;min-height:44px}
+.ghost[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#1b1503}
+.taps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tap{min-height:84px;border-radius:16px;border:1px solid var(--line);background:var(--raise);font-size:18px;font-weight:650;line-height:1.25;user-select:none;-webkit-user-select:none}
+.tap small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.tap.armed{border-color:var(--amber);background:#3a2f14}
+.tap.next{border-color:var(--blue);background:#1b3157}
+.tap:disabled{opacity:.45;cursor:default}
+.hint{margin-top:6px}
+.result{margin-top:12px;padding:10px 12px;border-radius:12px;background:#143326;font-size:14.5px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.link{background:none;border:0;padding:8px 4px;color:#8ab8ff;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.warn{border-color:#6b5620;background:#241e10}
+.warn .big-count{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:8px}
+.solid{margin-top:12px;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--amber);color:#1b1503;font-weight:650}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.delay{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.delay small{font-size:17px;color:var(--muted);font-weight:500;margin-left:3px}
+.bar{position:relative;height:34px;margin-top:10px;border-radius:10px;background:var(--raise);cursor:pointer;touch-action:none}
+.bar .buf{position:absolute;top:0;bottom:0;right:0;border-radius:10px;background:#26406e}
+.bar .head{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:#fff}
+.ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:6px}
+.nudge{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.nudge p{font-size:13.5px;color:var(--muted);margin-bottom:6px}
+.nudge b{color:var(--text)}
+.nudge div div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.nudge button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise);font-variant-numeric:tabular-nums;font-size:15px}
+.chips{display:grid;gap:8px;margin-top:10px}
+.chip{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--raise)}
+.chip span{color:var(--muted);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{border-color:var(--blue);background:#1b3157}
+.chip[aria-pressed=true] span{color:var(--text)}
+.acts{display:flex;gap:14px;margin-top:4px;flex-wrap:wrap}
+summary{cursor:pointer;font-weight:600}
+.set{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;font-size:15px}
+.set select{background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px;max-width:62%;font-size:16px}
+.set input{flex:1;max-width:62%;accent-color:var(--blue)}
+.keys{margin-top:14px}
+@media (hover:none){.keys{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Sixers Radio Sync</h1>
+    <p>Tom McGinnis's radio call, lined up with your TV</p>
+  </div>
+  <div class="game" id="game"></div>
+
+  <section class="card hero">
+    <button class="play" id="play" aria-label="Listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 4l14 8-14 8z"/></svg></button>
+    <div class="txt" aria-live="polite">
+      <div class="status" id="status">Tap to listen</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <button class="ghost" id="mute" aria-pressed="false" hidden>Mute</button>
+  </section>
+
+  <section class="card warn" id="tvCard" hidden>
+    <h2 id="tvTitle"></h2>
+    <p class="hint" id="tvText"></p>
+    <div class="big-count" id="tvCount" hidden></div>
+    <button class="solid" id="tvGo">I just paused it</button>
+  </section>
+
+  <section class="card">
+    <h2>Line it up</h2>
+    <p class="hint" id="syncHint"></p>
+    <div class="taps">
+      <button class="tap" id="tapHeard" disabled>Heard it<small>on the radio</small></button>
+      <button class="tap" id="tapSaw" disabled>Saw it<small>on the TV</small></button>
+    </div>
+    <div class="result" id="result" hidden><span id="resultText"></span><button class="link" id="undo">Undo</button></div>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2>Fine-tune</h2><div class="delay"><span id="delay">0.0</span><small>s delay</small></div></div>
+    <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Radio delay in seconds" aria-valuemin="2"><div class="buf" id="buf"></div><div class="head" id="head"></div></div>
+    <div class="ends"><span>more delay</span><span>live</span></div>
+    <div class="nudge">
+      <div><p>Radio is <b>early</b></p><div><button data-d="5">+5</button><button data-d="1">+1</button><button data-d="0.25">+¼</button></div></div>
+      <div><p>Radio is <b>late</b></p><div><button data-d="-0.25">−¼</button><button data-d="-1">−1</button><button data-d="-5">−5</button></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How are you watching?</h2>
+    <p class="hint">Each one remembers its own delay on this device, so the next game starts lined up.</p>
+    <div class="chips" id="chips"></div>
+    <div class="acts"><button class="link" id="add">Add another</button><button class="link" id="rename">Rename</button><button class="link" id="remove">Remove</button></div>
+  </section>
+
+  <details class="card">
+    <summary>More</summary>
+    <label class="set" id="volRow">Volume <input type="range" id="vol" min="0" max="1" step="0.01"></label>
+    <p class="hint" style="margin-top:14px">On an iPhone, keep this page open while you listen. An unofficial fan page that plays the station's own public stream.</p>
+    <p class="hint keys">Keys: R heard it, T saw it, ← more delay, → less delay (Shift for 1 s), M mute, Space listen or stop.</p>
+  </details>
+</main>
+<audio id="audio" preload="none"></audio>
+<script src="player.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

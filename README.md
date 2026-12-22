@@ -14,6 +14,7 @@ Not a game, but served from here too:
 | Folder | Site | Address |
 |---|---|---|
 | `altam-lab/` | ALTAM study lab, exam prep for SOA ALTAM | https://danielmatthewcohen-oss.github.io/altam-lab/ |
+| `sixers-radio/` | Sixers Radio Sync, the radio call lined up with your TV | https://danielmatthewcohen-oss.github.io/sixers-radio/ |
 
 `altam-lab/` is a copy of the study site, which is also a Claude artifact. On GitHub Pages it
 saves progress in the browser only, and the Claude grading and tutor buttons stay hidden.

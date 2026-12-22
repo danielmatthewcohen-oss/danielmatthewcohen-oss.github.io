@@ -193,7 +193,7 @@ input.name { width: 100%; height: 48px; border-radius: 14px; border: 1px solid v
 .how p { font-size: 14px; color: var(--dim); } .how b { color: var(--ink); font-size: 15px; }
 
 /* first steps */
-#coach { position: fixed; left: calc(14px + var(--sl)); top: calc(78px + var(--st)); width: 300px; padding: 15px 16px; z-index: 5; animation: pop .3s; }
+#coach { position: fixed; left: calc(14px + var(--sl)); top: calc(var(--hud, 62px) + 14px); width: 300px; padding: 15px 16px; z-index: 5; animation: pop .3s; }
 #coach b { font-size: 15.5px; }
 #coach p { font-size: 14px; color: var(--dim); margin: 4px 0 10px; }
 #coach .dots { display: flex; gap: 5px; align-items: center; }
@@ -226,22 +226,31 @@ body.shoot #hud, body.shoot #dock, body.shoot #mini, body.shoot #panel, body.sho
 @media (max-width: 900px) {
   #hud { flex-wrap: wrap; row-gap: 7px; } #hud > * { height: 48px; }
   #stats { flex: 1; justify-content: space-between; } #sMood { display: flex; } #speeds { margin-right: auto; }
-  #toasts { top: calc(130px + var(--st)); } #coach { top: calc(130px + var(--st)); }
+  #toasts { top: calc(var(--hud, 130px) + 8px); }
   #panel { left: 12px; right: 12px; width: auto; top: auto; bottom: calc(92px + var(--sb)); max-height: 48vh; animation-name: rise; }
   #cats button { min-width: 64px; padding: 7px 8px 6px; }
   .about { flex-direction: column; align-items: stretch; gap: 8px; } .about .seg button { flex: 1; }
   .panel-open #tray { display: none; }
-  #rateKey { bottom: auto; top: calc(130px + var(--st)); }
+  #rateKey { bottom: auto; top: calc(var(--hud, 130px) + 10px); }
 }
 @media (max-width: 560px) {
   body { font-size: 14px; } #stats .stat svg { display: none; } .stat { padding: 0 8px; } .stat b { font-size: 14px; }
   #bGoals { padding: 0 10px; } #sStars svg { width: 13px; height: 13px; } .track { min-width: 62px; } #sMood { display: none; }
-  #speeds button { width: 35px; } #acts button { width: 38px; } #mini { width: 42px; height: 34vh; }
+  #speeds, #acts { padding: 0 4px; gap: 1px; } #speeds button { width: 34px; } #acts button { width: 36px; } #hud { column-gap: 6px; } #mini { width: 42px; height: 34vh; }
   .box { padding: 18px; border-radius: 24px; } .slots { grid-template-columns: 1fr; } .slot { min-height: 0; }
   .card { width: 128px; } .card .pic { height: 54px; } #coach { width: auto; right: 62px; } #dock { width: 100%; }
   .building #mini { display: none; } #cats.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
 }
-@media (max-height: 520px) { #panel { max-height: calc(100vh - 88px); top: calc(68px + var(--st)); bottom: auto; } .card .pic { height: 40px; } .about p { display: none; } #mini { height: 40vh; } }
+/* a phone on its side: one row at the top, one slim tray, so there is still a street to build on */
+@media (max-height: 520px) {
+  #hud > * { height: 44px; } #hud { gap: 6px; } #stats .stat svg, #sMood { display: none; } .stat { padding: 0 9px; } #bGoals { padding: 0 11px; } #sStars svg { width: 14px; height: 14px; } .track { min-width: 70px; }
+  #speeds, #acts { padding: 0 4px; gap: 1px; } #speeds button, #acts button { width: 34px; height: 36px; }
+  #dock { gap: 6px; bottom: calc(8px + var(--sb)); } #cats { padding: 4px; } #cats button { min-width: 0; min-height: 36px; padding: 6px 12px; justify-content: center; font-size: 13px; } #cats button svg { display: none; } #cats .sep { margin: 7px 3px; }
+  #tray { flex-direction: row; align-items: center; padding: 7px; } .cards { flex: 1 1 auto; min-width: 0; } .card { width: 118px; } .card .pic { height: 32px; } .card .tx { padding: 4px 9px 5px; } .card .lk { top: 7px; }
+  .about { flex: none; } .about p { display: none; } #tray[data-c=demolish] .about p { display: block; }
+  #panel { left: auto; right: calc(12px + var(--sr)); width: 322px; max-height: calc(100vh - 88px); top: calc(var(--hud, 60px) + 8px); bottom: auto; } #mini { height: 40vh; }
+  .building #mini { display: none; } .building #coach { width: auto; padding: 8px 14px; } .building #coach p, .building #coach .dots { display: none; }
+}
 .calm *, .calm *::before, .calm *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 @media (prefers-contrast: more) { .glass, .box { background: #0d121b; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: rgba(255,255,255,.5); } :root { --dim: #d6deea; } }

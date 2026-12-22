@@ -184,6 +184,8 @@ function chooseTool(t) {
   tool = t; lastTool[openCat] = t; buildTray(); updateHud();
 }
 const moreCats = () => { const c = $('cats'); c.classList.toggle('more', c.scrollWidth - c.scrollLeft - c.clientWidth > 8); }; // a faded edge says there is more to scroll to
+// the top bar wraps on narrow screens, so whatever hangs below it asks how tall it is
+new ResizeObserver(() => { const b = $('hud').getBoundingClientRect().bottom; if (b > 0) document.documentElement.style.setProperty('--hud', Math.round(b) + 'px'); }).observe($('hud'));
 $('cats').addEventListener('scroll', moreCats, { passive: true }); addEventListener('resize', moreCats);
 $('cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { Sound.play('tap'); chooseCat(b.dataset.c); } };
 $('tray').onclick = e => {

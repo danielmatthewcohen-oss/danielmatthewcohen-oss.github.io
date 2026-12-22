@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v6';
+const CACHE = 'games-v7';
 const PRECACHE = [
   "./",
   "chess/",
@@ -62,7 +62,17 @@ const PRECACHE = [
   "skyward/icons/icon-192.png",
   "skyward/icons/icon-512.png",
   "skyward/index.html",
-  "skyward/js/game.js",
+  "skyward/js/sim.js",
+  "skyward/js/models.js",
+  "skyward/js/shaders.js",
+  "skyward/js/gl.js",
+  "skyward/js/audio.js",
+  "skyward/js/ui.js",
+  "skyward/js/input.js",
+  "skyward/js/panel.js",
+  "skyward/js/reports.js",
+  "skyward/js/menu.js",
+  "skyward/js/main.js",
   "skyward/manifest.webmanifest",
   "index.html"
 ];
@@ -96,7 +106,7 @@ self.addEventListener('fetch', e => {
       // wait up to 5 seconds for the network before falling back to the saved copy
       return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000))]);
     } catch (err) {
-      const hit = await cache.match(req, { ignoreSearch: true });
+      const hit = await cache.match(req) || await cache.match(req, { ignoreSearch: true }); // this exact version first
       if (hit) return hit;
       if (req.mode === 'navigate') {
         const page = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname + '/index.html';

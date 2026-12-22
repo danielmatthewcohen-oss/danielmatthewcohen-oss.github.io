@@ -187,12 +187,21 @@
   /* ---------------------------------------------------------------- scoring helpers */
   const partScore = (q, p, got) => { if (!got) return null; const r = p.rubric(q._v); return got.reduce((s, i) => s + (r[i] ? r[i][0] : 0), 0); };
   QUESTIONS.forEach(q => { q._v = q.calc(); });
-  function qScore(q) {
-    const d = Store.peek('wa-' + q.id); if (!d || !d.got) return null;
-    let s = 0, pts = 0, k = 0;
-    q.parts.forEach(p => { const g = d.got[p.id]; if (g) { s += partScore(q, p, g); pts += p.pts; k++; } });
-    return k ? { s, pts, k, all: k === q.parts.length } : null;
+  // Attempts at a question: the original numbers sit at the top of its document, each fresh set under tries.s<seed>.
+  const variant = window.QKIT.variant, newSeed = () => 1 + Math.floor(Math.random() * 99999);
+  const loseOf = (p, v) => (typeof p.lose === 'function' ? p.lose(v) : p.lose);
+  function attempt(q, seed, make) {
+    const d = make ? Store.doc('wa-' + q.id) : Store.peek('wa-' + q.id); if (!d || !seed) return d || null;
+    return make ? sub(sub(d, 'tries'), 's' + seed) : (d.tries || {})['s' + seed] || null;
   }
+  function attempts(q) {
+    const d = Store.peek('wa-' + q.id); if (!d) return [];
+    return [[0, d]].concat(Object.entries(d.tries || {}).map(([k, t]) => [Number(k.slice(1)), t])).map(([seed, t]) => {
+      let s = 0, pts = 0, k = 0; q.parts.forEach(p => { const g = (t.got || {})[p.id]; if (g) { s += partScore(q, p, g); pts += p.pts; k++; } });
+      return { seed, at: t.at || 0, s, pts, k, all: k === q.parts.length };
+    }).filter(a => a.k).sort((a, b) => b.at - a.at);
+  }
+  function qScore(q) { const a = attempts(q); return a.find(x => x.all) || a[0] || null; } // the latest complete attempt counts
   function mastery(t) {
     const sig = [];
     let s = 0, pts = 0; QUESTIONS.filter(q => q.topic === t).forEach(q => { const r = qScore(q); if (r) { s += r.s; pts += r.pts; } });
@@ -251,7 +260,7 @@
     const hsh = currentHash();
     if (/^(home|learn|watch|practice|drills|plan|exams|errors)$/.test(hsh)) { const y = window.scrollY; route(true); window.scrollTo(0, y); return; }
     if (hsh.startsWith('q-')) {
-      const d = Store.peek('wa-' + hsh) || {};
+      const [qid, set] = hsh.split('~'), q = QUESTIONS.find(x => x.id === qid), d = (q && attempt(q, Number(set) || 0, false)) || {};
       app.querySelectorAll('textarea.booklet').forEach(t => { const pid = t.id.split('-').pop(); if (!t.value && d.ans && d.ans[pid]) t.value = d.ans[pid]; });
     }
   }
@@ -334,7 +343,7 @@
     const pickQ = unseen.length ? unseen[(new Date().getDate()) % unseen.length] : (weakest ? weakest.q : QUESTIONS[0]);
     const due = dueCards().length;
     qk.innerHTML = `
-<div class="card"><h3>Question to do next</h3><p>${esc(pickQ.title)}</p><p class="muted small">${pickQ.points} points · ${esc(TOPICS[pickQ.topic].name)}${unseen.length ? '' : ' · your lowest score so far'}</p><div class="row"><a class="btn" href="#${pickQ.id}">Start it</a><a class="btn ghost" href="#watch-${pickQ.id}">Watch it solved</a></div></div>
+<div class="card"><h3>Question to do next</h3><p>${esc(pickQ.title)}</p><p class="muted small">${pickQ.points} points · ${esc(TOPICS[pickQ.topic].name)}${unseen.length ? '' : ' · your lowest score so far'}</p><div class="row"><a class="btn" href="#${pickQ.id}${unseen.length ? '' : '~new'}">${unseen.length ? 'Start it' : 'Redo it with fresh numbers'}</a><a class="btn ghost" href="#watch-${pickQ.id}">Watch it solved</a></div></div>
 <div class="card"><h3>Flashcards</h3><p><b>${due}</b> due today. Short, daily, and focused on why things work.</p><a class="btn" href="#cards">Review</a></div>
 <div class="card"><h3>Five-minute drill</h3><p>Randomised calculations with full working, across all seven topics.</p><a class="btn" href="#drill-mixed">Start a mixed drill</a></div>`;
   }
@@ -490,35 +499,39 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
   function viewPractice() {
     const wrap = h('div', { class: 'wrap' });
     wrap.innerHTML = `<h1>Written-answer practice</h1>
-<p class="lead">Twelve original questions in the style of the exam, 118 points in all. Every number is calculated live, so solutions and rubrics always agree.</p>
+<p class="lead">Twelve original questions in the style of the exam, 118 points in all. Each one can be redone with <b>fresh numbers</b> as often as you like, with a full solution and rubric for the new numbers.</p>
 <section class="grid2" style="margin:18px 0">
-  <div class="block pink"><h2 style="margin-top:0">How to use them</h2><ol><li>Start the timer: 2.7 minutes per point.</li><li>Write the answer as in the booklet: on paper or in the yellow box.</li><li>Open the model solution and tick only the rubric steps your answer <em>clearly</em> shows.</li><li>Log each lost point in the error log.</li></ol><p style="margin:.6em 0 0">Stuck, or new to the topic? <a href="#watch">Watch a question solved</a> first.</p></div>
+  <div class="block pink"><h2 style="margin-top:0">How to use them</h2><ol><li>Start the timer: 2.7 minutes per point.</li><li>Write the answer as in the booklet: on paper or in the yellow box.</li><li>Open the model solution and tick only the rubric steps your answer <em>clearly</em> shows.</li><li>Log each lost point in the error log.</li><li>A week later, redo it with <b>fresh numbers</b>, so you can't rely on remembering the answer.</li></ol><p style="margin:.6em 0 0">Stuck, or new to the topic? <a href="#watch">Watch a question solved</a> first.</p></div>
   <div class="block plain"><h2 style="margin-top:0">Then do the real thing</h2><p>After the bank, use the SOA's own past papers in the <a href="#exams">past exams</a> tracker. The plan schedules four full timed papers in the last five weeks.</p><p class="ai-only hidden">Each part also has <b>Ask Claude to grade</b>: it scores your typed answer against the rubric and says what was missing.</p></div>
 </section>`;
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
       const qs = QUESTIONS.filter(q => q.topic === t); if (!qs.length) return;
       const sec = h('section', { class: 'band', style: 'padding:12px 0' }); sec.innerHTML = `<h2 style="margin-top:.4em">${TOPICS[t].name}</h2>`;
       const ul = h('ul', { class: 'list' });
-      qs.forEach(q => { const r = qScore(q); const li = h('li', { class: 'q-li' }); li.innerHTML = `<a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta">${q.excel ? '<span class="tag em">Excel practice</span>' : ''}<span class="tag">${q.points} pts</span><span class="small ${r ? '' : 'muted'}">${r ? `${pf(r.s)} / ${r.pts}${r.all ? '' : ' (partly graded)'}` : 'not attempted'}</span></span></a><a class="watch-link" href="#watch-${q.id}">Watch</a>`; ul.append(li); });
+      qs.forEach(q => { const r = qScore(q); const li = h('li', { class: 'q-li' }); li.innerHTML = `<a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta">${q.excel ? '<span class="tag em">Excel practice</span>' : ''}<span class="tag">${q.points} pts</span><span class="small ${r ? '' : 'muted'}">${r ? `${pf(r.s)} / ${r.pts}${r.all ? '' : ' (partly graded)'}${r.seed ? ', fresh numbers' : ''}` : 'not attempted'}</span></span></a>${r ? `<a class="watch-link" href="#${q.id}~new">Fresh numbers</a>` : `<a class="watch-link" href="#watch-${q.id}">Watch</a>`}`; ul.append(li); });
       sec.append(ul); wrap.append(sec);
     });
     app.append(wrap);
   }
 
   let errPrefill = null;
-  function viewQuestion(id) {
-    const q = QUESTIONS.find(x => x.id === id); if (!q) return viewPractice();
-    const v = q._v, D = () => Store.doc('wa-' + q.id);
+  // keep the 12 most recent fresh sets of a question, so its document stays small
+  function prune(q) { const t = (Store.peek('wa-' + q.id) || {}).tries; if (!t) return; Object.keys(t).sort((a, b) => (t[b].at || 0) - (t[a].at || 0)).slice(12).forEach(k => { delete t[k]; }); }
+  function viewQuestion(arg) {
+    const [id, set] = arg.split('~'), q = QUESTIONS.find(x => x.id === id); if (!q) return viewPractice();
+    if (set === 'new') { location.replace('#' + id + '~' + newSeed()); return; }
+    const seed = /^\d{1,6}$/.test(set || '') ? Number(set) : 0, v = variant(q, seed), D = () => attempt(q, seed, true), peekD = () => attempt(q, seed, false) || {};
     const wrap = h('div', { class: 'wrap content' });
     const pace = Math.round(q.points * 2.7), mode = ansMode();
     wrap.innerHTML = `
 <p class="small"><a href="#practice">All questions</a> · ${esc(TOPICS[q.topic].name)}</p>
 <div class="qhead"><div><h1>${esc(q.title)}</h1><div class="row"><span class="tag">${q.points} points</span>${q.excel ? '<span class="tag em">Good Excel practice: set it up as the Q1 workbook</span>' : ''}</div></div>
 <div class="timer" id="timer"><div><div class="t" id="tt">0:00</div><div class="small muted">Exam pace ${pace} min</div></div><button class="btn small" id="tgo" type="button">Start</button><button class="btn ghost small" id="treset" type="button">Reset</button></div></div>
+<div class="row qmode"><b class="small">Numbers</b><a class="chip" href="#${q.id}"${seed ? '' : ' aria-current="true"'}>Original</a><a class="chip" href="#${q.id}~new"${seed ? ' aria-current="true"' : ''}>${seed ? 'Fresh numbers: set ' + seed : 'Fresh numbers'}</a>${seed ? `<a class="btn ghost small" href="#${q.id}~new">Another set</a>` : ''}</div>
 <div class="stem">${q.stem(v)}</div>
-<div class="row qmode"><b class="small">Answer by</b><div class="row" id="qmode"></div><span class="spacer"></span><a class="btn ghost small" href="#watch-${q.id}">Watch it solved</a><a class="btn ghost small" href="#watch-${q.id}-try">Write it step by step</a></div>
+<div class="row qmode"><b class="small">Answer by</b><div class="row" id="qmode"></div><span class="spacer"></span><a class="btn ghost small" href="#watch-${q.id}">${seed ? 'Watch the original solved' : 'Watch it solved'}</a><a class="btn ghost small" href="#watch-${q.id}-${seed ? 'fresh-' + seed : 'try'}">Write it step by step</a></div>
 <div id="parts"></div>
-<div class="card" style="margin-top:24px"><div class="score-line" id="total"></div><p class="muted small" id="totnote"></p><div class="row"><button class="btn ghost" id="logerr" type="button">Log a lost point</button><a class="btn ghost" href="#practice">Back to the list</a></div></div>`;
+<div class="card" style="margin-top:24px"><div class="score-line" id="total"></div><p class="muted small" id="totnote"></p><div id="tries"></div><div class="row"><button class="btn ghost" id="logerr" type="button">Log a lost point</button><a class="btn ghost" href="#practice">Back to the list</a></div></div>`;
     app.append(wrap);
     // timer
     let t0 = null, acc = 0, iv = null;
@@ -531,17 +544,19 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     // parts
     const partsEl = wrap.querySelector('#parts');
     const total = () => {
-      let s = 0, pts = 0, k = 0; const d = Store.peek('wa-' + q.id) || {};
+      let s = 0, pts = 0, k = 0; const d = peekD();
       q.parts.forEach(p => { const g = (d.got || {})[p.id]; if (g) { s += partScore(q, p, g); pts += p.pts; k++; } });
       wrap.querySelector('#total').textContent = k ? `Self-graded: ${pf(s)} of ${pts} points (${k} of ${q.parts.length} parts graded)` : 'Not graded yet';
-      wrap.querySelector('#totnote').textContent = k === q.parts.length ? (s / pts >= 0.7 ? 'At or above 70%: a passing standard on this question.' : 'Below 70%. Log what you lost, then redo this question in a week.') : 'Open each part\'s solution and tick the rubric to grade it.';
+      wrap.querySelector('#totnote').innerHTML = k === q.parts.length ? (s / pts >= 0.7 ? 'At or above 70%: a passing standard on this question. ' : 'Below 70%. Log what you lost. ') + `In a week or so, <a href="#${q.id}~new">redo it with fresh numbers</a>.` : 'Open each part\'s solution and tick the rubric to grade it.';
+      const as = attempts(q), tr = wrap.querySelector('#tries'); tr.textContent = '';
+      if (as.length > 1 || (as.length && as[0].seed !== seed)) tr.innerHTML = `<p class="small" style="font-weight:700;margin:.8em 0 .2em">Your attempts</p><ul class="small" style="margin:0">${as.slice(0, 8).map(a => `<li>${a.at ? esc(fmtDay(new Date(a.at))) + ': ' : ''}<a href="#${q.id}${a.seed ? '~' + a.seed : ''}">${a.seed ? 'fresh numbers, set ' + a.seed : 'original numbers'}</a>, ${pf(a.s)} / ${a.pts}${a.all ? '' : ' (partly graded)'}</li>`).join('')}</ul>`;
     };
     q.parts.forEach(p => {
       const d = D(), box = h('div', { class: 'part', id: 'part-' + p.id });
       box.innerHTML = `<div class="part-q"><span class="pts">${p.pts} pt${p.pts > 1 ? 's' : ''}</span> <b>(${p.id})</b> ${p.q(v)}</div>`;
       const est = window.PADS.estLines(p.sol(v)), host = h('div', { class: 'ansbox' }), wrote = h('p', { class: 'small wrote hidden' });
       const tgt = h('p', { class: 'small muted target' }, `A full-credit answer takes about ${est} booklet lines and ${Math.max(1, Math.round(p.pts * 2.7))} minutes.`);
-      const ab = answerBox(host, { mode, key: `${q.id}:${p.id}`, id: `ans-${q.id}-${p.id}`, label: `Answer to part (${p.id})`, lines: est + 4, get: () => ((Store.peek('wa-' + q.id) || {}).ans || {})[p.id] || '', set: t => { sub(D(), 'ans')[p.id] = t; Store.save('wa-' + q.id); } });
+      const ab = answerBox(host, { mode, key: `${q.id}${seed ? '~' + seed : ''}:${p.id}`, id: `ans-${q.id}-${p.id}`, label: `Answer to part (${p.id})`, lines: est + 4, get: () => (peekD().ans || {})[p.id] || '', set: t => { sub(D(), 'ans')[p.id] = t; Store.save('wa-' + q.id); } });
       onLeave(() => { if (ab.flush) ab.flush(); if (ab.destroy) ab.destroy(); }); onHide(() => { if (ab.flush) ab.flush(); });
       const btns = h('div', { class: 'row reveal' });
       const bShow = h('button', { type: 'button', class: 'btn ghost small' }, 'Show model solution and rubric');
@@ -552,7 +567,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       const rub = p.rubric(v), got = ((d.got || {})[p.id]) || [];
       sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(v)}</div><h4 style="margin-top:12px">Rubric: tick only what your answer clearly shows</h4>`;
       const ul = h('ul', { class: 'rubric' }), line = h('div', { class: 'score-line' });
-      const upd = () => { const g = []; ul.querySelectorAll('input').forEach((c, k) => { if (c.checked) g.push(k); }); sub(D(), 'got')[p.id] = g; Store.save('wa-' + q.id); line.textContent = `Part score: ${pf(partScore(q, p, g))} of ${p.pts}`; total(); };
+      const upd = () => { const g = []; ul.querySelectorAll('input').forEach((c, k) => { if (c.checked) g.push(k); }); const d1 = D(); sub(d1, 'got')[p.id] = g; d1.at = Date.now(); prune(q); Store.save('wa-' + q.id); line.textContent = `Part score: ${pf(partScore(q, p, g))} of ${p.pts}`; total(); };
       rub.forEach(([pt, txt], k) => {
         const li = h('li'), lab = h('label'), cb = h('input', { type: 'checkbox' }); cb.checked = got.includes(k);
         cb.addEventListener('change', upd);
@@ -561,7 +576,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       });
       sol.append(ul, line);
       if ((d.got || {})[p.id]) line.textContent = `Part score: ${pf(partScore(q, p, d.got[p.id]))} of ${p.pts}`;
-      if (p.lose) { const lz = h('div', { class: 'lose' }); lz.innerHTML = `<b>Where points are lost.</b> ${p.lose}`; sol.append(lz); }
+      if (loseOf(p, v)) { const lz = h('div', { class: 'lose' }); lz.innerHTML = `<b>Where points are lost.</b> ${loseOf(p, v)}`; sol.append(lz); }
       const ai = h('div', { class: 'ai-out hidden', 'aria-live': 'polite' });
       if ((d.ai || {})[p.id]) { ai.textContent = d.ai[p.id]; ai.classList.remove('hidden'); }
       bShow.addEventListener('click', () => { const hid = sol.classList.toggle('hidden'); bShow.textContent = hid ? 'Show model solution and rubric' : 'Hide model solution'; if (!hid) { window.renderMath(sol); const k = ab.lines ? ab.lines() : 0; if (k) { wrote.textContent = k < 0.6 * est ? `You wrote about ${k} lines. A full-credit answer takes about ${est}: the missing ones are usually the formula, the substitution or the reason.` : `You wrote about ${k} lines. A full-credit answer takes about ${est}.`; wrote.classList.remove('hidden'); } } });
@@ -577,7 +592,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       box.append(tgt, host, btns, wrote, sol, ai); partsEl.append(box);
     });
     total();
-    wrap.querySelector('#logerr').addEventListener('click', () => { errPrefill = { source: 'Bank: ' + q.title, topic: q.topic }; location.hash = 'errors'; });
+    wrap.querySelector('#logerr').addEventListener('click', () => { errPrefill = { source: 'Bank: ' + q.title + (seed ? ` (set ${seed})` : ''), topic: q.topic }; location.hash = 'errors'; });
   }
 
   /* ================================================================ DRILLS */
@@ -866,7 +881,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
   }
 
   // helpers handed to the views in watch.js and exam.js
-  const C = { h, n, esc, plain, pf, app, QUESTIONS, TOPICS, PAST, PLAN, P, sub, Store, onLeave, onHide, partScore, qScore, weekIndex, localISO, today0, route, ansMode, modeChips, answerBox };
+  const C = { variant, newSeed, loseOf, h, n, esc, plain, pf, app, QUESTIONS, TOPICS, PAST, PLAN, P, sub, Store, onLeave, onHide, partScore, qScore, weekIndex, localISO, today0, route, ansMode, modeChips, answerBox };
 
   const VIEWS = { home: viewHome, watch: () => window.LAB_VIEWS.watchList(C), 'exam-room': () => window.LAB_VIEWS.examRoom(C), technique: viewTechnique, 'grade-it': viewTechnique, learn: viewLearn, practice: viewPractice, drills: viewDrills, cards: viewCards, plan: viewPlan, exams: viewExams, errors: viewErrors, tables: viewTables };
 
@@ -887,6 +902,22 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       catch (e) { msg.textContent = 'That file is not an ALTAM study lab backup.'; }
     });
     p.append(save, load, inp, msg); foot.append(p);
+    offline(foot);
+  }
+
+  // GitHub Pages copy: keep the whole app on this device, so it opens without internet, and say when that's done.
+  async function offline(foot) {
+    if (!('serviceWorker' in navigator) || !(location.hostname.endsWith('github.io') || location.search.includes('offline-test'))) return;
+    const st = h('p', { class: 'small', id: 'offline', 'aria-live': 'polite' }, 'Saving a copy of the app on this device…'); foot.prepend(st);
+    navigator.serviceWorker.addEventListener('message', e => {
+      const m = e.data || {}; if (m.type !== 'offline-ready') return;
+      st.textContent = m.unreachable ? (m.ok ? 'You are offline. This is the copy saved on this device; your work is still being saved.' : 'Not saved for offline use yet. Open the app once with internet.') : m.ok ? 'Ready to use offline on this device ✓' : 'Almost ready for offline use. Open the app again with internet to finish.';
+    });
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js'), ask = w => w.postMessage({ type: 'offline-check' });
+      if (reg.active) ask(reg.active); else { const w = reg.installing || reg.waiting; w.addEventListener('statechange', () => { if (w.state === 'activated') ask(w); }); }
+      if ((window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) && navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    } catch (e) { st.textContent = navigator.onLine === false ? '' : 'This browser does not allow an offline copy (private browsing blocks it).'; }
   }
 
   /* ---------------------------------------------------------------- boot */

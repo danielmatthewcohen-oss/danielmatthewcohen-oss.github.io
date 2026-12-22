@@ -173,11 +173,12 @@
     return lobby(C, arg);
   };
 
-  function newSession(C, kind, ref) {
-    const now = Date.now(), base = { t0: now, last: now, acc: 0, kind, mode: C.ansMode(), active: 0, paused: false, ans: {}, got: {}, sc: {}, finished: null };
+  // seed: 0 for the original numbers, otherwise a fresh set for every question in the paper
+  function newSession(C, kind, ref, seed) {
+    const now = Date.now(), base = { t0: now, last: now, acc: 0, kind, mode: C.ansMode(), active: 0, paused: false, ans: {}, got: {}, sc: {}, finished: null, seed: seed || 0 };
     if (kind === 'bank') {
       const p = PAPERS[ref], qs = p.qs.map(id => C.QUESTIONS.find(q => q.id === id)), pts = qs.reduce((a, q) => a + q.points, 0);
-      return Object.assign(base, { ref, name: p.name, limit: pts * PER * MIN, q: qs.map(q => ({ id: q.id, pts: q.points, title: q.title, topics: [q.topic], ms: 0, done: false })) });
+      return Object.assign(base, { ref, name: p.name + (seed ? ' (fresh numbers)' : ''), limit: pts * PER * MIN, q: qs.map(q => ({ id: q.id, pts: q.points, title: q.title, topics: [q.topic], ms: 0, done: false })) });
     }
     const e = C.PAST.find(x => x.id === ref), pts = e.qs.reduce((a, x) => a + x[0], 0);
     return Object.assign(base, { ref, name: 'SOA ' + e.name, limit: pts * PER * MIN, q: e.qs.map(([p, title, tp]) => ({ pts: p, title, topics: tp, ms: 0, done: false })) });
@@ -198,12 +199,13 @@
 <h2>Your timed papers</h2><div id="xres"></div>`;
     app.append(wrap);
     C.modeChips(wrap.querySelector('#xmode'), () => {});
-    const start = (kind, ref) => { keep(newSession(C, kind, ref)); C.route(); };
+    const start = (kind, ref, seed) => { keep(newSession(C, kind, ref, seed)); C.route(); };
     const bank = wrap.querySelector('#xbank');
     Object.entries(PAPERS).forEach(([k, p]) => {
       const qs = p.qs.map(id => C.QUESTIONS.find(q => q.id === id)), pts = qs.reduce((a, q) => a + q.points, 0), c = h('div', { class: 'card' });
       c.innerHTML = `<h3 style="margin-top:0">${p.name}</h3><p class="small">${pts} points in ${pts * PER} minutes</p><ol class="small" style="padding-left:1.2em">${qs.map(q => `<li>${esc(TOPICS[q.topic].name)} <span class="muted">(${q.points})</span></li>`).join('')}</ol>`;
-      const b = h('button', { type: 'button', class: 'btn' }, 'Start ' + p.name.replace('Mock paper ', 'paper ')); b.addEventListener('click', () => start('bank', k)); c.append(b); bank.append(c);
+      const row = h('div', { class: 'row' }), b = h('button', { type: 'button', class: 'btn' }, 'Start ' + p.name.replace('Mock paper ', 'paper ')), f = h('button', { type: 'button', class: 'btn ghost' }, 'With fresh numbers');
+      b.addEventListener('click', () => start('bank', k)); f.addEventListener('click', () => start('bank', k, C.newSeed())); row.append(b, f); c.append(row); bank.append(c);
     });
     const ul = wrap.querySelector('#xpast');
     C.PAST.forEach(e => {
@@ -283,9 +285,9 @@
       head.innerHTML = `<div><h1>Question ${s.active + 1}</h1><div class="row"><span class="tag">${sq.pts} points</span>${s.active === 0 ? '<span class="small muted">In the real exam, Question 1 is answered in Excel.</span>' : ''}</div></div>`;
       box.append(head);
       if (s.kind === 'bank') {
-        const q = C.QUESTIONS.find(x => x.id === sq.id), stem = h('div', { class: 'stem' }); stem.innerHTML = q.stem(q._v); box.append(stem);
+        const q = C.QUESTIONS.find(x => x.id === sq.id), v = C.variant(q, s.seed), stem = h('div', { class: 'stem' }); stem.innerHTML = q.stem(v); box.append(stem);
         q.parts.forEach(p => {
-          const pd = h('div', { class: 'part' }), k = sq.id + '-' + p.id; pd.innerHTML = `<div class="part-q"><span class="pts">${p.pts} pt${p.pts > 1 ? 's' : ''}</span> <b>(${p.id})</b> ${p.q(q._v)}</div>`;
+          const pd = h('div', { class: 'part' }), k = sq.id + '-' + p.id; pd.innerHTML = `<div class="part-q"><span class="pts">${p.pts} pt${p.pts > 1 ? 's' : ''}</span> <b>(${p.id})</b> ${p.q(v)}</div>`;
           const host = h('div'); pd.append(host); box.append(pd);
           boxes.push(C.answerBox(host, { mode: s.mode, key: padKey(s, sq.id, p.id), label: `Question ${s.active + 1} part (${p.id})`, lines: 10, get: () => s.ans[k] || '', set: v => { s.ans[k] = v; keep(s); } }));
         });
@@ -349,16 +351,16 @@
         lab(); det.append(sm); let built = false;
         const build = () => {
           if (built) return; built = true;
-          const body = h('div', { style: 'padding:4px 0 12px' });
+          const v = C.variant(q, s.seed), body = h('div', { style: 'padding:4px 0 12px' }), st = h('div', { class: 'stem' }); st.innerHTML = q.stem(v); body.append(st);
           q.parts.forEach(p => {
             const key = sq.id + '-' + p.id, pd = h('div', { class: 'part' }), ans = h('div', { class: 'xans' });
-            pd.innerHTML = `<div class="part-q"><span class="pts">${p.pts} pt${p.pts > 1 ? 's' : ''}</span> <b>(${p.id})</b> ${p.q(q._v)}</div>`;
+            pd.innerHTML = `<div class="part-q"><span class="pts">${p.pts} pt${p.pts > 1 ? 's' : ''}</span> <b>(${p.id})</b> ${p.q(v)}</div>`;
             if (s.mode === 'hand') pads.push(make(ans, padKey(s, sq.id, p.id), { readOnly: true, label: `Your answer to part (${p.id})` }));
             else if (s.mode === 'type') { const pre = h('pre', { class: 'booklet xpre' }, s.ans[key] || '(nothing written)'); ans.append(pre); }
             else ans.append(h('p', { class: 'small muted' }, 'Your answer is on paper.'));
-            const sol = h('div', { class: 'sol' }); sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(q._v)}</div><h4 style="margin-top:12px">Rubric: tick only what your answer clearly shows</h4>`;
+            const sol = h('div', { class: 'sol' }); sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(v)}</div><h4 style="margin-top:12px">Rubric: tick only what your answer clearly shows</h4>`;
             const ul = h('ul', { class: 'rubric' }), line = h('div', { class: 'score-line' });
-            p.rubric(q._v).forEach(([pt, txt], ri) => {
+            p.rubric(v).forEach(([pt, txt], ri) => {
               const li = h('li'), l = h('label'), cb = h('input', { type: 'checkbox' }), sp = h('span'); cb.checked = (s.got[key] || []).includes(ri); sp.innerHTML = `<b>${pt} pt${pt === 1 ? '' : 's'}.</b> ${txt}`;
               cb.addEventListener('change', () => { s.got[key] = Array.from(ul.querySelectorAll('input')).map((c, j) => (c.checked ? j : -1)).filter(j => j >= 0); keep(s); paint(); lab(); upd(); });
               l.append(cb, sp); li.append(l); ul.append(li);
@@ -382,7 +384,7 @@
       let you = 0, model = 0;
       if (s.kind === 'bank' && s.mode !== 'paper') for (let k = 0; k < s.q.length; k++) {
         const q = C.QUESTIONS.find(x => x.id === s.q[k].id); let w = 0;
-        for (const p of q.parts) { model += estLines(p.sol(q._v)); w += s.mode === 'type' ? typedLines(s.ans[q.id + '-' + p.id]) : linesOf(await Pads.get(padKey(s, q.id, p.id))); }
+        for (const p of q.parts) { model += estLines(p.sol(C.variant(q, s.seed))); w += s.mode === 'type' ? typedLines(s.ans[q.id + '-' + p.id]) : linesOf(await Pads.get(padKey(s, q.id, p.id))); }
         you += w; if (!w) empty.push(k);
       }
       const rec = { d: day, ref: s.ref, kind: s.kind, name: s.name, score: Math.round(10 * r.q.reduce((a, x) => a + (x.score || 0), 0)) / 10, max: s.q.reduce((a, q, k) => a + (gr[k] ? q.pts : 0), 0) || maxP, graded: gr.filter(Boolean).length, n: s.q.length, ms: s.acc, limit: s.limit, q: r.q, topic: tp, empty, lines: model ? { you, model } : null };

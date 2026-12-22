@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Skyward render test</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="cv"></canvas>
+<script src="../js/sim.js"></script><script src="../js/models.js"></script><script src="../js/shaders.js"></script><script src="../js/gl.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+let last = null;
+(async () => {
+  try {
+    const d = await (await fetch('old-save.json')).json(); load(d); G.auto = false;
+    if (!View.init(document.getElementById('cv'))) throw new Error('no webgl2');
+    window.show = (x, y, z, hour, o = {}) => { cam.x = x; cam.y = y; cam.z = z; if (hour != null) { const target = Math.floor(G.tick / TPD) * TPD + Math.round(hour * TPH); while (G.tick < target) step(); } last = { hour, ...o }; View.resize(); for (let i = 0; i < 3; i++) View.frame(.016, .5, { jump: true, ...last }); return JSON.stringify(View.stats); };
+    const loop = () => { if (last) { View.resize(); View.frame(.016, .5, { jump: true, ...last }); } requestAnimationFrame(loop); }; loop();
+    window.ready = true; document.title = 'ready';
+    show(+qs.get('x') || 60, +qs.get('y') || 20, +qs.get('z') || 14, +qs.get('h') || 11);
+  } catch (e) { document.title = 'ERR'; window.err = String(e && e.stack || e); }
+})();
+</script>

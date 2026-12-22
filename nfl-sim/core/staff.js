@@ -134,6 +134,13 @@
     startJob(best, t.id, season + 1, 'hired');
     F.news(F.teamName(t.id) + ' hire ' + best.name + ' as ' + St.roleName(role).toLowerCase() + (re ? ' (rehired; previously ' + best.career.filter(function (j) { return j.to != null; }).slice(-1).map(function (j) { return F.teamAbbr(j.tid) + ' ' + j.from + '-' + j.to; }).join('') + ')' : best.exPid ? ' (former player)' : ''), role === 'GM' ? 'front' : 'coach', t.id);
   }
+  // Give a club added after the league started its own manager and executive.
+  St.fill = function (tid, coach, gm) {
+    [['HC', coach], ['GM', gm]].forEach(function (x) {
+      var c = St.add({ name: x[1] || F.randName(F.L.teams[tid].nat), age: F.randInt(40, 58), role: x[0], rating: Math.round(F.clamp(F.gauss(62, 5), 48, 78)), real: !!x[1] });
+      startJob(c, tid, F.L.season, 'hired');
+    });
+  };
   // Mid-season change (used by leagues where managers rarely survive a bad run).
   St.sack = function (tid, why) {
     var L = L_(), t = L.teams[tid], c = St.get(t.hc); if (!c) return;

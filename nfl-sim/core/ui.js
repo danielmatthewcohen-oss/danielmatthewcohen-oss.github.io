@@ -39,7 +39,7 @@ if (!FO.Story && typeof document !== 'undefined') document.write('<script src=".
   function tabs(base, list, cur) { return '<div class="tabs">' + list.map(function (x) { return '<a href="' + base + x[0] + '" class="' + (cur === x[0] ? 'active' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>'; }
   function toast(msg) { var t = $('#toast'); t.innerHTML = msg; t.classList.remove('hidden'); clearTimeout(U._tt); U._tt = setTimeout(function () { t.classList.add('hidden'); }, 3500); }
   U.toast = toast;
-  var NEWS_T = { sign: 'Signing', resign: 'Re-sign', extend: 'Extension', trade: 'Trade', release: 'Release', injury: 'Injury', award: 'Award', champ: 'Champion', record: 'Record', coach: 'Coaching', front: 'Front office', draft: 'Draft', game: 'Game', perf: 'Big game', retire: 'Retired', league: 'League', player: 'Camp', news: 'News', transfer: 'Transfer', promo: 'Promotion' };
+  var NEWS_T = { sign: 'Signing', resign: 'Re-sign', extend: 'Extension', trade: 'Trade', release: 'Release', injury: 'Injury', award: 'Award', champ: 'Champion', record: 'Record', coach: 'Coaching', front: 'Front office', draft: 'Draft', game: 'Game', perf: 'Big game', retire: 'Retired', league: 'League', player: 'Camp', news: 'News', transfer: 'Transfer', promo: 'Promotion', cup: 'Cup' };
   function newsList(items) {
     if (!items.length) return '<div class="empty">No news yet.</div>';
     return items.map(function (n) {
@@ -495,8 +495,9 @@ if (!FO.Story && typeof document !== 'undefined') document.write('<script src=".
     var keys = Object.keys(p.stats).filter(function (k) { return !/p$/.test(k); }).sort();
     var car = F.careerTotals(p);
     h += card(S().ui.regLabel || 'Regular season', table(['Season', 'Team'].concat(statHead(p)), keys.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(+k), chip(s.tid)].concat(statCells(s, p)); }).concat(keys.length ? [['<b>Career</b>', ''].concat(statCells(car, p))] : []), { sortable: false }), 'tight');
-    var pk = Object.keys(p.stats).filter(function (k) { return /p$/.test(k); }).sort();
+    var pk = Object.keys(p.stats).filter(function (k) { return /\dp$/.test(k); }).sort(), ck = Object.keys(p.stats).filter(function (k) { return /cp$/.test(k); }).sort();
     if (pk.length) h += '<div style="height:16px"></div>' + card(S().ui.poLabel || 'Playoffs', table(['Season', 'Team'].concat(statHead(p)), pk.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
+    if (ck.length) h += '<div style="height:16px"></div>' + card(S().ui.cupLabel || 'Cups', table(['Season', 'Team'].concat(statHead(p)), ck.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
     return h;
   };
 

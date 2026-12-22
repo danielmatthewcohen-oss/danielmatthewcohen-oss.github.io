@@ -284,7 +284,7 @@
 
   // ---------- Game simulation ----------
   var C0 = 75, BK = 0.222, BBB = 0.071, BHR = 0.0245, BABIP = 0.279, HOME = 1.03, DEF0 = 76;
-  var use = {}, lastStart = {};
+  var use = {}, lastStart = {}, useL = null; // recent workloads; belong to one league at a time
   function dkey(g) { return g.season * 400 + g.day; }
   function pitchedOn(pid, dk) { var u = use[pid]; if (!u) return null; for (var i = u.length - 1; i >= 0; i--) if (u[i][0] === dk) return u[i][1]; return null; }
   function relAvail(p, dk) {
@@ -355,6 +355,7 @@
       setup: rps.slice(1, 3).filter(function (p) { return p !== start; }), staff: [], cur: null, usedIds: {} };
   }
   S.simGame = function (g) {
+    if (useL !== F.L) { useL = F.L; use = {}; lastStart = {}; }
     var L = F.L, po = g.type === 'po', dk = dkey(g);
     var T = [side(g.home, po, dk, 0), side(g.away, po, dk, 1)];
     var box = {}, score = [0, 0], ls = [[], []], errs = [0, 0], wCand = [null, null], lCand = [null, null];

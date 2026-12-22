@@ -22,21 +22,35 @@
       });
     });
   }
-  // Box scores repeat the same field names thousands of times, so saves store them as rows of values under shared headers.
-  function packBoxes(B) {
-    var heads = [], idx = {}, out = {};
-    for (var gid in B) {
-      var rows = [], box = B[gid];
-      for (var pid in box) {
-        var ks = Object.keys(box[pid]), sig = ks.join(','), h = idx[sig];
-        if (h == null) { h = idx[sig] = heads.length; heads.push(ks); }
-        var row = [h, +pid]; for (var i = 0; i < ks.length; i++) row.push(box[pid][ks[i]]);
-        rows.push(row);
-      }
-      out[gid] = rows;
+  // A league repeats the same field names tens of thousands of times. Saves store every object as [shape, values...]
+  // against one shared list of shapes, which roughly halves their size. Arrays are [0, items...].
+  function pack(root) {
+    var heads = [null], idx = {};
+    function enc(v) {
+      if (v === null || typeof v !== 'object') return v;
+      var i, out;
+      if (Array.isArray(v)) { out = [0]; for (i = 0; i < v.length; i++) out.push(v[i] === undefined ? null : enc(v[i])); return out; }
+      var ks = [], sig = '';
+      for (var k in v) if (v[k] !== undefined) { ks.push(k); sig += k + '\u0001'; }
+      var h = idx[sig]; if (h === undefined) { h = idx[sig] = heads.length; heads.push(ks); }
+      out = [h]; for (i = 0; i < ks.length; i++) out.push(enc(v[ks[i]]));
+      return out;
     }
-    return { packed: 1, heads: heads, g: out };
+    var data = enc(root);
+    return { fmt: 2, heads: heads, data: data };
   }
+  function unpack(P) {
+    var heads = P.heads;
+    function dec(v) {
+      if (v === null || typeof v !== 'object') return v;
+      var i, out;
+      if (v[0] === 0) { out = []; for (i = 1; i < v.length; i++) out.push(dec(v[i])); return out; }
+      var ks = heads[v[0]]; out = {}; for (i = 0; i < ks.length; i++) out[ks[i]] = dec(v[i + 1]);
+      return out;
+    }
+    return dec(P.data);
+  }
+  // Saves from before this format: plain leagues, some with packed box scores.
   function unpackBoxes(P) {
     if (!P || !P.packed) return P || {};
     var B = {};
@@ -46,8 +60,9 @@
     }
     return B;
   }
-  function dump(L) { var b = L.boxes; L.boxes = packBoxes(b); try { return JSON.stringify(L); } finally { L.boxes = b; } }
-  F.packTest = { dump: dump, unpack: unpackBoxes };
+  function dump(L) { return JSON.stringify(pack(L)); }
+  function parse(txt) { var o = JSON.parse(txt); return o && o.fmt === 2 ? unpack(o) : o; }
+  F.packTest = { dump: dump, parse: parse };
   var lastKey = function () { return 'fo:' + F.S.id + ':last'; };
   var Sv = F.Save = {};
   Sv.list = function () {
@@ -65,7 +80,7 @@
   Sv.load = function (id) {
     return tx('readonly', function (st) { return st.get(id); }).then(function (rec) {
       if (!rec) throw new Error('Save not found');
-      F.L = JSON.parse(rec.data);
+      F.L = parse(rec.data);
       F.afterLoad(F.L);
       F.L.slotId = id;
       try { localStorage.setItem(lastKey(), id); } catch (e) { /* ignore */ }
@@ -84,7 +99,7 @@
   };
   Sv.importFile = function (file) {
     return file.text().then(function (txt) {
-      var L = JSON.parse(txt);
+      var L = parse(txt);
       if (!L.teams || !L.players) throw new Error('Not a league file');
       if (L.sport && L.sport !== F.S.id) throw new Error('That save is for ' + L.sport.toUpperCase() + ', not ' + F.S.short + '. Open it from that sport.');
       F.L = L; F.afterLoad(L); L.slotId = null;

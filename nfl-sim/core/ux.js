@@ -41,7 +41,7 @@
   X.teamSwitch = function (tid) { return '<select class="team-switch" id="uxTeam" aria-label="Go to another team">' + teamOptions(tid) + '</select>'; };
 
   // ---------- Recap: what happened while the calendar moved ----------
-  var W = { champ: 100, promo: 78, record: 62, trade: 34, transfer: 34, award: 40, coach: 30, front: 20, sign: 26, resign: 20, extend: 22, tag: 18, option: 6, release: 12, injury: 20, perf: 26, retire: 16, draft: 18, game: 8, player: 8, league: 5, tx: 3 };
+  var W = { champ: 100, promo: 78, cup: 46, record: 62, trade: 34, transfer: 34, award: 40, coach: 30, front: 20, sign: 26, resign: 20, extend: 22, tag: 18, option: 6, release: 12, injury: 20, perf: 26, retire: 16, draft: 18, game: 8, player: 8, league: 5, tx: 3 };
   X.beforeSim = function () {
     var L = A.L(); X.stopped = false;
     before = { L: L, newsId: L.newsId, label: A.phaseText(), fav: X.fav(), played: {} };
@@ -53,7 +53,7 @@
     var fav = X.fav(), items = [], favItems = [];
     for (var i = L.news.length - 1; i >= 0 && L.news[i].id > b.newsId; i--) {
       var n = L.news[i], p = n.pid && L.players[n.pid], s = W[n.type] != null ? W[n.type] : 6;
-      if (/^BLOCKBUSTER|^HALL OF FAME|PERFECT GAME|no-hitter/.test(n.text)) s += 32;
+      if (/^BLOCKBUSTER|^CUP SHOCK|^HALL OF FAME|PERFECT GAME|no-hitter/.test(n.text)) s += 32;
       if (p) s += Math.max(-10, (p.ovr - 80) * 1.6);
       var mine = fav != null && (n.tid === fav || n.text.indexOf(A.teamName(fav)) >= 0);
       if (mine) { favItems.push({ n: n, s: s }); s += 14; }

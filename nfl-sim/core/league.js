@@ -12,7 +12,13 @@
   // ---------- Roster index (cached; every team change goes through F.setTeam) ----------
   F._rv = 0;
   var rCache = { v: -1, map: null };
-  F.setTeam = function (p, tid) { if (p.tid !== tid) { p.tid = tid; F._rv++; } };
+  // Keep the index current by moving one player at a time; lists stay in id order, as a full rebuild would leave them.
+  function put(p) { var l = rCache.map[p.tid] || (rCache.map[p.tid] = []), i = l.length; while (i > 0 && l[i - 1].id > p.id) i--; l.splice(i, 0, p); }
+  F.setTeam = function (p, tid) {
+    if (p.tid === tid) return;
+    if (rCache.v === F._rv && rCache.L === F.L && F.L.players[p.id] === p) { var l = rCache.map[p.tid], i = l ? l.indexOf(p) : -1; if (i >= 0) { l.splice(i, 1); p.tid = tid; put(p); return; } }
+    p.tid = tid; F._rv++;
+  };
   function rebuild() {
     var m = {}, P = F.L.players;
     for (var k in P) { var p = P[k]; (m[p.tid] || (m[p.tid] = [])).push(p); }
@@ -125,7 +131,7 @@
     if (o.tid >= 0) p.history.push({ season: L.season, tid: o.tid, how: o.how || 'roster' });
     if (o.college) p.college = o.college;
     L.players[p.id] = p;
-    F._rv++;
+    if (rCache.v === F._rv && rCache.L === L) put(p); else F._rv++;
     return p;
   };
   // Generic yearly development: young players grow toward potential, vets decline.

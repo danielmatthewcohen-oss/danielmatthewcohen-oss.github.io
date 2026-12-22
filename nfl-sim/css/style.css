@@ -242,7 +242,7 @@ table.sortable th[data-dir=asc]::after { content: ' ▴'; color: var(--accent); 
 .my-team { border-top: 3px solid var(--tc, var(--accent)); }
 .my-team h3 { text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--warn); margin: 0 0 4px; }
 .my-team .rec { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.mt-row { display: grid; grid-template-columns: 42px 1fr; gap: 8px; align-items: baseline; margin-top: 9px; }
+.mt-row { display: grid; grid-template-columns: 54px 1fr; gap: 8px; align-items: baseline; margin-top: 9px; }
 .mt-list { margin-top: 10px; display: grid; gap: 4px; }
 .mt-p { overflow: hidden; text-overflow: ellipsis; }
 .mt-news { margin-top: 8px; border-top: 1px solid var(--line); }
@@ -324,3 +324,12 @@ tr.fav > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
   #controls { gap: 6px; } #controls button { flex: 1 1 auto; } #controls select { flex: 1 1 104px; width: 104px; min-width: 0; } #controls [data-act=quicksave] { display: none; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tabs a { flex: none; } .tabs .team-switch { flex: none; }
 }
+
+/* English cups */
+.lv { display: inline-block; min-width: 26px; text-align: center; font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 4px; background: #2a3442; color: var(--muted); }
+.cup-row { grid-template-columns: 30px 1fr auto; } .cup-grid { grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); }
+.po-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; } .po-cols .bk-game { margin-top: 8px; } .po-cols .bk-h { text-align: left; }
+.seg { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; } .seg a { white-space: nowrap; }
+.t-cup, .t-promo { color: var(--warn); } .t-transfer { color: var(--good); }
+
+.grid > * { min-width: 0; }

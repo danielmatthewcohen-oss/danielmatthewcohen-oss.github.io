@@ -125,7 +125,7 @@
   };
 
   // ---------- Playing a game ----------
-  function statKey(g) { return g.type === 'reg' ? String(g.season) : g.season + 'p'; }
+  function statKey(g) { return g.type === 'reg' ? String(g.season) : F.S.statKey ? F.S.statKey(g) : g.season + 'p'; }
   F.playGame = function (g) {
     var L = F.L, S = F.S;
     if (g.line == null) g.line = F.computeLine(g);

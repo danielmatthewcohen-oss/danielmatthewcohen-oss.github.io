@@ -202,7 +202,7 @@
         cap: `Premiums per policy issued, discounted at 10%. Margin = ${n(v.npv, 2)} / ${n(v.epvP, 2)} = ${n(v.pm * 100, 2)}%.` });
       const curve = (sig, lo, hi) => { const pts = []; for (let k = 0; k <= 160; k++) { const r = lo + (hi - lo) * k / 160; pts.push([r * 100, AM.npv(sig, r)]); } return pts; };
       const rate1 = CH({ series: [{ name: 'NPV', pts: curve(v.sig, -0.78, 0.8), slot: 1, anim: true }], refY: [{ y: 0, name: '' }], xLabel: 'Discount rate (%)', xName: 'rate', tipX: x => n(x, 1) + '%', yDp: 2,
-        marks: v.roots.map(r => ({ x: r * 100, y: 0, name: n(r * 100, 1) + '%', dy: 20 })) }, 'NPV of the signature (−100, 120.37, 51.66, −17.57) at different discount rates: zero twice.');
+        marks: v.roots.map(r => ({ x: r * 100, y: 0, name: n(r * 100, 1) + '%', dy: 20 })) }, `NPV of the signature (−100, ${n(v.sig[1], 2)}, ${n(v.sig[2], 2)}, −${n(-v.sig[3], 2)}) at different discount rates: zero twice.`);
       const rate2 = CH({ series: [{ name: 'Original signature', pts: curve(v.sig, -0.2, 0.8), slot: 1 }, { name: 'After zeroization', pts: curve(v.sig2, -0.2, 0.8), slot: 2, anim: true }], refY: [{ y: 0, name: '' }], refX: [{ x: 10, name: '10% hurdle' }],
         xLabel: 'Discount rate (%)', xName: 'rate', tipX: x => n(x, 1) + '%', yDp: 2, marks: [{ x: v.irr2 * 100, y: 0, name: 'IRR ' + n(v.irr2 * 100, 2) + '%', slot: 2, dy: 20 }] }, 'After zeroization the NPV crosses zero once: a single IRR.');
       const zB = BA({ cats, bars: [{ k: 'v0', c: 0, v: -100, slot: 1 }, { k: 'v1', c: 1, v: v.pr[0], slot: 1 }, { k: 'v2', c: 2, v: v.pr2n, slot: 1 }, { k: 'v3', c: 3, v: 0, slot: 1, lab: '0' }],

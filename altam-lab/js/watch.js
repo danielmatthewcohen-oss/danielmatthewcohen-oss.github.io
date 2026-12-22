@@ -6,14 +6,15 @@
   const V = window.LAB_VIEWS = window.LAB_VIEWS || {};
   const TOK = /\\\[[\s\S]*?\\\]|<p>[\s\S]*?<\/p>|<table[\s\S]*?<\/table>|<ul>[\s\S]*?<\/ul>/g;
   const pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
-  const MODES = [['watch', 'Watch'], ['last', 'Finish it'], ['try', 'Your turn']];
+  const MODES = [['watch', 'Watch'], ['last', 'Finish it'], ['try', 'Your turn'], ['fresh', 'Fresh numbers']];
   const HELP = {
     watch: 'The answer is written for you, one line at a time. Before you read the reason for a line, try to say it yourself.',
     last: 'The answer is written except the last line of each part. You write that line, then check it.',
     try: 'You name what the grader will look for, then write every line yourself before you see it.',
+    fresh: 'The same question with new numbers. You plan each part and write every line before you check it, so you have to do the working, not remember it.',
   };
   const still = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const href = (id, m) => '#watch-' + id + (m === 'watch' ? '' : '-' + m);
+  const href = (id, m) => '#watch-' + id + (m === 'watch' ? '' : m === 'fresh' ? '-fresh-new' : '-' + m);
 
   /* ---------------------------------------------------------------- list of walkthroughs */
   V.watchList = function (C) {
@@ -22,7 +23,7 @@
     wrap.innerHTML = `<h1>Watch it solved</h1>
 <p class="lead">Every practice question answered the way a full-credit booklet answer looks. Each line is written next to a live picture of what it means, and the point it earns is ticked in the margin.</p>
 <section class="grid2" style="margin:18px 0">
-  <div class="block pink"><h2 style="margin-top:0">How to use one</h2><ol><li><b>Watch</b> it through once.</li><li><b>Finish it:</b> you write the last line of each part.</li><li><b>Your turn:</b> you name the grader's points, then write every line.</li><li>A few days later, answer it <b>timed</b>, by hand.</li></ol></div>
+  <div class="block pink"><h2 style="margin-top:0">How to use one</h2><ol><li><b>Watch</b> it through once.</li><li><b>Finish it:</b> you write the last line of each part.</li><li><b>Your turn:</b> you name the grader's points, then write every line.</li><li><b>Fresh numbers:</b> the same again with numbers you haven't seen.</li><li>A few days later, answer it <b>timed</b>, by hand.</li></ol></div>
   <div class="block plain"><h2 style="margin-top:0">Why in this order</h2><p>Reading a solution feels like learning it, but the exam makes you produce one. Each step hands you more of the writing, so by the time you sit the question timed you know what a full answer contains and how long it is.</p></div>
 </section>`;
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
@@ -33,7 +34,7 @@
         const r = seen[q.id], card = h('div', { class: 'card w-item' });
         card.innerHTML = `<div class="row"><h3 style="margin:0">${esc(q.title)}</h3><span class="spacer"></span>${r ? `<span class="tag em">${r.of ? `Your turn: ${r.had} of ${pl(r.of, 'line')}` : 'Watched'}</span>` : ''}<span class="tag">${q.points} pts</span></div>
 <p class="muted" style="margin:.5em 0 .8em">${esc(W[q.id].blurb)}</p>
-<div class="row"><a class="btn small" href="${href(q.id, 'watch')}">Watch</a><a class="btn ghost small" href="${href(q.id, 'last')}">Finish it</a><a class="btn ghost small" href="${href(q.id, 'try')}">Your turn</a><a class="btn ghost small" href="#${q.id}">Timed, on your own</a></div>`;
+<div class="row"><a class="btn small" href="${href(q.id, 'watch')}">Watch</a><a class="btn ghost small" href="${href(q.id, 'last')}">Finish it</a><a class="btn ghost small" href="${href(q.id, 'try')}">Your turn</a><a class="btn ghost small" href="${href(q.id, 'fresh')}">Fresh numbers</a><a class="btn ghost small" href="#${q.id}">Timed, on your own</a></div>`;
         sec.append(card);
       });
       wrap.append(sec);
@@ -43,12 +44,15 @@
 
   /* ---------------------------------------------------------------- player */
   V.watch = function (C, arg) {
-    const m0 = /^(.*?)(?:-(last|try))?$/.exec(arg), id = m0[1], mode = m0[2] || 'watch';
+    const m0 = /^(.*?)(?:-(last|try|fresh)(?:-(\d{1,6}|new))?)?$/.exec(arg), id = m0[1], tab = m0[2] || 'watch';
+    if (tab === 'fresh' && !/^\d+$/.test(m0[3] || '')) { location.replace('#watch-' + id + '-fresh-' + C.newSeed()); return; }
+    const seed = tab === 'fresh' ? Number(m0[3]) : 0, mode = seed ? 'try' : tab;
     const { h, esc, plain, app, QUESTIONS, TOPICS, P, sub, Store, pf } = C;
     const q = QUESTIONS.find(x => x.id === id), w = (window.WALKS || {})[id];
     if (!q || !w) return V.watchList(C);
-    const v = q._v, RM = el => { if (window.renderMath) window.renderMath(el); };
-    const steps = w.make(v).map(st => Object.assign({}, st)), rub = {}, toks = {}, ptr = {}, partOf = {};
+    const v = C.variant(q, seed), RM = el => { if (window.renderMath) window.renderMath(el); };
+    // The pictures and the narration are written for the original numbers, so a fresh set goes without them.
+    const steps = w.make(q._v).map(st => Object.assign({}, st, seed ? { sc: null, say: st.p ? (st.plan ? 'These are the points in this part.' : '') : 'Same question, new numbers. Read it as if you had never seen it: note the values you will need, then plan and write each part.' } : {})), rub = {}, toks = {}, ptr = {}, partOf = {};
     q.parts.forEach(p => { partOf[p.id] = p; rub[p.id] = p.rubric(v); toks[p.id] = p.sol(v).match(TOK) || []; });
     steps.forEach(st => { st.nn = st.plan ? 0 : st.n === undefined ? (st.p ? 1 : 0) : st.n; if (st.p) { st.from = ptr[st.p] || 0; ptr[st.p] = st.from + st.nn; } });
     q.parts.forEach(p => { const left = toks[p.id].length - (ptr[p.id] || 0); if (left > 0) { const ps = steps.filter(st => st.p === p.id); if (ps.length) ps[ps.length - 1].nn += left; } });
@@ -68,11 +72,11 @@
     const first = C.weekIndex() <= 0 && (id === 'q-hsd-euler' || id === 'q-profit-zero') && !C.qScore(q);
     wrap.innerHTML = `
 <p class="small"><a href="#watch">All walkthroughs</a> · ${esc(TOPICS[q.topic].name)}</p>
-<div class="w-head"><div><h1>${esc(q.title)}</h1><p class="muted" style="margin:.2em 0 0">${q.points} points · about ${Math.round(q.points * 3)} minutes at exam pace</p></div>
-<nav class="row w-modes" aria-label="Mode">${MODES.map(([m, lab]) => `<a class="chip" href="${href(id, m)}"${m === mode ? ' aria-current="true"' : ''}>${lab}</a>`).join('')}</nav></div>
-<p class="muted small w-help">${HELP[mode]}</p>
+<div class="w-head"><div><h1>${esc(q.title)}</h1><p class="muted" style="margin:.2em 0 0">${q.points} points · about ${Math.round(q.points * 3)} minutes at exam pace${seed ? ` · fresh numbers, set ${seed}` : ''}</p></div>
+<nav class="row w-modes" aria-label="Mode">${MODES.map(([m, lab]) => `<a class="chip" href="${href(id, m)}"${m === tab ? ' aria-current="true"' : ''}>${lab}</a>`).join('')}</nav></div>
+<p class="muted small w-help">${HELP[tab]}</p>
 ${first && mode === 'watch' ? `<div class="card pink-card"><p style="margin:0"><b>Your plan uses this question as a timed diagnostic this week.</b> Do that first: a walkthrough teaches you more once you've struggled with the question.</p><a class="btn small" href="#${id}">Do it timed first</a></div>` : ''}
-<div class="w-grid">
+<div class="w-grid${seed ? ' no-stage' : ''}">
   <section class="w-stage" aria-label="Illustration"></section>
   <section class="w-narr" aria-live="polite"></section>
   <section class="w-paper" aria-label="The booklet" tabindex="0"></section>
@@ -156,7 +160,7 @@ ${first && mode === 'watch' ? `<div class="card pink-card"><p style="margin:0"><
         }
         RM(body); return;
       }
-      const say = h('p'); say.innerHTML = st.say || ''; body.append(say);
+      if (st.say) { const say = h('p'); say.innerHTML = st.say; body.append(say); }
       if (st.pts && st.pts.length) body.append(got(st));
       if (yours(i) && st.plan) {
         const ul = h('ul', { class: 'rubric' }), nm = named[i] || (named[i] = []);
@@ -171,7 +175,7 @@ ${first && mode === 'watch' ? `<div class="card pink-card"><p style="margin:0"><
         const row = h('div', { class: 'row verdict' }), yes = h('button', { type: 'button', class: 'chip' }, 'I had it'), no = h('button', { type: 'button', class: 'chip' }, 'I missed it');
         const paintV = () => { yes.setAttribute('aria-pressed', String(verdict[i] === 1)); no.setAttribute('aria-pressed', String(verdict[i] === 0)); };
         yes.addEventListener('click', () => { verdict[i] = 1; paintV(); meter(); }); no.addEventListener('click', () => { verdict[i] = 0; paintV(); meter(); });
-        paintV(); row.append(h('b', null, 'Compare. Did you have it?'), yes, no); body.append(row);
+        paintV(); row.append(h('b', null, 'Compare, number by number. Did you have it?'), yes, no); body.append(row);
       }
       RM(body);
     }
@@ -186,24 +190,24 @@ ${first && mode === 'watch' ? `<div class="card pink-card"><p style="margin:0"><
         let nm = 0, nof = 0; steps.forEach((st, k) => { if (yours(k) && st.plan) { nof += rub[st.p].length; nm += (named[k] || []).length; } });
         const undone = ks.length - ks.filter(k => verdict[k] !== undefined).length;
         body.innerHTML = `<p><b>You had ${had} of ${pl(ks.length, 'line')}${nof ? ` and named ${nm} of ${nof} grader points` : ''}.</b>${undone ? ` ${undone} not marked.` : ''} ${had >= 0.8 * ks.length ? 'Strong. In a few days, answer it timed and by hand.' : 'Look at the missed lines now, then do this again in two or three days.'}</p>`;
-        if (mode === 'try') { rec[id] = { d: day, had, of: ks.length, nm, nof }; Store.save('progress'); }
+        if (mode === 'try') { const r1 = { d: day, had, of: ks.length, nm, nof }; rec[id] = Object.assign({}, rec[id], seed ? { d: day, fresh: Object.assign(r1, { seed }) } : r1); Store.save('progress'); }
         if (miss.length) {
           const desc = miss.map(k => { const st = steps[k]; return `(${st.p}) ` + (st.pts && st.pts.length ? st.pts.map(ri => plain(rub[st.p][ri][1])).join('; ') : plain(st.say || '').split(/(?<=[.!?])\s/)[0]); });
           const ul = h('ul'); desc.forEach(t => ul.append(h('li', null, t))); body.append(h('p', { style: 'margin-bottom:.2em;font-weight:700' }, 'Lines you missed'), ul);
           const log = h('button', { type: 'button', class: 'btn ghost small' }, 'Add these to my error log');
           log.addEventListener('click', () => {
             const eid = 'err-' + Date.now().toString(36);
-            Object.assign(Store.doc(eid), { date: day, topic: q.topic, cat: 'Presentation or technique', src: 'Walkthrough: ' + q.title, what: 'Lines missed: ' + desc.join(' | '), fix: '' });
+            Object.assign(Store.doc(eid), { date: day, topic: q.topic, cat: 'Presentation or technique', src: 'Walkthrough: ' + q.title + (seed ? ` (set ${seed})` : ''), what: 'Lines missed: ' + desc.join(' | '), fix: '' });
             Store.save(eid); log.textContent = 'Added to your error log'; log.disabled = true;
           });
           body.append(h('p', null)); body.lastChild.append(log);
         }
       }
-      const lose = q.parts.filter(p => p.lose);
+      const lose = q.parts.map(p => ({ id: p.id, lose: C.loseOf(p, v) })).filter(p => p.lose);
       if (lose.length) { const lz = h('div', { class: 'lose' }); lz.innerHTML = `<b>Where points are lost on this question</b><ul style="margin:.4em 0 0">${lose.map(p => `<li>(${p.id}) ${p.lose}</li>`).join('')}</ul>`; body.append(lz); }
       const all = QUESTIONS.filter(x => (window.WALKS || {})[x.id]), nx = all[(all.findIndex(x => x.id === id) + 1) % all.length];
       const cta = h('div', { class: 'row', style: 'margin-top:14px' });
-      cta.innerHTML = (mode === 'watch' ? `<a class="btn" href="${href(id, 'last')}">Now finish it yourself</a>` : mode === 'last' ? `<a class="btn" href="${href(id, 'try')}">Now write every line</a>` : `<a class="btn" href="#${id}">Do it timed, by hand</a>`) + `<a class="btn ghost" href="${href(nx.id, 'watch')}">Next: ${esc(nx.title)}</a>`;
+      cta.innerHTML = (mode === 'watch' ? `<a class="btn" href="${href(id, 'last')}">Now finish it yourself</a>` : mode === 'last' ? `<a class="btn" href="${href(id, 'try')}">Now write every line</a>` : seed ? `<a class="btn" href="${href(id, 'fresh')}">Another set of numbers</a>` : `<a class="btn" href="${href(id, 'fresh')}">Now with fresh numbers</a>`) + (mode === 'try' ? `<a class="btn ghost" href="#${id}~new">Timed, by hand</a>` : '') + `<a class="btn ghost" href="${href(nx.id, 'watch')}">Next: ${esc(nx.title)}</a>`;
       body.append(cta);
     }
 

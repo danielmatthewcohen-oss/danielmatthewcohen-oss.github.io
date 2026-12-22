@@ -179,9 +179,11 @@
 
   // ---------- small helpers ----------
   function round(x, dp) { const f = Math.pow(10, dp); return Math.round(x * f) / f; }
+  const fmts = {}; // one formatter per number of decimals: creating them is the slow part
   function fmt(x, dp) {
     if (x === null || x === undefined || Number.isNaN(x)) return '—';
-    const s = Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    const k = dp === undefined ? 'any' : dp, f = fmts[k] || (fmts[k] = new Intl.NumberFormat('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+    const s = f.format(Math.abs(x));
     return (x < 0 && Number(s.replace(/,/g, '')) !== 0 ? '-' : '') + s;
   }
   function seeded(seed) { // mulberry32

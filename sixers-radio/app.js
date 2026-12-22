@@ -107,19 +107,67 @@
     return s < 60 && m * 60 + s <= (quarter > 4 ? 300 : 720) ? m * 60 + s : null;
   }
   const median = a => { const b = [...a].sort((x, y) => x - y), i = b.length >> 1; return b.length % 2 ? b[i] : (b[i - 1] + b[i]) / 2; };
-  // When did the arena clock read this? While it runs, "time of play + clock" stays constant, so plays
-  // fall into runs that share one value. Returns null until a play after that moment has been posted.
-  function whenClockRead(plays, period, clock) {
+  // While the arena clock runs, "time of play + clock" stays constant, so plays fall into runs
+  // that share one value. A stoppage starts a new run.
+  function clockRuns(plays) {
     const runs = [];
     for (const p of plays) {
-      if (!p.wallclock || p.period.number !== period) continue;
+      if (!p.wallclock || !p.clock || !p.period) continue;
       const c = p.clock.displayValue.split(':').reduce((a, x) => a * 60 + Number(x), 0);
-      const sum = Date.parse(p.wallclock) / 1000 + c, last = runs[runs.length - 1];
-      if (last && Math.abs(sum - median(last.sums.slice(-6))) <= 3) { last.sums.push(sum); last.lo = Math.min(last.lo, c); }
-      else runs.push({ sums: [sum], hi: c, lo: c });
+      const w = Date.parse(p.wallclock) / 1000, last = runs[runs.length - 1];
+      if (last && last.q === p.period.number && Math.abs(w + c - median(last.sums.slice(-6))) <= 3) {
+        last.sums.push(w + c); last.lo = Math.min(last.lo, c); last.w1 = Math.max(last.w1, w);
+      } else runs.push({ q: p.period.number, sums: [w + c], hi: c, lo: c, w0: w, w1: w });
     }
+    for (const r of runs) r.sum = median(r.sums.slice(0, 12));
+    return runs;
+  }
+  // When did the clock read this? Null until a play after that moment has been posted.
+  function whenClockRead(plays, period, clock) {
+    const runs = clockRuns(plays).filter(r => r.q === period);
     const run = runs.find(r => r.lo < clock && clock <= r.hi) || runs.find(r => r.hi <= clock && r.lo < clock);
-    return run ? median(run.sums.slice(0, 12)) - clock : null;
+    return run ? run.sum - clock : null;
+  }
+  // The other way round: what did the clock read at this moment, and what had just happened?
+  function gameAt(plays, w) {
+    const runs = clockRuns(plays);
+    let i = runs.length - 1;
+    while (i >= 0 && runs[i].w0 > w) i--;
+    if (i < 0) return null;
+    const r = runs[i], after = runs[i + 1];
+    let c = r.sum - w;
+    if (w <= r.w1) c = Math.min(r.hi, Math.max(r.lo, c));
+    else if (after) c = after.q === r.q ? Math.min(r.lo, Math.max(after.hi, after.sum - w)) : r.lo;
+    let play = null;
+    for (const p of plays) if (p.wallclock && Date.parse(p.wallclock) / 1000 <= w) play = p;
+    const stopped = /timeout|foul|end of|free throw|violation|review/i.test(play ? play.text : '');
+    if (!after && w > r.w1) c = stopped ? r.lo : Math.min(r.lo, c);
+    return { q: r.q, clock: Math.max(0, c), text: play ? play.text : '', sure: !!after || w <= r.w1 };
+  }
+  let plays = [];
+  async function loadPlays() {
+    const r = await fetch(ESPN + 'summary?event=' + game.id, { cache: 'no-store' });
+    const got = (await r.json()).plays;
+    if (got && got.length) plays = got;
+  }
+  // Keep the play list fresh while the "radio is at" readout needs it.
+  (async () => {
+    for (;;) {
+      if (game && game.live && player.state === 'playing' && document.visibilityState === 'visible') { try { await loadPlays(); } catch (e) { /* next time */ } }
+      await new Promise(r => setTimeout(r, plays.length || !game || !game.live ? 8000 : 2000));
+    }
+  })();
+  const quarterName = q => q < 5 ? 'Q' + q : q === 5 ? 'OT' : (q - 4) + 'OT';
+  function drawWhere(i) {
+    const on = i.state === 'playing' && !!(game && game.live);
+    $('where').hidden = !on;
+    if (!on) return;
+    const at = plays.length ? gameAt(plays, player.stationNow() - RadioPlayer.LEAD - i.target + (i.drift || 0) - S.radioLag) : null;
+    if (!at) { $('whereClock').textContent = '…'; $('wherePlay').textContent = 'Finding the spot in the game'; return; }
+    const over = at.clock < 0.5 && /^end of/i.test(at.text);
+    const label = over ? (at.q === 2 ? 'Halftime' : 'End ' + quarterName(at.q)) : `${quarterName(at.q)} ${clockText(at.clock)}`;
+    if ($('whereClock').textContent !== label) $('whereClock').textContent = label;
+    if ($('wherePlay').textContent !== at.text) $('wherePlay').textContent = at.text;
   }
   async function byClock() {
     const clock = typedClock(), tapped = player.stationNow(), period = quarter;
@@ -131,8 +179,8 @@
     let happened = null;
     for (let i = 0; i < 25 && my === checking; i++) {
       try {
-        const r = await fetch(ESPN + 'summary?event=' + game.id, { cache: 'no-store' });
-        happened = whenClockRead((await r.json()).plays || [], period, clock);
+        await loadPlays();
+        happened = whenClockRead(plays, period, clock);
       } catch (e) { /* try again */ }
       if (happened != null) break;
       if (i === 1) say('Waiting for the play-by-play to catch up. This can take half a minute.', false);
@@ -328,6 +376,7 @@
       : first ? (first.kind === 'heard' ? 'Now tap Saw it when that same play happens on TV.' : 'Now tap Heard it when Tom calls that same play.')
       : 'Tap each button the instant you hear and see the same basket, in whichever order they come.');
 
+    drawWhere(i);
     const live = !!(game && game.live), tc = typedClock();
     text('clockHint', live ? 'Type a time that’s about to come up on your TV, then tap the button the moment the clock hits it.' : 'This works while a Sixers game is being played.');
     for (const b of $('quarters').children) { const n = Number(b.dataset.q); b.disabled = !live; b.setAttribute('aria-pressed', live && (n === quarter || (n === 5 && quarter > 5))); }

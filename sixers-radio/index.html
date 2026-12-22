@@ -79,6 +79,9 @@ p{margin:0}
 .bar .buf{position:absolute;top:0;bottom:0;right:0;border-radius:10px;background:#26406e}
 .bar .head{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:#fff}
 .ends{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:6px}
+.where .row{align-items:center}
+.at{font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.last{margin-top:6px;font-size:15px;min-height:22px}
 .nudge{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .nudge p{font-size:13.5px;color:var(--muted);margin-bottom:6px}
 .nudge b{color:var(--text)}
@@ -113,6 +116,12 @@ summary{cursor:pointer;font-weight:600}
       <div class="sub" id="sub"></div>
     </div>
     <button class="ghost" id="mute" aria-pressed="false" hidden>Mute</button>
+  </section>
+
+  <section class="card where" id="where" hidden>
+    <div class="row"><h2>The radio is at</h2><div class="at" id="whereClock">…</div></div>
+    <p class="last" id="wherePlay"></p>
+    <p class="hint">Your TV’s clock should match. More time left on TV means the radio is early. Less means it’s late.</p>
   </section>
 
   <section class="card warn" id="tvCard" hidden>
@@ -165,7 +174,7 @@ summary{cursor:pointer;font-weight:600}
   </details>
 </main>
 <audio id="audio" preload="none"></audio>
-<script src="player.js?v=202612212033"></script>
-<script src="app.js?v=202612212033"></script>
+<script src="player.js?v=202612212045"></script>
+<script src="app.js?v=202612212045"></script>
 </body>
 </html>

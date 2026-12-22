@@ -71,6 +71,7 @@
     var h = '<div class="hero match-hero no-fav" style="background:linear-gradient(100deg,' + hT.colors[0] + '99,transparent 42%,transparent 58%,' + aT.colors[0] + '99)"><div class="mh-meta muted">' + E(label(g)) + ' · ' + E(F.dateText(g.day, g.season)) + ' · ' + E(F.seasonLabel(g.season)) + (g.played ? '' : ' · Odds ' + E(F.lineText(g))) + '</div>' +
       '<div class="mh-side">' + H.chip(g.home, true) + (g.played ? '<div class="mh-sc">' + scorers(g, 0) + '</div>' : '') + '</div><div class="mh-score">' + (g.played ? g.hs + ' - ' + g.as : 'v') + (note ? '<div class="mh-note">' + note + '</div>' : '') + '</div><div class="mh-side r">' + H.chip(g.away, true) + (g.played ? '<div class="mh-sc">' + scorers(g, 1) + '</div>' : '') + '</div></div>';
     if (!g.played) return h + H.card('', 'Not played yet.');
+    h += H.recapBtn(g);
     if (!x.ev) return h;
     function bar(t, a, b, sf) { var tot = a + b || 1; return '<div class="mb"><b>' + a + (sf || '') + '</b><span>' + t + '</span><b>' + b + (sf || '') + '</b><div class="mb-t"><i style="width:' + (a / tot * 100).toFixed(1) + '%"></i><i style="width:' + (b / tot * 100).toFixed(1) + '%"></i></div></div>'; }
     var ev = x.ev.map(function (e) {
@@ -92,7 +93,7 @@
 
   // ---------- Transfers ----------
   function deals(list) {
-    return H.table(['Player', 'Pos', { t: 'Age', num: true }, { t: 'OVR', num: true }, 'From', 'To', { t: 'Fee', num: true }, 'When'], list.map(function (d) { return [H.pidLink(d.pid, d.name), d.pos, d.age, d.ovr, d.seller >= 0 ? H.chip(d.seller, true) : '<span class="dim">Free agent</span>', H.chip(d.buyer, true), d.kind === 'loan' ? '<span data-v="0">Loan</span>' : d.kind === 'free' ? '<span data-v="0">Free</span>' : '<span data-v="' + d.fee + '">' + F.money(d.fee) + '</span>', E(d.when)]; }), { tall: true });
+    return H.table(['Player', 'Pos', { t: 'Age', num: true }, { t: 'OVR', num: true }, 'From', 'To', { t: 'Fee', num: true }, 'When', ''], list.map(function (d) { return [H.pidLink(d.pid, d.name), d.pos, d.age, d.ovr, d.seller >= 0 ? H.chip(d.seller, true) : '<span class="dim">Free agent</span>', H.chip(d.buyer, true), d.kind === 'loan' ? '<span data-v="0">Loan</span>' : d.kind === 'free' ? '<span data-v="0">Free</span>' : '<span data-v="' + d.fee + '">' + F.money(d.fee) + '</span>', E(d.when), H.dealBtn(F.L.tradeLog.indexOf(d))]; }), { tall: true });
   }
   function transfers(args) {
     var L = F.L, seasons = L.tradeLog.map(function (d) { return d.season; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return b - a; }), tab = args[0] || 'top', yr = args[1] ? +args[1] : seasons[0], all = L.tradeLog.filter(function (d) { return d.season === yr; });

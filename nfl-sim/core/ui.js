@@ -1,5 +1,6 @@
-// A page saved before ux.js existed may still load this file: fetch the missing module before anything runs.
+// A page saved before ux.js or story.js existed may still load this file: fetch the missing module before anything runs.
 if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write('<script src="../core/ux.js"><\/script>');
+if (!FO.Story && typeof document !== 'undefined') document.write('<script src="../core/story.js"><\/script>');
 // Shared interface for the NBA, NHL, MLB and soccer simulators. Hash-routed pages built from the sport definition.
 (function (F) {
   'use strict';
@@ -83,6 +84,7 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
     Object.keys(SIMS).forEach(function (k) { if (SIMS[k].show(L)) h += '<option value="' + k + '">' + ((S().ui.simNames || {})[k] || SIMS[k].label) + '</option>'; });
     h += '<option value="y3">Sim 3 seasons</option><option value="y10">Sim 10 seasons</option></select><button data-act="quicksave">Save</button>';
     $('#controls').innerHTML = h;
+    storyBadge();
     renderFoot();
   }
   function renderFoot() { var L = F.L; if (L) $('#sideFoot').innerHTML = (L.slotId ? 'Slot: ' + E(L.name) : 'Unsaved league') + '<br>' + (U.settings.autosave ? 'Autosave on' : 'Autosave off'); }
@@ -94,7 +96,7 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
   U.run = async function (until, est, mode) {
     if (busy || !F.L) return;
     busy = true;
-    var s0 = F.L.season, steps = 0;
+    var L0 = F.L, s0 = L0.season, steps = 0, ok = true, before = F.Story.snapshot();
     F.L._from = F.L.phase;
     UX.beforeSim();
     try {
@@ -107,7 +109,8 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
         steps++;
         if (steps > 3000) break;
       } while (until && !until(F.L, s0));
-    } catch (e) { console.error(e); toast('<span class="bad">Simulation error:</span> ' + E(e.message)); }
+    } catch (e) { ok = false; console.error(e); toast('<span class="bad">Simulation error:</span> ' + E(e.message)); }
+    if (ok && steps === 1 && !until && F.L === L0) F.Story.afterStep(before, mode);
     overlay(false); busy = false;
     UX.afterSim();
     renderTop(); route(true);
@@ -120,6 +123,8 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
     U._as = setTimeout(function () { if (busy) return autosave(); quickSave(true); }, 350);
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden && U._as && !busy) { clearTimeout(U._as); U._as = null; if (U.settings.autosave && F.L && F.L.slotId) quickSave(true); } });
+  // A story finished writing: keep it.
+  U.storySaved = autosave;
   async function quickSave(silent) {
     var L = F.L; if (!L) return;
     var id = L.slotId || F.Save.newId();
@@ -206,6 +211,8 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
       if (S().ui.homeGames) { if (!next.length) { var nd = L.schedule.filter(function (g) { return !g.played; })[0]; if (nd) next = L.schedule.filter(function (g) { return !g.played && g.day === nd.day; }); } next = S().ui.homeGames(next); }
       if (next.length) h += '<div style="height:16px"></div>' + card('Next up · ' + F.dateText(next[0].day), gamesGrid(next.slice(0, 12)));
     }
+    var stories = (L.stories || []).filter(function (s) { return s.status === 'done'; }).slice(-3).reverse();
+    if (stories.length) h += '<div style="height:16px"></div>' + card('From the Newsroom', stories.map(function (s) { return '<div class="story-link"><a href="#/newsroom/' + s.id + '">' + E(s.title) + '</a><div class="dim">' + storyMeta(s) + '</div></div>'; }).join(''));
     h += '<div style="height:16px"></div>' + card('Latest news', newsList(L.news.slice(-12).reverse()));
     h += '</div><div>';
     if (UX.fav() != null) h += myTeam(UX.fav(), st) + '<div style="height:16px"></div>';
@@ -282,6 +289,7 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
       '<div class="watch-bug" style="margin-top:6px">' + chip(g.away, true) + ' <span>' + (g.played ? g.as : '') + '</span><span class="dim">' + (g.neutral ? 'vs' : '@') + '</span>' + chip(g.home, true) + ' <span>' + (g.played ? g.hs : '') + '</span></div>' +
       (g.ot ? '<div class="muted">' + (S().ui.otText ? S().ui.otText(g) : g.so ? 'Shootout' : g.ot > 1 ? g.ot + ' overtimes' : 'Overtime') + '</div>' : '') + '</div></div>';
     if (!g.played) return h + card('', 'Not played yet.');
+    h += recapBtn(g);
     if (!box) return h + card('', g.season === L.season && S().boxDays ? 'Box scores older than ' + Math.round(S().boxDays / 7) + ' weeks are cleared to keep saves small. Follow a team to keep all of theirs.' : 'Box scores are kept for the current season only.');
     if (S().ui.gameExtra) h += S().ui.gameExtra(g, box);
     [g.away, g.home].forEach(function (tid) {
@@ -534,9 +542,9 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
     return '<h1>News &amp; Transactions</h1><div class="row" style="margin-bottom:12px"><select onchange="location.hash=\'#/news/\'+this.value"><option value="">All</option>' + Object.keys(types).map(function (t) { return '<option value="' + t + '"' + (t === type ? ' selected' : '') + '>' + (NEWS_T[t] || t) + '</option>'; }).join('') + '</select></div>' + card('', newsList(items));
   };
   V.trades = function () {
-    var tl = F.L.tradeLog.slice().reverse();
+    var tl = F.L.tradeLog.slice().reverse(), n = tl.length;
     function verdict(t) { var r = t.giveV / Math.max(1, t.getV); if (r >= 0.87 && r <= 1.15) return '<span class="badge">Even</span>'; var w = r > 1.15 ? t.seller : t.buyer; return '<span class="badge ' + (Math.abs(r - 1) >= 0.25 ? 'warn' : 'blue') + '">Edge ' + F.teamAbbr(w) + '</span>'; }
-    return '<h1>Trade Log</h1><p class="muted">Edge = which side got more value by a neutral measure of rating, age, contract and pick position.</p>' + card(tl.length + ' trades', table(['Season', 'When', 'Acquiring', 'Received', 'From', 'Sent', 'Value'], tl.map(function (t) { return [F.seasonLabel(t.season), E(t.when), chip(t.buyer), E(t.got.join(', ')), chip(t.seller), E(t.sent.join(', ')), verdict(t)]; }), { tall: true }), 'tight');
+    return '<h1>Trade Log</h1><p class="muted">Edge = which side got more value by a neutral measure of rating, age, contract and pick position.</p>' + card(tl.length + ' trades', table(['Season', 'When', 'Acquiring', 'Received', 'From', 'Sent', 'Value', ''], tl.map(function (t, i) { return [F.seasonLabel(t.season), E(t.when), chip(t.buyer), E(t.got.join(', ')), chip(t.seller), E(t.sent.join(', ')), verdict(t), dealBtn(n - 1 - i)]; }), { tall: true }), 'tight');
   };
 
   // ---------- Draft ----------
@@ -658,8 +666,81 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
     return h;
   };
 
+  // ---------- Newsroom (Claude storylines) ----------
+  function recapBtn(g) { return '<div class="row" style="margin-bottom:12px"><button class="small" data-act="storyGame" data-gid="' + g.id + '">✍ Write a recap with Claude</button></div>'; }
+  function dealBtn(i) { return '<button class="small ghost" data-act="storyDeal" data-i="' + i + '" title="Write a reaction with Claude" aria-label="Write a reaction with Claude">✍</button>'; }
+  function storyMeta(s) { return E(F.seasonLabel(s.season)) + ' · ' + E(s.when) + ' · ' + E(s.kind); }
+  function storyCard(st, open) {
+    var T = F.Story, stale = T.isStale(st), body;
+    var status = st.status === 'done' ? '' : stale ? '<span class="badge bad">interrupted</span>' : st.status === 'error' ? '<span class="badge bad">failed</span>' : st.status === 'writing' ? '<span class="badge good">writing…</span>' : '<span class="badge">queued</span>';
+    var meta = storyMeta(st) + (st.cost ? ' · ~$' + st.cost.toFixed(3) : '');
+    if (st.status === 'done') body = '<div class="story-body">' + T.render(st.text) + '</div>';
+    else if (st.status === 'error' || stale) body = '<div class="bad" style="margin:8px 0">' + E(st.error || 'This story was interrupted before it finished.') + '</div>' + (st.prompt ? '<button class="small" data-act="storyRetry" data-id="' + st.id + '">Try again</button>' : '');
+    else if (st.status === 'writing') body = '<div class="story-body" id="storyLive' + st.id + '">' + (st.text ? T.render(st.text) : '<span class="dim">Claude is writing…</span>') + '</div>';
+    else body = '<div class="dim">Waiting for the stories ahead of it…</div>';
+    var foot = '<div class="row story-foot">' + (st.tids || []).slice(0, 8).map(function (t) { return chip(t); }).join(' ') + '<span style="flex:1"></span><button class="small ghost" data-act="storyDel" data-id="' + st.id + '" title="Delete story" aria-label="Delete story">✕</button></div>';
+    if (!open && st.status === 'done') return '<details class="card story"><summary><span class="story-title">' + E(st.title) + '</span><span class="dim story-meta">' + meta + '</span></summary>' + body + foot + '</details>';
+    return '<div class="card story" id="story' + st.id + '"><div class="story-title big">' + E(st.title || st.label) + ' ' + status + '</div><div class="dim story-meta">' + meta + '</div>' + body + foot + '</div>';
+  }
+  V.newsroom = function (args) {
+    var L = F.L, T = F.Story, cfg = T.cfg, list = (L.stories || []).slice().reverse(), soccer = !!S().draft.none;
+    var focus = list.some(function (s) { return s.id === +args[0]; }) ? +args[0] : null;
+    var h = '<h1>Newsroom <span class="muted" style="font-size:14px;font-weight:400">· stories written by ' + T.MODEL_NAME + '</span></h1>';
+    if (!T.ready()) {
+      return h + card('Turn on Claude storylines', '<p>Claude can write weekly columns, ' + (soccer ? 'Champions League stories, transfer window verdicts, transfer reactions and match reports' : 'playoff and finals stories, free agency and draft grades, training camp reports, trade reactions and game recaps') + ', with press-conference quotes. Stories use only what happened in your league.</p>' +
+        '<p class="muted">This needs your own Claude API key from the Claude Console (console.anthropic.com → API keys). One key covers every sport in Front Office. It is stored only in this browser and sent only to the Claude API, never into save files or exports. Each story costs roughly 2–5 cents with ' + T.MODEL_NAME + '.</p>' +
+        '<div class="row"><input type="password" id="storyKey" placeholder="sk-ant-..." style="width:340px;max-width:100%" autocomplete="off" aria-label="Claude API key"> <button class="primary" data-act="storyKeySave">Save key</button></div>') +
+        (list.length ? '<div style="height:16px"></div>' + list.map(function (s) { return storyCard(s, s.id === focus); }).join('') : '');
+    }
+    var pend = T.pending();
+    h += '<div class="grid g2"><div>' + card('Assign a story', '<div class="row">' + T.assignments().map(function (a) { return '<button data-act="storyAssign" data-k="' + a.id + '">' + E(a.label) + '</button>'; }).join('') + '</div>' +
+      '<p class="muted" style="margin-bottom:0">' + (soccer ? 'Match reports: open any match. Transfer reactions: use ✍ on the Transfers page.' : 'Game recaps: open any box score. Trade reactions: use ✍ in the Trade Log.') + (cfg.auto ? ' New stories are also written automatically each time you advance one step (not during Sim ahead).' : '') + '</p>') +
+      '</div><div>' + card('Settings', '<div class="kv"><div>Write automatically after each step</div><div><input type="checkbox" id="storyAuto"' + (cfg.auto ? ' checked' : '') + '></div>' +
+        '<div>Story length</div><div><select id="storyLen">' + Object.keys(T.LENGTHS).map(function (k) { return '<option value="' + k + '"' + (cfg.length === k ? ' selected' : '') + '>' + k + ' (' + T.LENGTHS[k] + ')</option>'; }).join('') + '</select></div>' +
+        '<div>API key</div><div class="mono">••••' + E(cfg.apiKey.slice(-4)) + ' <button class="small" data-act="storyTest">Test</button> <button class="small danger" data-act="storyKeyClear">Remove</button></div>' +
+        '<div>Spent in this league</div><div>~$' + (L.storyCost || 0).toFixed(2) + '</div></div>' +
+        '<div class="row" style="margin-top:10px"><button data-act="storySettings">Apply</button>' + (pend ? '<span class="muted">' + pend + ' stor' + (pend > 1 ? 'ies' : 'y') + ' in progress</span>' : '') + '</div><p class="muted" style="margin:10px 0 0">These settings and the key apply to every sport.</p>') + '</div></div><div style="height:16px"></div>';
+    if (!list.length) h += card('', '<div class="empty">No stories yet. Advance the calendar one step, or assign a story above.</div>');
+    return h + list.map(function (st, i) { return storyCard(st, st.id === focus || (!focus && i < 2) || st.status !== 'done'); }).join('');
+  };
+  V.after_newsroom = function (args) { var el = args[0] && $('#story' + args[0]); if (el) el.scrollIntoView({ block: 'start' }); };
+  function storyBadge() {
+    var b = $('#navStory'), n = F.Story.pending(); if (!b) return;
+    b.textContent = n ? '✍ ' + n : ''; b.style.display = n ? '' : 'none';
+  }
+  function hookStories() {
+    var timer = null;
+    F.Story.onChange = function () {
+      storyBadge();
+      var page = location.hash.replace(/^#\/?/, '').split('/')[0] || 'home';
+      if ((page === 'newsroom' || page === 'home') && !busy && F.L) route(true);
+    };
+    F.Story.onText = function (st) {
+      if (timer) return;
+      timer = setTimeout(function () { timer = null; var el = $('#storyLive' + st.id); if (el && st.status === 'writing') el.innerHTML = F.Story.render(st.text) + '<span class="caret">▍</span>'; }, 80);
+    };
+  }
+  function openStory(make) {
+    if (!F.Story.ready()) { toast('Add your Claude API key in the Newsroom first.'); return; }
+    var st = make(), to = st && '#/newsroom/' + st.id;
+    if (!st) toast('Nothing to write about there yet.'); else if (location.hash === to) route(true); else location.hash = to;
+  }
+
   // ---------- Events ----------
   var ACT = {
+    storyKeySave: function () {
+      var v = ($('#storyKey').value || '').trim();
+      if (!/^sk-ant-/.test(v)) { toast('<span class="bad">That doesn\'t look like a Claude API key</span> (they start with sk-ant-).'); return; }
+      F.Story.cfg.apiKey = v; F.Story.saveCfg(); toast('Key saved. Testing it…'); route(true); ACT.storyTest();
+    },
+    storyKeyClear: function () { if (!confirm('Remove the API key from this browser? This turns off the Newsroom in every sport.')) return; F.Story.cfg.apiKey = ''; F.Story.saveCfg(); route(true); },
+    storyTest: function () { F.Story.test().then(function (r) { toast('<span class="good">Claude API works.</span> Reply: ' + E(r)); }).catch(function (e) { toast('<span class="bad">Claude API test failed:</span> ' + E(e.message)); }); },
+    storySettings: function () { var c = F.Story.cfg; c.auto = $('#storyAuto').checked; c.length = $('#storyLen').value; F.Story.saveCfg(); toast('Newsroom settings saved.'); route(true); },
+    storyAssign: function (el) { openStory(function () { return F.Story.assign(el.getAttribute('data-k')); }); },
+    storyGame: function (el) { openStory(function () { return F.Story.gameRecap(+el.getAttribute('data-gid')); }); },
+    storyDeal: function (el) { openStory(function () { return F.Story.dealReaction(+el.getAttribute('data-i')); }); },
+    storyRetry: function (el) { F.Story.retry(+el.getAttribute('data-id')); route(true); },
+    storyDel: function (el) { if (!confirm('Delete this story?')) return; F.Story.remove(+el.getAttribute('data-id')); autosave(); route(true); },
     advance: function () { U.run(null, 1); },
     day: function () { U.run(null, 1, 'day'); },
     'draft-pick': function () { U.run(null, 1, 'pick'); },
@@ -711,11 +792,11 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
 
   // ---------- Boot ----------
   // Helpers for sports that supply their own pages (S.ui.views).
-  U.h = { card: card, table: table, tabs: tabs, chip: chip, plink: plink, pidLink: pidLink, coachLink: coachLink, ovr: ovr, newsList: newsList, gamesGrid: gamesGrid, team: team, esc: E, seasonStats: seasonStats, contractText: contractText, top10: top10, realNote: realNote };
+  U.h = { card: card, table: table, tabs: tabs, chip: chip, plink: plink, pidLink: pidLink, coachLink: coachLink, ovr: ovr, newsList: newsList, gamesGrid: gamesGrid, team: team, esc: E, seasonStats: seasonStats, contractText: contractText, top10: top10, realNote: realNote, recapBtn: recapBtn, dealBtn: dealBtn };
   U.start = function () {
     if (S().ui.views) Object.assign(V, S().ui.views(U.h));
     document.title = 'Front Office — ' + S().name;
-    var nav = [['home', 'Dashboard'], ['standings', 'Standings'], ['schedule', 'Schedule & Scores'], ['playoffs', 'Playoffs'], ['teams', 'Teams'], ['power', 'Power Rankings'], ['leaders', 'Stat Leaders'], ['players', 'Player Search'], ['freeagents', 'Free Agents'], ['news', 'News & Transactions'], ['trades', 'Trade Log'], ['draft', 'Draft'], ['records', 'Records'], ['coaches', 'Coaches & GMs'], ['history', 'League History'], ['saves', 'Saves & Settings']];
+    var nav = [['home', 'Dashboard'], ['standings', 'Standings'], ['schedule', 'Schedule & Scores'], ['playoffs', 'Playoffs'], ['teams', 'Teams'], ['power', 'Power Rankings'], ['leaders', 'Stat Leaders'], ['players', 'Player Search'], ['freeagents', 'Free Agents'], ['news', 'News & Transactions'], ['newsroom', 'Newsroom'], ['trades', 'Trade Log'], ['draft', 'Draft'], ['records', 'Records'], ['coaches', 'Coaches & GMs'], ['history', 'League History'], ['saves', 'Saves & Settings']];
     if (S().ui.nav) nav = S().ui.nav(nav);
     UX.init({
       L: function () { return F.L; }, route: function () { route(true); }, toast: toast, newsList: newsList, phaseText: function () { return F.L ? (F.L.phase === 'preseason' || F.L.phase === 'regular' ? '' : F.seasonLabel(F.L.season) + ' ') + phaseText().split(' · ').slice(0, 2).join(' · ') : ''; },
@@ -725,7 +806,8 @@ if (typeof UX === 'undefined' && typeof document !== 'undefined') document.write
       changed: autosave, winDrawLoss: !!S().ui.winDrawLoss,
       advance: function () { if (!busy) ACT.advance(); }
     });
-    $('#nav').innerHTML = nav.map(function (x) { return '<a href="#/' + (x[0] === 'home' ? '' : x[0]) + '" data-nav="' + x[0] + '">' + E(x[1]) + '</a>'; }).join('');
+    $('#nav').innerHTML = nav.map(function (x) { return '<a href="#/' + (x[0] === 'home' ? '' : x[0]) + '" data-nav="' + x[0] + '">' + E(x[1]) + (x[0] === 'newsroom' ? '<span class="badge" id="navStory" style="display:none"></span>' : '') + '</a>'; }).join('');
+    hookStories();
     $('#brandSub').textContent = S().name;
     $('#sportSel').innerHTML = U.SPORTS.filter(function (x) { return U.available.indexOf(x.id) >= 0; }).map(function (x) { return '<option value="' + x.href + '"' + (x.id === S().id ? ' selected' : '') + '>' + x.name + '</option>'; }).join('');
     $('#sportSel').onchange = function () { location.href = this.value; };

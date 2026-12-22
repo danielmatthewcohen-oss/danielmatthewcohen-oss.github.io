@@ -439,4 +439,10 @@
     confNote: 'Top three in each division plus two wild cards make the playoffs (shown in bold).'
   };
   void goalie;
+
+  // ---------- Newsroom wording (core/story.js) ----------
+  S.story = {
+    beat: 'NHL', began: 'at the real 2026 NHL Draft with real 2025-26 rosters', after: 'that draft', close: 1,
+    notes: ['The data holds final scores and box scores, with no goal times or order. Never describe a specific goal, save or period score as fact.', 'Records read wins-losses-overtime losses.']
+  };
 })(this.FO = this.FO || {});

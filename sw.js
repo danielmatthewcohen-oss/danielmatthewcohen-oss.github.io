@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v5';
+const CACHE = 'games-v6';
 const PRECACHE = [
   "./",
   "chess/",
@@ -39,6 +39,7 @@ const PRECACHE = [
   "nfl-sim/core/staff.js",
   "nfl-sim/core/save.js",
   "nfl-sim/core/ux.js",
+  "nfl-sim/core/story.js",
   "nfl-sim/core/ui.js",
   "nfl-sim/sports/nba_data.js",
   "nfl-sim/sports/nba.js",

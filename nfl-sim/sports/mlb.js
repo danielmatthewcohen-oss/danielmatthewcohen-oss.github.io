@@ -780,4 +780,16 @@
     resLabel: function (p) { return p.ir ? 'Injured list' : 'Minors'; },
     confNote: 'Three division winners and three wild cards per league make the playoffs (shown in bold). The top two division winners get a bye.'
   };
+
+  // ---------- Newsroom wording and line scores (core/story.js) ----------
+  S.story = {
+    beat: 'Major League Baseball', began: 'on Opening Day 2026 with real rosters', after: 'Opening Day 2026', close: 1,
+    notes: ['A line score shows runs by inning and a box score shows each player\'s totals. Never describe a specific at-bat, pitch or play as fact beyond that.'],
+    ask: { camp: 'Spring training is ending and the {season} season is close. Write a camp report: breakout players, veterans who have lost a step, late signings, and which teams look improved. Include one quote from a {coach} about a player who is turning heads.' },
+    detail: function (g) {
+      var x = g.x; if (!x || !x.ls) return [];
+      return ['Runs by inning: ' + [[g.away, 0], [g.home, 1]].map(function (r) { return F.teamAbbr(r[0]) + ' ' + x.ls[r[1]].map(function (v) { return v == null ? 'x' : v; }).join(' ') + ' (' + x.h[r[1]] + ' hits, ' + x.e[r[1]] + ' errors)'; }).join('; ')]
+        .concat('Winning pitcher ' + x.wp + ', losing pitcher ' + x.lp + (x.sv ? ', save ' + x.sv : ''));
+    }
+  };
 })(this.FO = this.FO || {});

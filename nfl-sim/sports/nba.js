@@ -358,4 +358,10 @@
     standCols: function (r) { return [r.w, r.l, (r.pct).toFixed(3).replace(/^0/, '')]; }, standHead: ['W', 'L', 'PCT'],
     scoreUnit: 'pts', periodName: 'OT'
   };
+
+  // ---------- Newsroom wording (core/story.js) ----------
+  S.story = {
+    beat: 'NBA', began: 'at the real 2026 NBA Draft with real 2025-26 rosters', after: 'that draft', close: 4,
+    notes: ['The data holds final scores and box scores, not play-by-play. Never describe a specific play, scoring run, quarter score or game-winning shot as fact.']
+  };
 })(this.FO = this.FO || {});

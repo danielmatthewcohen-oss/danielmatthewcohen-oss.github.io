@@ -37,7 +37,7 @@ Use the sport menu at the top of the sidebar to switch leagues. Each sport keeps
 - **MLB** (`mlb/`): it starts on Opening Day 2026, with rosters as of the start of the 2026 season and each club's top prospects in the minors. Teams have budgets instead of a cap. Players under six years of service go through pre-arbitration and arbitration, and can be non-tendered. The draft has 20 rounds and an 18-team lottery. The 162-game schedule follows MLB's formula, played in series. The playoffs have 12 teams: Wild Card Series, Division Series, League Championship Series and World Series. Awards are the MVP, Cy Young, Rookie of the Year and Manager of the Year in each league, the All-MLB teams and the World Series MVP. Games are simulated plate appearance by plate appearance, with pitch counts, bullpens, steals and the extra-innings runner.
 - **European soccer** (`soccer/`): the Premier League, La Liga, Serie A, Bundesliga and Ligue 1 run together from August 2026, with squads as of the close of the summer 2026 window. Second divisions (condensed to ten clubs each) feed promotion, relegation and play-offs. The Champions League has the 36-club league phase, two-leg knockouts, extra time, penalties and a final, with real clubs from the rest of Europe. Clubs buy and sell for fees in summer and winter windows, loan out young players, run academies and sack managers mid-season. Matches are simulated minute by minute with line-ups, fatigue, subs, cards, injuries, expected goals and player ratings. Real clubs, managers and major transfers follow published lists; ratings, ages and squad depth are estimates. They share the engine in `core/`, and each sport's rules live in `sports/`.
 
-The Newsroom (Claude storylines) is NFL-only for now.
+Every sport has a **Newsroom** like the NFL's, and one saved Claude API key covers them all. After each single step Claude writes the matching story: a season preview, weekly columns, playoff round recaps, the title story with awards, the offseason notebook, draft grades, free agency and a training camp report. Soccer swaps some of these for its own: Champions League stories after each knockout round, an end-of-season column with promotion and relegation, and a verdict when the transfer window closes. If you play a week one day at a time, you get one column when the week ends. You can also ask for a game recap from any box score or match page, and a reaction to any trade or transfer (✍).
 
 ## Features worth knowing
 
@@ -69,7 +69,8 @@ The Newsroom (Claude storylines) is NFL-only for now.
 - `js/players.js`: contracts, salary cap, progression, depth charts
 - `js/story.js`: Claude storylines (prompts, streaming, newsroom rendering)
 - `js/ui.js`, `js/save.js`: interface and saves
-- `test/`: headless Node checks (`node test/harness.js 5` sims 5 seasons and prints league averages; `node test/stories.js` builds every story prompt for a season without calling the API)
+- `core/story.js`: the Newsroom for every sport other than the NFL; each sport's wording and extra stories are in `S.story` at the end of its file in `sports/`
+- `test/`: headless Node checks (`node test/harness.js 5` sims 5 NFL seasons and prints league averages; `node test/multi.js nba 2` does the same for the other sports; `node test/stories.js` builds and checks every story prompt for a season in all five sports without calling the API, and `node test/stories.js soccer --print` shows one sport's prompts in full)
 
 ## Shared experience (`core/ux.js`)
 

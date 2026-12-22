@@ -697,4 +697,121 @@
   S.realCareer = {}; S.realGame = {}; S.realTeam = { wins: { v: 33, name: 'Juventus (2013-14)' } };
   S.gameRecCats = [{ id: 'g', label: 'Goals', k: 'g' }, { id: 'a', label: 'Assists', k: 'a' }, { id: 'sv', label: 'Saves', k: 'sv' }, { id: 'sh', label: 'Shots', k: 'sh' }];
   S.countries = CC; S.ORDER = ORDER; S.GRP = GRP; S.sn = sn;
+
+  // ---------- Newsroom wording and facts (core/story.js) ----------
+  function inSeason() { var p = F.L.phase; return p === 'regular' || p === 'playoffs' || p === 'awards'; }
+  function drop(c) { return CC[c].playoff ? 'bottom two go down, third from bottom plays off' : 'bottom three go down'; }
+  function gdText(r) { var d = r.pf - r.pa; return (d > 0 ? '+' : '') + d; }
+  function stage(g) { return g.type === 'reg' ? g.lg : 'Champions League' + (g.sid == null ? ' league phase' : ', ' + (g.round === 5 ? 'final' : S.playoffs.names[g.round - 1].toLowerCase()) + (g.leg ? ' leg ' + g.leg : '')); }
+  function tieOf(g) { return g.sid == null ? null : F.L.ucl.series.filter(function (s) { return s.id === g.sid; })[0]; }
+  function tieText(s) {
+    var gs = s.games.map(F.gameById), lose = s.winner === s.hi ? s.lo : s.hi, a = Math.max(s.wins[0], s.wins[1]), b = Math.min(s.wins[0], s.wins[1]);
+    return F.teamName(s.winner) + ' beat ' + F.teamName(lose) + ' ' + a + '-' + b + ' on aggregate' + (s.so ? ', on penalties' : s.et ? ', after extra time' : '') + '\n' + gs.map(function (g) { return F.Story.h.gameLine(g); }).join('\n');
+  }
+  function pairings(round) { return F.L.ucl.series.filter(function (s) { return s.round === round; }).map(function (s) { return F.teamName(s.hi) + ' (' + F.ordinal(s.hiSeed) + ' in the league phase) v ' + F.teamName(s.lo) + ' (' + F.ordinal(s.loSeed) + ')'; }).join('\n'); }
+  function cupTable() { return S.uclTable().map(function (r, i) { return (i + 1) + ' ' + F.teamName(r.tid) + ' ' + r.pts + ' pts (' + S.recText(r) + ', ' + gdText(r) + ')'; }).join('; ') + '\nThe top eight go straight to the round of 16, 9th to 24th meet in the knockout play-offs, and the rest are out.'; }
+  // One Champions League story: round -1 is the league phase so far, 0 the finished league phase, 1 to 4 a knockout round, 5 the final.
+  function cupStory(round, items) {
+    var L = F.L, U = L.ucl, H = F.Story.h, name = round > 0 ? S.playoffs.names[round - 1] : 'league phase', st = F.standings(), ties = U.series.filter(function (s) { return s.round === round; });
+    var tids = ties.length ? ties.reduce(function (a, s) { return a.concat([s.winner, s.hi, s.lo]); }, []) : S.uclTable().slice(0, 8).map(function (r) { return r.tid; });
+    var out = { kind: 'Champions League', label: 'Champions League ' + (round === 5 ? 'final' : name.toLowerCase()) + ' ' + S.seasonLabel(L.season), tids: tids };
+    var clubs2 = H.part('Clubs', tids.filter(function (t, i) { return tids.indexOf(t) === i; }).map(function (t) { return H.teamLine(t, st); }).join('\n'));
+    if (round < 1) {
+      var last = L.schedule.filter(function (g) { return g.type === 'cl' && g.sid == null && g.played; }), rd = last.length ? last[last.length - 1].rd : 0;
+      out.prompt = H.header('Champions League story') + H.ask(round ? 'cupSoFar' : 'cupTable', { rd: rd }) + H.part('League phase table', cupTable()) + H.part('Matchday ' + rd + ' results', last.filter(function (g) { return g.rd === rd; }).map(function (g) { return H.gameLine(g); }).join('\n')) + (round ? '' : H.part('Knockout play-off ties', pairings(1)));
+    } else if (round < 5) {
+      out.prompt = H.header('Champions League story') + H.ask('cup', { round: name.toLowerCase() }) + H.part('Ties', ties.map(tieText).join('\n\n')) + clubs2 + H.part('Next: ' + S.playoffs.names[round].toLowerCase(), pairings(round + 1));
+    } else {
+      out.prompt = H.header('Champions League final story') + H.ask('finals') + H.part('The final', H.gameDetail(F.gameById(ties[0].games[0]))) + clubs2 + H.part('Route to the final', U.series.filter(function (s) { return s.round < 5 && (s.winner === ties[0].hi || s.winner === ties[0].lo); }).map(tieText).join('\n')) +
+        H.part('Final league tables', S.story.standings(st)) + H.part('Other news (awards, promotion and relegation, managers)', H.newsBlock(items, H.DEALS));
+    }
+    return out;
+  }
+  S.story = {
+    beat: 'European football', began: 'in August 2026 with real squads', after: 'the start of the 2026-27 season', game: 'match', homeFirst: true, close: 1, powerN: 25, wrapLabel: 'End of the league season', nextLabel: 'Champions League final still to play',
+    marketKind: 'Transfers', marketOpens: 'transfer window opens',
+    notes: ['Write like a European football correspondent: match, club, manager, table, clean sheet. Records read wins-draws-losses, scores list the home side first, and money is in euros.',
+      'The match data gives the minute, scorer and assist for each goal, plus cards and penalties. Never describe how a goal was scored beyond that, and never invent chances or refereeing decisions.',
+      'An outfield player\'s line ends with his average match rating out of 10. Use it to judge form, and quote it at most once or twice.'],
+    ask: {
+      preview: 'Write a season preview column as the {season} season begins across Europe. Cover the title favorite in each of the five leagues, a couple of sleepers, clubs in danger of going down, managers under pressure, the Champions League contenders, and bold predictions.',
+      weekly: 'Write the weekly European column for {dates}. Lead with the biggest story of the week in any league, then move around the five leagues: key results, standout performances, injuries, managers sacked and any transfers.',
+      weeklyEnd: ' Close with a short post-match quote or two from a manager or player involved in the week\'s top match.',
+      race: ' The season is in its final weeks: say where the title, Champions League and relegation races stand.',
+      deadline: ' The winter transfer window closed this week: grade the business done.',
+      wrap: 'The league season is over, with only the Champions League final left to play. Write the column that closes it: each champion, who claimed the Champions League places, who goes down, the best players of the season, and a look ahead to the final.',
+      finals: 'Write the Champions League final story: how the match was won, the turning points, and what it means for the club. Include a short post-match press conference with the winning manager and the player of the match. Then wrap up the season: the main awards, promotion and relegation, and any managers who lost their jobs.',
+      cup: 'Write the Champions League {round} story: how the big ties were decided over the two legs, the players who made the difference, and a look ahead to the next round. Include a short quote from the manager or star of the most dramatic tie.',
+      cupTable: 'The Champions League league phase is over. Write the story: who finished on top, which big clubs fell short, who scraped through, and the knockout play-off ties to watch.',
+      cupSoFar: 'Write a Champions League story after matchday {rd} of the league phase: the night\'s big results, who is flying, who is in trouble, and what the table means.',
+      notebook: 'Write an end-of-season notebook: retirements (give the biggest names a proper send-off), managers leaving and arriving, and which of the new jobs look hardest.',
+      faOpen: 'The summer transfer window has just opened. Write a column on contract renewals and the first business: who committed, who left for nothing, who looks unsettled, the early signings, and the clubs with the most to do.',
+      fa: 'Write a transfer column covering this stretch of the window ({day}): the biggest deals, who overpaid, who found value, and the clubs that have won and lost the window so far. Include a quote from one of the biggest signings at his unveiling.',
+      window: 'The summer transfer window has closed. Write the verdict: the deals that will shape the season, the best and worst business, the biggest net spenders and sellers, and any academy players worth watching. Include one quote from a manager about a new signing.',
+      offseason: 'Write a summer notebook that pulls the transfer window together so far: the moves that matter most, the clubs setting up for a title run, the clubs that look weaker, and the questions still open.',
+      power: 'Write a power rankings column on the top {n} clubs in Europe, one bullet each with a one- or two-sentence comment. Use the order given unless the results strongly argue otherwise.',
+      recap: 'Write a match report with a short post-match press conference (a few quotes from each manager and the player of the match).',
+      trade: 'Write a transfer reaction piece: grade the deal for the clubs involved, explain the thinking, say how the player fits his new team, and include a quote from the player and one from the {exec} or {coach} of the club that signed him.'
+    },
+    tag: stage,
+    place: function (tid, st) {
+      var t = F.L.teams[tid], r = st && st[tid], last = t.seasons[t.seasons.length - 1];
+      if (inSeason() && t.tier && r && r.gp) return F.ordinal(S.table(t.conf).indexOf(tid) + 1) + ' in ' + t.conf + ', ' + r.pts + ' pts, ' + S.recText(r);
+      return (t.tier ? t.conf : 'from outside the big five leagues') + (last && last.result ? ', last season ' + last.result : '');
+    },
+    standings: function (st) {
+      if (!inSeason()) return '';
+      var U = F.L.ucl, out = ORDER.map(function (c) { return CC[c].league + ' (top ' + S.spots(c) + ' reach the Champions League, ' + drop(c) + '): ' + (!S.table(CC[c].league).some(function (t) { return st[t].gp; }) ? 'not started yet' : S.table(CC[c].league).map(function (t, i) { var r = st[t]; return (i + 1) + ' ' + F.teamName(t) + ' ' + r.pts + ' (' + S.recText(r) + ', ' + gdText(r) + ')'; }).join('; ')); });
+      out.push('Second divisions, top three: ' + ORDER.map(function (c) { return CC[c].second + ': ' + S.table(CC[c].second).slice(0, 3).map(function (t) { return F.teamName(t) + ' ' + st[t].pts; }).join(', '); }).join('; '));
+      if (U && !U.round && S.uclTable()[0].gp) out.push('Champions League table: ' + cupTable());
+      return out.join('\n');
+    },
+    preview: function () {
+      var L = F.L, up = L.moves ? L.teams.filter(function (t) { return L.moves[t.id] > 0; }) : [];
+      return ORDER.map(function (c) { return CC[c].league + ', expected order: ' + clubs(1, c).sort(function (a, b) { return a.exp - b.exp; }).map(function (t, i) { var m = F.Staff.get(t.hc); return (i + 1) + ' ' + F.teamName(t.id) + (m ? ' (' + m.name + ')' : ''); }).join(', '); }).join('\n') +
+        (up.length ? '\nPromoted this summer: ' + up.map(function (t) { return F.teamName(t.id); }).join(', ') : '') + '\nChampions League field: ' + L.ucl.teams.map(F.teamName).join(', ');
+    },
+    minor: function (g) { return g.type === 'reg' && F.L.teams[g.home].tier === 2; },
+    gameWeight: function (g) { return g.type === 'cl' ? (g.sid != null ? 2.5 : 1) : F.L.teams[g.home].tier === 2 ? -5 : 0; },
+    weekScore: function (a) { return (a.g || 0) + (a.a || 0) * 0.7 + (a.cs || 0) * 0.3 + (a.rt / a.gp - 6.5) * a.gp * 0.8; },
+    boxCols: [['Rating', 'rt'], ['Min', 'min'], ['G', 'g'], ['A', 'a'], ['Shots', 'sh'], ['Key passes', 'kp'], ['Tackles', 'tkl'], ['Saves', 'sv']].map(function (c) { return { t: c[0], f: function (b) { return b[c[1]] || 0; } }; }),
+    detail: function (g) {
+      var x = g.x; if (!x || !x.ev) return [];
+      var P = F.L.players, nm = function (id) { return P[id] ? P[id].name : 'a player'; }, WHAT = { g: 'goal', p: 'penalty scored', pm: 'penalty missed', r: 'red card' };
+      return ['Timeline: ' + (x.ev.filter(function (e) { return WHAT[e[2]]; }).map(function (e) { return e[0] + "' " + WHAT[e[2]] + ', ' + nm(e[3]) + ' (' + F.teamAbbr(e[1] ? g.away : g.home) + ')' + (e[2] === 'g' && e[4] ? ', assist ' + nm(e[4]) : ''); }).join('; ') || 'no goals or red cards'),
+        'Match stats (home/away): possession ' + x.pos + '/' + (100 - x.pos) + ', shots ' + x.sh.join('/') + ', on target ' + x.sot.join('/') + ', expected goals ' + x.xg.join('/') + ', shape ' + x.form.join('/') + (g.so ? ', penalties ' + x.pens.join('/') : '')];
+    },
+    context: function (g) {
+      var s = tieOf(g), t = stage(g) + (g.sid == null ? ' matchday ' + g.rd : '') + ', ' + F.dateText(g.day, g.season) + '.';
+      if (s && g.leg === 2) t += ' First leg: ' + F.Story.h.gameLine(F.gameById(s.games[0]), true) + '.' + (s.winner != null ? ' ' + F.teamName(s.winner) + ' go through ' + Math.max(s.wins[0], s.wins[1]) + '-' + Math.min(s.wins[0], s.wins[1]) + ' on aggregate' + (s.so ? ' and penalties' : '') + '.' : '');
+      return t;
+    },
+    // A knockout round (or the league phase) that finished during this step gets its own story next to the weekly column.
+    extra: function (b, items) { return F.L.ucl && F.L.ucl.round > b.cup ? cupStory(b.cup, items) : null; },
+    roundStory: function (round, items) { return cupStory(5, items); },
+    latest: function () {
+      var U = F.L.ucl; if (!U || !inSeason()) return null;
+      if (U.champion != null) return 'Champions League final story';
+      if (U.round) return 'Champions League ' + (U.round === 1 ? 'league phase' : S.playoffs.names[U.round - 2].toLowerCase()) + ' story';
+      return S.uclTable()[0].gp ? 'Champions League story' : null;
+    },
+    latestStory: function () { var L = F.L, U = L.ucl; return cupStory(U.champion != null ? 5 : U.round ? U.round - 1 : -1, L.news.filter(function (n) { return n.season === L.season && n.when === F.roundName(5); })); },
+    room: function (t) { return t.cash; },
+    marketExtra: function () { return F.Story.h.part('Unsettled players who could move', F.allPlayers().filter(function (p) { return p.unsettled && p.tid >= 0; }).sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, 15).map(F.Story.h.playerLine).join('\n')); },
+    windowStory: function (items) {
+      var L = F.L, H = F.Story.h, all = L.tradeLog.filter(function (d) { return d.season === L.season; }), net = {};
+      all.forEach(function (d) { if (d.kind !== 'transfer') return; net[d.buyer] = (net[d.buyer] || 0) - d.fee; net[d.seller] = (net[d.seller] || 0) + d.fee; });
+      var o = Object.keys(net).sort(function (a, b) { return net[a] - net[b]; }), line = function (t) { return F.teamName(t) + ' ' + F.money(net[t]); };
+      return { kind: 'Transfers', label: S.seasonLabel(L.season) + ' transfer window verdict', tids: o.slice(0, 8).map(Number),
+        prompt: H.header('transfer window verdict') + H.ask('window') + H.part('Biggest deals of the summer', H.dealsBlock(all, 35)) + H.part('Net spend (negative means money spent)', o.slice(0, 10).map(line).join(', ')) + H.part('Biggest net sellers', o.slice(-8).reverse().map(line).join(', ')) + H.part('News', H.newsBlock(items, H.DEALS)) };
+    },
+    dealStory: function (d) {
+      var L = F.L, H = F.Story.h, st = F.standings(), p = L.players[d.pid], g = GRP[d.pos];
+      var rivals = F.active(d.buyer).filter(function (q) { return GRP[q.pos] === g && q.id !== d.pid; }).sort(function (a, b) { return b.ovr - a.ovr; }).slice(0, 5);
+      var other = L.tradeLog.filter(function (x) { return x !== d && x.season === d.season && [x.buyer, x.seller].some(function (t) { return t === d.buyer || (d.seller >= 0 && t === d.seller); }); });
+      return { kind: 'Transfer reaction', label: d.name + ' to ' + F.teamName(d.buyer), tids: [d.buyer, d.seller],
+        prompt: H.header('transfer reaction') + H.ask('trade') + '\n\nThe deal (' + S.seasonLabel(d.season) + ', ' + d.when + '): ' + H.dealsBlock([d]) + '\nBuying club: ' + H.teamLine(d.buyer, st) + '\n' + (d.seller >= 0 ? 'Selling club: ' + H.teamLine(d.seller, st) : 'He was a free agent, so there is no selling club.') +
+          H.part('The player now (his rating and club may have changed since)', p ? H.playerLine(p) : '') + H.part('Others who play in his area at the buying club', rivals.map(H.playerLine).join('\n')) + H.part('Other business by these clubs this season', H.dealsBlock(other, 12)) };
+    }
+  };
 })(this.FO = this.FO || {});

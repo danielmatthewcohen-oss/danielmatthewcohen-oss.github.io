@@ -279,7 +279,7 @@
   function addTie(round, slot, hi, lo, days) {
     var L = F.L, U = L.ucl, s = { id: ++U.seq, conf: 'UCL', round: round, slot: slot, hi: hi, lo: lo, hiSeed: U.seed[hi], loSeed: U.seed[lo], wins: [0, 0], bestOf: round === 5 ? 1 : 2, games: [], winner: null };
     U.series.push(s);
-    function mk(day, h, a, leg) { var g = { id: L.season * 10000 + 8000 + U.seq * 2 + leg, season: L.season, day: day, home: h, away: a, type: 'cl', sid: s.id, round: round, leg: leg, played: false }; L.schedule.push(g); s.games.push(g.id); return g; }
+    function mk(day, h, a, leg) { var g = { id: L.season * 10000 + 8000 + U.seq * 3 + leg, season: L.season, day: day, home: h, away: a, type: 'cl', sid: s.id, round: round, leg: leg, played: false }; L.schedule.push(g); s.games.push(g.id); return g; }
     if (round === 5) mk(FINAL_DAY, hi, lo, 0).neutral = true;
     else { var o = slot % 2 ? 4 : 5; mk(days[0] * 7 + o, lo, hi, 1); mk(days[1] * 7 + o, hi, lo, 2); }
     return s;
@@ -319,7 +319,9 @@
   F.startPlayoffs = function () { var L = F.L, U = L.ucl; L.playoffs = { season: L.season, seeds: { UCL: U.final8.slice(0, 24) }, round: 5, series: U.series, champion: null, runnerUp: null }; };
   S.regularOver = function () { ORDER.forEach(function (c) { var o = S.table(CC[c].league); F.news(F.teamName(o[0]) + ' are ' + CC[c].league + ' champions with ' + F.standings()[o[0]].pts + ' points.', 'champ', o[0]); }); };
   F.simPlayoffRound = function () {
-    var L = F.L, U = L.ucl, s = U.series[U.series.length - 1], g = F.gameById(s.games[0]);
+    var L = F.L, U = L.ucl, s = U.series[U.series.length - 1], g = L.schedule.filter(function (x) { return x.sid === s.id; })[0];
+    // Older saves gave the final the same id as a semi-final leg, which replayed that semi instead of the final.
+    if (F.gameById(g.id) !== g) g.id = s.games[0] = L.season * 10000 + 8000 + U.seq * 3;
     L.day = FINAL_DAY; F.playGame(g); settle(s);
     U.champion = L.playoffs.champion = s.winner; L.playoffs.runnerUp = s.winner === s.hi ? s.lo : s.hi;
   };

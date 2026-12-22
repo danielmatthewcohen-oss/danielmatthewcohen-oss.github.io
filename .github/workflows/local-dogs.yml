@@ -1,0 +1,42 @@
+# Rebuilds the Local Dogs list and saves it as the only file on the local-dogs-data branch.
+# See the notes at the top of local-dogs/build.mjs.
+name: Refresh local dogs
+
+on:
+  schedule:
+    # 7 and 11 am, 3 and 7 pm Eastern in summer; an hour earlier in winter (cron runs on UTC).
+    - cron: '17 11,15,19,23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: local-dogs-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the list
+        run: |
+          # Start from the last list, so only new dogs' stories are requested.
+          if git fetch --depth=1 origin local-dogs-data; then
+            git show FETCH_HEAD:dogs.json > "$RUNNER_TEMP/last.json"
+          else
+            cp local-dogs/dogs.json "$RUNNER_TEMP/last.json"
+          fi
+          node local-dogs/build.mjs "$RUNNER_TEMP/last.json" "$RUNNER_TEMP/dogs.json"
+      - name: Save it as a single commit
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          blob=$(git hash-object -w "$RUNNER_TEMP/dogs.json")
+          tree=$(printf '100644 blob %s\tdogs.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Refresh local dogs")
+          git push --force origin "$commit:refs/heads/local-dogs-data"

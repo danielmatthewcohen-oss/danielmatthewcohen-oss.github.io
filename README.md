@@ -15,10 +15,14 @@ Not a game, but served from here too:
 |---|---|---|
 | `altam-lab/` | ALTAM study lab, exam prep for SOA ALTAM | https://danielmatthewcohen-oss.github.io/altam-lab/ |
 | `sixers-radio/` | Sixers Radio Sync, the radio call lined up with your TV | https://danielmatthewcohen-oss.github.io/sixers-radio/ |
+| `local-dogs/` | Local Dogs, dogs up for adoption around South Jersey and Philly | https://danielmatthewcohen-oss.github.io/local-dogs/ |
 
 `altam-lab/` is a copy of the study site, which is also a Claude artifact. On GitHub Pages it
 saves progress in the browser only, and the Claude grading and tutor buttons stay hidden.
 It has its own `sw.js` (separate from the one for the games), which keeps the whole app usable offline.
+
+`local-dogs/` reads its list from the `local-dogs-data` branch, which the "Refresh local dogs" Action
+rebuilds about every 4 hours during the day. The `dogs.json` in the folder is the starting copy.
 
 `index.html` at the top is the home page that links to each game.
 `sw.js` lets every game work offline after it has been opened once with internet.

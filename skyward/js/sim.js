@@ -604,10 +604,10 @@ function moveIn(u) {
 }
 let toldMove = -9;
 function homeBuyers() { // how many homes were sold since Monday, and how many the city buys in a week at the full price
-  const w = Math.floor(today() / 7); if (G.hw !== w) { G.hw = w; G.hn = 0; } return { sold: G.hn, full: 8 + 8 * G.stars };
+  const w = Math.floor(today() / 7); if (G.hw !== w) { G.hw = w; G.hn = 0; } return { sold: G.hn, full: 20 + 20 * G.stars };
 }
 function homePrice(u) { // what a buyer pays today: when more homes come up for sale than there are buyers for, every one brings a little less
-  const { sold, full } = quiet ? { sold: 0, full: 1 } : homeBuyers(); return Math.round(priceOf(u) * HOOK.homes() * (sold < full ? 1 : Math.max(.6, 1 - .02 * (sold - full + 1))) / 100) * 100;
+  const { sold, full } = quiet ? { sold: 0, full: 1 } : homeBuyers(); return Math.round(priceOf(u) * HOOK.homes() * (sold < full ? 1 : Math.max(.65, 1 - .01 * (sold - full + 1))) / 100) * 100;
 }
 function signLease(u) { // a new office pays its first week when it signs, and then every Monday from the week after
   moveIn(u); if (quiet || !isCat(u, 'office')) return; const r = priceOf(u); u.due = today() + 7; earn(r, u, true); signed.push([u, r]);
@@ -1309,10 +1309,10 @@ function apElevators() {
   }
 }
 function apPrices() { // once a day
-  let lower = 0, raise = 0, kind = h2full() && spare() > 2500000 ? 40 : 0; const pat = Math.round(plan().pat); // a full tower with money in the bank can afford fair rents
+  let lower = 0, raise = 0, cut = 1, kind = h2full() && spare() > 2500000 ? 40 : 0; const pat = Math.round(plan().pat); // a full tower with money in the bank can afford fair rents
   for (const u of allObjs()) {
     const T = TYPES[u.type]; if (!T || !priced(u.type) || u.type === 'parking' || held(u.type)) continue;
-    if (!quiet && isFun(u.type)) { const to = venueBest(u); if (to !== u.tier && u.sure >= 2) { if (to > u.tier) lower++; else raise++; u.tier = to; } continue; }
+    if (!quiet && isFun(u.type)) { const to = venueBest(u); if (to < u.tier && u.sure >= 2) { u.tier = to; raise++; } else if (to > u.tier && u.sure >= 4 && cut) { cut--; u.tier = to; lower++; } continue; }
     if (!u.occ && (T.cat === 'office' || T.cat === 'condo' || T.cat === 'hotel')) {
       u.vac = (u.vac || 0) + 1;
       if (u.vac >= pat && u.tier < 2) { u.tier++; u.vac = 0; lower++; }

@@ -5,25 +5,25 @@
 // on: opening hours. stay: how long a visit lasts, in ticks. fame: what one good one adds to the tower's name.
 const VENUE = {
   // max: how many it holds at once; anyone after that is turned away at the door
-  restaurant:  { on: [12, 22], stay: [200, 330], fame: 3, max: 17 },
-  cinema:      { on: [13, 23], stay: [680, 760], fame: 10, max: 80 },
-  arcade:      { on: [11, 22], stay: [150, 330], fame: 5, max: 14 },
-  bowling:     { on: [12, 23], stay: [270, 420], fame: 7, max: 22 },
-  club:        { on: [21, 27], stay: [500, 1000], fame: 9, max: 64 },
-  ballroom:    { on: [13, 24], stay: [900, 1250], fame: 8, max: 80 },
-  theatre:     { on: [13, 22], stay: [800, 940], fame: 12, max: 84 },
-  aquarium:    { on: [10, 18], stay: [270, 480], fame: 14, max: 33 },
-  observatory: { on: [19, 24], stay: [200, 400], fame: 14, max: 46 },
-  garden:      { on: [10, 21], stay: [270, 540], fame: 8, max: 32 },
-  foodhall:    { on: [8, 21], stay: [120, 260], fame: 5, max: 115 },
-  spa:         { on: [7, 22], stay: [300, 560], fame: 8, max: 34 },
+  restaurant:  { on: [12, 22], stay: [200, 330], fame: 3, max: 16 },
+  cinema:      { on: [13, 23], stay: [680, 760], fame: 10, max: 72 },
+  arcade:      { on: [11, 22], stay: [150, 330], fame: 5, max: 13 },
+  bowling:     { on: [12, 23], stay: [270, 420], fame: 7, max: 20 },
+  club:        { on: [21, 27], stay: [500, 1000], fame: 9, max: 58 },
+  ballroom:    { on: [13, 24], stay: [900, 1250], fame: 8, max: 72 },
+  theatre:     { on: [13, 22], stay: [800, 940], fame: 12, max: 76 },
+  aquarium:    { on: [10, 18], stay: [270, 480], fame: 14, max: 30 },
+  observatory: { on: [19, 24], stay: [200, 400], fame: 14, max: 42 },
+  garden:      { on: [10, 21], stay: [270, 540], fame: 8, max: 29 },
+  foodhall:    { on: [8, 21], stay: [120, 260], fame: 5, max: 105 },
+  spa:         { on: [7, 22], stay: [300, 560], fame: 8, max: 31 },
   arena:       { on: [10, 22], stay: [700, 900], fame: 14 },
   forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
 const SMALL_FAME = { cafe: 1, shop: 2 };
-const SMALL_MAX = { cafe: 40, shop: 10 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0; // 0: always room for one more
+const SMALL_MAX = { cafe: 36, shop: 9 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0; // 0: always room for one more
 const LOUD = { arcade: 9, bowling: 13, club: 20, ballroom: 9 }; // what homes and hotel rooms next door, above or below lose
-const wants = t => t || quiet ? DEMAND[t] : DEMAND[0] + .17 * clamp((G.fame - 30) / 70, 0, 1); // the better known the tower, the more people pay the high price
+const wants = t => t || quiet ? DEMAND[t] : DEMAND[0] + .13 * clamp((G.fame - 30) / 70, 0, 1); // the better known the tower, the more people pay the high price
 const isFun = t => !!(VENUE[t] || SMALL_FAME[t]);
 const openAt = (t, h) => { const v = VENUE[t]; if (!v) return t === 'cafe' ? h >= 8 && h < 21 : t === 'shop' ? h >= 10 && h < 20 : true; return (h >= v.on[0] && h < v.on[1]) || h + 24 < v.on[1]; };
 const clock = () => (G.tick % TPD) / TPH;

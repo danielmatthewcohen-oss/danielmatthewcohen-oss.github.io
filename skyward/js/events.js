@@ -32,7 +32,7 @@ function evPay(share) { // sized to what this tower takes in on a normal day, so
   const L = G.ledger.days.slice(0, 7), avg = L.length ? L.reduce((a, d) => a + (d.inc || 0), 0) / L.length : 0; return Math.max(1000, Math.round(Math.max(15000 * G.stars, avg) * share / 1000) * 1000);
 }
 const nextGap = () => Math.round(OFTEN[G.often][1] * rand(.5, 1.5) * TPD), nextNice = () => Math.round(OFTEN[G.often][3] * rand(.7, 1.3) * TPD); // disasters keep their own time
-const OFFER_PAY = .6; // offers come twice as often as they used to, for a little less each
+const OFFER_PAY = .5; // offers come twice as often as they used to, for a little less each
 const offerPay = share => evPay(share * OFFER_PAY);
 const untilHour = h => dayStart() + Math.round(h * TPH);
 const clockAt = t => { const m = Math.floor((t % TPD) / 6), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60 - m % 5).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };

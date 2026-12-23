@@ -60,7 +60,12 @@
 <div id="ask" class="hidden" role="alertdialog" aria-modal="true"><div class="box glass" id="askBox"></div></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
-<div id="boot"><div class="mark"><i></i><i></i><i></i><i></i></div><h1>Skyward</h1><p id="bootMsg">Raising the skyline…</p></div>
+<div id="boot"><div class="mark"><i></i><i></i><i></i><i></i></div><h1>Skyward</h1><p id="bootMsg">Raising the skyline…</p><button class="btn pri hidden" id="bootAgain">Try again</button></div>
+<script>
+// if part of the game doesn't arrive (weak Wi-Fi), say so and offer another go, instead of waiting for ever
+window.bootFail = function (msg) { var m = document.getElementById('bootMsg'), b = document.getElementById('bootAgain'), k = document.querySelector('#boot .mark'); if (!m || !b) return; m.textContent = msg; b.className = 'btn pri'; b.onclick = function () { location.reload(); }; if (k) k.style.display = 'none'; };
+window.addEventListener('error', function (e) { var t = e.target; if (t && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) { window.bootLost = 1; bootFail(navigator.onLine === false ? 'You are offline, and the game is not saved on this device yet. Connect once and try again.' : 'Part of the game did not arrive. Check the connection and try again.'); } }, true);
+</script>
 
 <script src="js/sim.js?v=17"></script>
 <script src="js/life.js?v=17"></script>

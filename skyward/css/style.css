@@ -246,6 +246,7 @@ body.shoot #hud, body.shoot #dock, body.shoot #mini, body.shoot #panel, body.sho
 #boot.gone { opacity: 0; pointer-events: none; }
 #boot h1 { font-size: 46px; font-weight: 780; letter-spacing: -.035em; margin-top: 20px; }
 #boot p { color: rgba(255,255,255,.8); margin-top: 6px; max-width: 420px; }
+#boot .btn { margin-top: 20px; }
 .mark { display: flex; gap: 6px; align-items: flex-end; height: 88px; }
 .mark i { width: 20px; border-radius: 5px 5px 0 0; background: linear-gradient(#ffe3a6, #ffb95a); transform-origin: bottom; animation: grow 1.5s ease-in-out infinite alternate; }
 .mark i:nth-child(1) { height: 36px; } .mark i:nth-child(2) { height: 84px; animation-delay: .15s; } .mark i:nth-child(3) { height: 62px; animation-delay: .3s; } .mark i:nth-child(4) { height: 26px; animation-delay: .45s; }

@@ -39,13 +39,15 @@ function afterLoad(fly) {
   acc = 0; floats = []; sparks = []; rateView = false; openCat = tool = 'look'; View.ghost = null; ghostLabel = null; stopCam(); follow = null; resetAlerts(); stopsOpen = false; buildDock(); updateHud(); const v = homeView();
   if (fly && !calm()) { Object.assign(cam, { x: v.x - 26, y: v.y + 34, z: Math.max(minZoom(), v.z * .42) }); clampCam(); flyTo(v.x, v.y, v.z, 2300); } else Object.assign(cam, v); startCoach();
 }
-function fail(msg) { $('bootMsg').textContent = msg; document.querySelector('.mark').style.display = 'none'; }
+const fail = msg => { if (!window.bootLost) bootFail(msg); };
 
 async function boot() {
+  if (window.bootLost) return; // a file is missing, and index.html is already saying so
   document.body.classList.toggle('calm', prefs.calm); for (const k in Sound.on) Sound.on[k] = !!prefs[k];
+  const slow = setTimeout(() => { if ($('bootAgain').classList.contains('hidden')) $('bootMsg').textContent = 'Getting the graphics ready. It only takes this long the first time.'; }, 2500);
   if (!await View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
   slot = isInt(prefs.slot, 0, 3) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }
-  if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); started = true; last = performance.now(); afterLoad(true);
+  if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); clearTimeout(slow); started = true; last = performance.now(); afterLoad(true);
   for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb); setTimeout(whatsNew, 2600);
   setTimeout(() => { $('boot').classList.add('gone'); setTimeout(() => $('boot').remove(), 800); }, 350);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

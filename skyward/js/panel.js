@@ -1,6 +1,10 @@
 'use strict';
-/* The side panel: one room, one elevator or one person. */
+/* The column on the right (a sheet at the bottom on upright screens): a desk page, one room, one elevator or one person.
+   The desk pages themselves are in reports.js. */
 let selected = 0, selPerson = null, panelBusy = false;
+let desk = '';          // the page that is open, '' when the column shows a room or a person
+let trail = [];         // where the Back arrow leads, newest last
+let inside = false;     // true while a tap inside the column is being handled
 const P = $('panel');
 const typeName = t => t === 'stairs' ? 'Stairs' : t === 'escal' ? 'Escalator' : t === 'lobby' ? 'Lobby' : SHAFTS[t] ? SHAFTS[t].name : TYPES[t] ? TYPES[t].name : '';
 const objName = o => o.biz && (catOf(o.type) !== 'office' || o.occ) ? o.biz : typeName(o.type);
@@ -10,29 +14,73 @@ const btn = (a, ic, text, cls = '', dis = false) => `<button class="btn ${cls}" 
 const note = (text, info) => `<div class="note${info ? ' info' : ''}">${icon(info ? 'info' : 'warn')}<span>${text}</span></div>`;
 const minutes = t => Math.max(0, Math.round(t / 6)) + ' min';
 
+// ---------- the frame ----------
+const phone = () => innerWidth <= 560 && innerHeight > 520, sheet = () => innerWidth <= 900 && innerHeight > 520; // upright screens
+const panelOpen = () => !P.classList.contains('hidden');
+const pageCovers = () => !!desk && panelOpen() && phone(); // a page fills a phone, so nothing of the tower can be seen
+function here() { return !panelOpen() ? null : desk ? { desk, q: findText, y: P.scrollTop } : selPerson ? { p: selPerson, y: P.scrollTop } : selected ? { id: selected, y: P.scrollTop } : null; }
+function stepIn() { const h = (desk || inside) && here(); if (h) { trail.push(h); if (trail.length > 24) trail.shift(); } } // called before the column shows something else
+function goBack() {
+  const h = trail.pop(); if (!h) return closePanel(); const was = trail, keep = inside; trail = []; inside = false; desk = '';
+  if (h.desk) { if (h.desk === 'find') findText = h.q; openDesk(h.desk); } else if (h.p && !h.p.dead) selectPerson(h.p); else if (h.id && G.objs[h.id]) selectObj(h.id); else { trail = was; inside = keep; return goBack(); }
+  trail = was; inside = keep; frameMarks(); P.scrollTop = h.y;
+}
+function frameMarks() { P.classList.toggle('has-back', trail.length > 0); P.classList.toggle('page', !!desk); document.body.classList.toggle('page-open', !!desk && panelOpen()); }
+function showFrame(html) {
+  const was = panelOpen(); P.innerHTML = html; P.classList.remove('hidden'); document.body.classList.add('panel-open'); if (!was) { P.classList.remove('tall'); P.style.animation = 'none'; void P.offsetWidth; P.style.animation = ''; } P.scrollTop = 0; frameMarks();
+}
 function openPanel(hero) { // the picture on top stays put while the details refresh
-  P.innerHTML = `<button class="x" data-a="close" aria-label="Close">${icon('x')}</button>${hero ? `<div class="hero" data-pic="${hero}"></div>` : ''}<div id="pBody"></div>`;
-  P.classList.remove('hidden'); P.style.animation = 'none'; void P.offsetWidth; P.style.animation = ''; P.scrollTop = 0; document.body.classList.add('panel-open');
-  const pic = P.querySelector('.hero'); if (pic) fillPic(pic); refreshPanel(true);
+  desk = ''; showFrame(`<div class="stick"><div class="grab" aria-hidden="true"></div><button class="x back" data-a="back" aria-label="Back">${icon('left')}</button><button class="x" data-a="close" aria-label="Close">${icon('x')}</button></div>${hero ? `<div class="hero" data-pic="${hero}"></div>` : ''}<div id="pBody"></div>`);
+  P.classList.toggle('bare', !hero); const pic = P.querySelector('.hero'); if (pic && !sheet()) fillPic(pic); refreshPanel(true);
 }
-function closePanel() { if (P.classList.contains('hidden') && !selected && !selPerson) return; P.classList.add('hidden'); document.body.classList.remove('panel-open'); selected = 0; selPerson = null; follow = null; View.highlight = 0; }
+function closePanel() { trail = []; if (P.classList.contains('hidden') && !selected && !selPerson) return; P.classList.add('hidden'); desk = ''; P.classList.remove('tall'); document.body.classList.remove('panel-open', 'page-open'); selected = 0; selPerson = null; follow = null; View.highlight = 0; }
+
+// ---------- keeping what you tapped in view ----------
+function viewShift() { // how far the middle of the free part of the screen is from the middle of the screen, in pixels
+  if (!panelOpen() || document.body.classList.contains('shoot')) return [0, 0];
+  return sheet() ? [0, ($('hud').getBoundingClientRect().bottom + P.offsetTop - innerHeight) / 2] : [(P.offsetLeft - 12 - innerWidth) / 2, 0];
+}
+function clearView(o) { // slides the view over if the column would sit on top of this room
+  const [sx, sy] = viewShift(); if (!sx && !sy) return; const px = innerWidth / 2 + (o.x + o.w - cam.x) * cam.z;
+  if (sheet()) {
+    const want = cam.y - sy / cam.z, y = o.top != null ? clamp(want, o.bot * 3 + 1.5, o.top * 3 + 1.5) : o.f * 3 + 1.5, py = innerHeight / 2 + (cam.y - y) * cam.z; if (py < P.offsetTop - 34 && py > $('hud').getBoundingClientRect().bottom + 24) return;
+    const z = Math.max(cam.z, Math.min(40, -sy / Math.max(1, y - MINF * 3 + 2))); flyTo(z > cam.z * 1.05 ? o.x + o.w / 2 : cam.x, y + sy / z, z, 420); // deep rooms need a closer look, because the view can't go below the bedrock
+  } else if (px > P.offsetLeft - 16) flyTo(cam.x + (px - P.offsetLeft + 60) / cam.z, cam.y, cam.z, 420);
+}
 function selectObj(id, go) {
-  const o = G.objs[id]; if (!o) return closePanel(); selPerson = null; follow = null; selected = id; View.highlight = id; openPanel(o.type);
-  if (go) flyTo(o.x + o.w / 2, (o.top != null ? (o.bot + o.top + 1) / 2 : o.f + .5) * 3, o.top != null ? Math.min(cam.z, innerHeight * .6 / ((o.top - o.bot + 1) * 3)) : Math.max(cam.z, 34));
+  const o = G.objs[id]; if (!o) return closePanel(); if (id !== selected) stepIn(); selPerson = null; follow = null; selected = id; View.highlight = id; openPanel(o.type); if (!go) return clearView(o);
+  const [sx, sy] = viewShift(), z = o.top != null ? Math.min(cam.z, (innerHeight * .6 + sy) / ((o.top - o.bot + 1) * 3)) : Math.max(cam.z, 34); flyTo(o.x + o.w / 2 - sx / z, (o.top != null ? (o.bot + o.top + 1) / 2 : o.f + .5) * 3 + sy / z, z);
 }
-function selectPerson(p, go) { selected = 0; View.highlight = 0; selPerson = p; follow = null; openPanel(''); if (go) { const q = View.personPos(p, 1); if (q) flyTo(q.x, q.y + 1.2, Math.max(cam.z, 52)); follow = p; refreshPanel(true); } }
+function selectPerson(p, go) {
+  if (p !== selPerson) stepIn(); selected = 0; View.highlight = 0; selPerson = p; follow = null; openPanel(''); if (!go) return; const q = View.personPos(p, 1), [sx, sy] = viewShift(), z = Math.max(cam.z, 52);
+  if (q) flyTo(q.x - sx / z, q.y + 1.2 + sy / z, z); follow = p; refreshPanel(true);
+}
+addEventListener('resize', () => { const h = !sheet() && P.querySelector('.hero'); if (h && !h.firstChild) fillPic(h); });
 function refreshPanel(force) {
   if (P.classList.contains('hidden') || (panelBusy && !force)) return; // never swap a button out from under a finger
-  if (selPerson) return setHTML($('pBody'), personHTML(selPerson));
-  const o = G.objs[selected]; if (!o) return closePanel();
+  if (desk) return refreshDesk(force); fixes = []; if (selPerson) return setHTML($('pBody'), personHTML(selPerson));
+  const o = G.objs[selected]; if (!o) return trail.length ? goBack() : closePanel();
   setHTML($('pBody'), SHAFTS[o.type] ? shaftHTML(o) : roomHTML(o));
 }
 P.addEventListener('pointerdown', () => { panelBusy = true; }); for (const n of ['pointerup', 'pointercancel']) window.addEventListener(n, () => { setTimeout(() => { panelBusy = false; }, 60); });
+{ // the sheet: pull the handle up for more, down for less, and once more to put it away
+  let y0 = null; P.addEventListener('pointerdown', e => { if (e.target.closest('.grab')) { y0 = e.clientY; P.setPointerCapture(e.pointerId); } });
+  P.addEventListener('pointerup', e => { if (y0 == null) return; const d = e.clientY - y0, up = P.classList.contains('tall'); y0 = null; if (d < -12 || (Math.abs(d) <= 12 && !up)) P.classList.add('tall'); else if (up) P.classList.remove('tall'); else if (d > 12) closePanel(); }); P.addEventListener('pointercancel', () => { y0 = null; });
+}
 
+// ---------- what is wrong, and what helps ----------
+let fixes = []; // the offers on screen, by number
+const short = x => x.cost > G.money && !['repair', 'shows'].includes(x.do); // repairs and shows go as far as the money does
+const fixBtn = (x, cls = '') => { if (!x) return ''; fixes.push(x); return `<button class="btn ${cls}" data-fix="${fixes.length - 1}"${short(x) ? ' disabled' : ''}>${esc(x.label)}${x.cost ? `, ${fmt(x.cost)}` : ''}</button>`; };
+function useFix(i) { // true when it was done
+  const x = fixes[i]; if (!x || typeof doFix !== 'function') return false; const building = tool, ok = doFix(x); if (!ok) { if (!(x.cost > G.money) && x.do !== 'tool') showToast('That is not possible right now', 'bad'); return false; }
+  if (tool === building) { Sound.play('build'); save(); } updateHud(); return true;
+}
 function moodBlock(o) {
-  const r = rating(o), T = TYPES[o.type], bits = [`Getting around <b>${Math.round(o.ev)}</b>`];
-  if (RATE_ADJ[o.tier]) bits.push(`${TIERS[o.tier]} price <b>${RATE_ADJ[o.tier] > 0 ? '+' : '−'}${Math.abs(RATE_ADJ[o.tier])}</b>`); if (noisePenalty(o)) bits.push(`Noise from neighbors <b>−${noisePenalty(o)}</b>`); if (G.trash) bits.push(`Trash piling up <b>−${Math.round(G.trash)}</b>`); if (o.pests) bits.push('Pests <b>−30</b>'); if (spaLift(o)) bits.push(`Pool & Spa <b>+${spaLift(o)}</b>`); if (cozyBelow(o) > 1) bits.push('Underground <b>+20% guests</b>'); if (T.picky) bits.push(`High standards <b>−${T.picky}</b>`);
-  return `<div class="sec"><span>Happiness</span><span style="color:var(--ink)">${moodWord(r)}, ${Math.round(r)} of 100</span></div><div class="meter"><i style="width:${Math.max(2, r)}%;background:${moodCol(r)}"></i></div><div class="why">${bits.map(b => `<span class="tag">${b}</span>`).join('')}</div>`;
+  const r = rating(o), T = TYPES[o.type], up = [], down = [], why = typeof roomWhy === 'function' ? roomWhy(o) : null; if (RATE_ADJ[o.tier] > 0) up.push(`${TIERS[o.tier]} price <b>+${RATE_ADJ[o.tier]}</b>`); if (spaLift(o)) up.push(`Pool & Spa <b>+${spaLift(o)}</b>`); if (cozyBelow(o) > 1) up.push('Underground <b>+20% guests</b>');
+  if (!why) { if (o.ev < 90) down.push([100 - o.ev, 'Getting around']); if (RATE_ADJ[o.tier] < 0) down.push([-RATE_ADJ[o.tier], `${TIERS[o.tier]} price`]); if (noisePenalty(o)) down.push([noisePenalty(o), 'Noise from neighbors']); if (G.trash) down.push([G.trash, 'Trash piling up']); if (o.pests) down.push([30, 'Pests']); if (T.picky) down.push([T.picky, 'High standards']); down.sort((a, b) => b[0] - a[0]); }
+  const line = (n, t, f) => `<div class="rs"><i>−${Math.round(n)}</i><span>${t}</span>${f ? `<div>${f}</div>` : ''}</div>`, L = why ? why.map((w, i) => line(w.lost, esc(w.text), (w.fix ? fixBtn(w.fix, i ? '' : 'pri') : '') + (w.id && w.id !== o.id && G.objs[w.id] ? `<button class="btn" data-go="${w.id}">Show me</button>` : ''))) : down.map(([n, t]) => line(n, t));
+  return `<div class="sec"><span>Happiness</span><span class="ink">${moodWord(r)}, ${Math.round(r)} of 100</span></div><div class="meter"><i style="width:${Math.max(2, r)}%;background:${moodCol(r)}"></i></div>${o.tb && r < 70 ? '<div class="sub good">Getting better: their latest trips were quick.</div>' : ''}${L.join('')}${up.length ? `<div class="why">${up.map(b => `<span class="tag">${b}</span>`).join('')}</div>` : ''}`;
 }
 function dotFor(p, o) { return p.st === IN && p.at === o.id ? ['#5ddb9a', 'Here now'] : p.st === OUT ? ['#6d788a', 'Out'] : p.st === IN ? ['#6db3ff', 'At ' + placeName(p.at)] : ['#ffc046', p.st === WAIT ? 'Waiting for an elevator' : 'On the way']; }
 const hourName = h => { h %= 24; return h === 0 ? 'midnight' : h === 12 ? 'noon' : `${h % 12} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -72,16 +120,18 @@ function roomHTML(o) {
   const T = TYPES[o.type]; if (o.type === 'lobby') return `<h3>${o.f ? 'Sky lobby' : 'Lobby'}</h3><div class="sub">${o.f ? flName(o.f) + '. Waiting for an elevator feels half as long here.' : 'Everyone arrives and leaves through here.'}</div>${row('Width', o.w + ' tiles')}<div class="btns">${btn('del', 'del', 'Remove', 'red')}</div>`;
   const c = catOf(o.type), cap = T.cap, who = { office: 'worker', condo: 'resident', hotel: 'guest' }[c]; let h = `<h3>${esc(objName(o))}</h3><div class="sub">${o.biz && objName(o) !== T.name ? T.name + ' on ' : ''}${flName(o.f)}${c === 'office' || c === 'condo' || c === 'hotel' ? ' · ' + (o.occ ? { office: 'leased', condo: 'sold', hotel: 'booked tonight' }[c] : { office: 'for lease', condo: 'for sale', hotel: 'vacant tonight' }[c]) : ''}</div>`;
   if (o.noAccess && G.tick - o.noAccess < TPH * 3) h += note('Nobody can get here from the lobby. Connect this floor with an elevator or stairs.');
-  if (o.strikes) h += note(`Unhappy for ${plural(o.strikes, 'day')}. After 3 in a row they move out. Shorten their elevator waits or lower the price.`);
+  if (o.strikes) { const at = typeof leaveLine === 'function' ? leaveLine(o) : 0; h += note(o.tb ? `Unhappy for ${plural(o.strikes, 'day')}, but it is getting better.` : `Unhappy for ${plural(o.strikes, 'day')}. After 3 in a row they move out${at ? `. At this price they stay as long as happiness is above ${at}` : ''}.`, o.tb); }
+  const tale = G.log.find(e => e.id === o.id && e.big && today() + 1 - e.d < 2); if (tale) h += `<div class="note tale">${icon('star')}<span>${esc(tale.text)}</span></div>`;
   h += troubleHTML(o); if (o.pests) h += note('Pests! This room needs a deep clean before anyone can stay.'); else if (o.dirty && !o.occ) h += note(count('clean') ? 'Waiting for a cleaner. Nobody can book it until then.' : 'Needs cleaning. An outside firm comes at 2 PM and does 12 rooms a day. Housekeeping would keep up.', o.dirty < 2);
-  h += moodBlock(o); if (o.show) { const S = SHOW_UI[o.type], C = SHOWS[o.type].cost, f = o.show.f; h += `<div class="sec"><span>${S[0]}</span><span style="color:var(--ink)">${freshWord(f)}</span></div><b class="show">${o.show.big ? icon('crown') : ''}${esc(o.show.t)}</b><div class="meter"><i style="width:${Math.round(f * 100)}%;background:var(--gold)"></i></div><div class="btns" style="margin-top:8px">${btn('show', 'mask', `${S[1]}, ${fmt(C[0])}`, 'gr', G.money < C[0])}${btn('show+', 'crown', `${S[2]}, ${fmt(C[1])}`, 'gr', G.money < C[1])}</div>`; }
+  h += moodBlock(o); const sold = c === 'condo' && o.occ, tip = typeof venueTip === 'function' && isFun(o.type) ? venueTip(o) : '', auto = G.auto && !byMe(o.type);
+  h += `<div class="sec"><span>Price</span><span class="ink">${sold ? 'Sold for ' + fmt(o.soldFor || priceOf(o)) : `${fmt(priceOf(o))} ${unitWord(o.type)}`}</span></div>`;
+  if (sold) h += `<div class="sub">You can change this if the owners move out.</div>`; else h += `<div class="seg wide" role="group" aria-label="Price">${priceSeg(o.type, o.tier, 'data-p')}</div>${tip ? note(tip, 1) : ''}${c === 'office' && o.occ ? '<div class="sub">New rent starts next Monday, but tenants react right away.</div>' : ''}${G.auto ? `<button class="link" data-tab="prices">${auto ? 'Autopilot sets this price. See all prices' : 'You set this price. See all prices'}</button>` : ''}`;
+  if (o.show) { const S = SHOW_UI[o.type], C = SHOWS[o.type].cost, f = o.show.f; h += `<div class="sec"><span>${S[0]}</span><span class="ink">${freshWord(f)}</span></div><b class="show">${o.show.big ? icon('crown') : ''}${esc(o.show.t)}</b><div class="meter"><i style="width:${Math.round(f * 100)}%;background:var(--gold)"></i></div><div class="btns" style="margin-top:8px">${btn('show', 'mask', `${S[1]}, ${fmt(C[0])}`, 'gr', G.money < C[0])}${btn('show+', 'crown', `${S[2]}, ${fmt(C[1])}`, 'gr', G.money < C[1])}</div>`; }
   if (o.type === 'ballroom') h += `<div class="sec"><span>Today</span></div>${o.book ? row(esc(o.book), o.party.slice().sort((a, b) => a - b).map(hourName).join(' and ')) : '<div class="sub">Nothing booked. A famous tower gets more bookings.</div>'}`;
-  if (o.type === 'arena') { const t = town().team, f = FIXTURES[seasonDay(today())]; h += `<div class="sec"><span>The ${t.n}</span><span style="color:var(--ink)">${t.w}–${t.l} this season</span></div>${row('Today', homeGame(today()) ? `${PLAY[f]} game, 7 PM` : 'Open for skating')}${row('Cups won here', G.cups.filter(q => q.k === 'cup').length)}`; }
+  if (o.type === 'arena') { const t = town().team, f = FIXTURES[seasonDay(today())]; h += `<div class="sec"><span>The ${t.n}</span><span class="ink">${t.w}–${t.l} this season</span></div>${row('Today', homeGame(today()) ? `${PLAY[f]} game, 7 PM` : 'Open for skating')}${row('Cups won here', G.cups.filter(q => q.k === 'cup').length)}`; }
   if (o.type === 'forum') h += `<div class="sec"><span>Tonight</span></div>${row(debateOn(today()) ? 'The big debate' : today() % 2 ? 'A public talk' : 'Nothing planned', debateOn(today()) || today() % 2 ? '7 PM' : 'back tomorrow')}`;
-  h += famCard(o); const sold = c === 'condo' && o.occ;
-  h += `<div class="sec"><span>Price</span><span style="color:var(--ink)">${sold ? 'Sold for ' + fmt(o.soldFor || priceOf(o)) : fmt(priceOf(o)) + priceUnit(o.type)}</span></div>`;
-  if (sold) h += `<div class="sub">You can change this if the owners move out.</div>`; else h += `<div class="seg wide" role="group" aria-label="Price">${priceSeg(o.type, o.tier, 'data-p')}</div>${c === 'office' && o.occ ? '<div class="sub">New rent starts next Monday, but tenants react right away.</div>' : ''}`;
-  h += `<div class="sec"><span>Business</span></div>${isFun(o.type) ? row('Open', o.type === 'ballroom' ? 'For parties' : hoursOf(o.type)) + row('Guests yesterday', (o.last || 0).toLocaleString()) + row('Today so far', (o.seen || 0).toLocaleString()) : ''}${row('Earned so far', fmt(o.earned || o.soldFor || 0))}${T.upkeep ? row('Upkeep', fmt(T.upkeep) + '/day') : ''}${row('Inside now', cap ? `${o.who.length} of ${cap}` : o.who.length)}`;
+  h += famCard(o);
+  h += `<div class="sec"><span>Business</span></div>${isFun(o.type) ? row('Open', o.type === 'ballroom' ? 'For parties' : hoursOf(o.type)) + row('Guests yesterday', (o.last || 0).toLocaleString()) + (o.away ? row('Turned away yesterday', o.away.toLocaleString()) : '') + row('Today so far', (o.seen || 0).toLocaleString()) : ''}${row('Earned so far', fmt(o.earned || o.soldFor || 0))}${T.upkeep ? row('Upkeep', fmt(T.upkeep) + '/day') : ''}${row('Inside now', cap ? `${o.who.length} of ${cap}` : o.who.length)}`;
   if (o.people && o.people.length) h += `<div class="sec"><span>${{ office: 'Team', condo: 'Residents', hotel: 'Guests' }[c]}</span></div>` + peopleHTML(o);
   else if (cap && !o.occ) h += note(`Waiting for ${who === 'guest' ? 'guests. Bookings arrive at 4 PM' : c === 'office' ? 'a tenant. A lower price fills rooms sooner' : 'a buyer. A lower price sells sooner'}.`, 1);
   if (LOUD[o.type]) h += note('Loud. Homes and hotel rooms beside, above or below it lose some sleep.', 1);
@@ -90,10 +140,10 @@ function roomHTML(o) {
 let stopsOpen = false;
 function shaftHTML(o) {
   const S = SHAFTS[o.type], n = o.cars.length, floors = o.top - o.bot + 1; let wait = 0, ride = 0, worst = 0; for (const k in o.q) for (const l of [o.q[k].u, o.q[k].d]) for (const p of l) { wait++; worst = Math.max(worst, G.tick - p.qT); } for (const c of o.cars) ride += c.pass.length;
-  let h = `<h3>${S.name}</h3><div class="sub">${flName(o.bot)} to ${flName(o.top)}, ${plural(floors, 'floor')}</div>`; if (o.type === 'express') h += note('Stops only at the ground, every 10th floor and its ends. People change to a regular elevator there.', 1); if (o.type === 'service') h += note('For cleaners and guards only.', 1); if (wait > n * capOf(o) || worst > 90) h += note(n < 8 ? 'Long queues. Another car would help.' : G.stars >= 5 && !o.fast ? 'Long queues, and this shaft is full. Modernize it, or build a second one nearby.' : 'Long queues, and this shaft is full. Build a second one nearby.');
-  return h + `<div class="sec"><span>Traffic</span></div>${row('Waiting now', wait)}${row('Longest wait', wait ? minutes(worst) : 'None')}${row('Riding now', `${ride} of ${n * capOf(o)}`)}${row('Upkeep', fmt(S.upkeep * n) + '/day')}
+  const sw = typeof shaftWait === 'function' ? shaftWait(o) : null, slow = sw && sw.n > 20 && sw.avg >= 3; let h = `<h3>${S.name}</h3><div class="sub">${flName(o.bot)} to ${flName(o.top)}, ${plural(floors, 'floor')}</div>`; if (o.type === 'express') h += note('Stops only at the ground, every 10th floor and its ends. People change to a regular elevator there.', 1); if (o.type === 'service') h += note('For cleaners and guards only.', 1); if (slow || wait > n * capOf(o) || worst > 90) h += note(n < 8 ? 'Long queues. Another car would help.' : G.stars >= 5 && !o.fast ? 'Long queues, and this shaft is full. Modernize it, or build a second one nearby.' : 'Long queues, and this shaft is full. Build a second one nearby.');
+  return h + `<div class="sec"><span>Traffic</span></div>${sw && sw.n ? row('Average wait today', `${sw.avg < 10 ? Math.round(sw.avg * 10) / 10 : Math.round(sw.avg)} min`) + row('Rides counted', sw.n.toLocaleString()) : ''}${row('Waiting now', wait)}${row('Longest wait', wait ? minutes(worst) : 'None')}${row('Riding now', `${ride} of ${n * capOf(o)}`)}${row('Upkeep', fmt(S.upkeep * n) + '/day')}
+    <div class="sec"><span>Cars</span><span class="ink">${n} of 8</span></div><div class="btns" style="margin-top:0">${btn('car+', 'plus', 'Add car ' + fmt(S.car), 'pri gr', n >= 8 || G.money < S.car)}${btn('car-', 'minus', 'Remove', '', n <= 1)}</div>
     ${G.stars >= 5 && o.type !== 'service' ? `<div class="sec"><span>Speed</span></div>${o.fast ? '<div class="sub">Modernized. Quicker motors, and room for half as many again in every car.</div>' : `<div class="btns" style="margin-top:0">${btn('fast', 'bolt', 'Modernize for ' + fmt(fastCost(o)), 'gr', G.money < fastCost(o))}</div><div class="sub">Quicker motors and roomier cars.</div>`}` : ''}
-    <div class="sec"><span>Cars</span><span style="color:var(--ink)">${n} of 8</span></div><div class="btns" style="margin-top:0">${btn('car+', 'plus', 'Add car ' + fmt(S.car), 'pri gr', n >= 8 || G.money < S.car)}${btn('car-', 'minus', 'Remove', '', n <= 1)}</div>
     <div class="sec"><span>When nobody is waiting</span></div><div class="seg wide" role="group" aria-label="Where empty cars go">${[[0, 'Stay put'], [-1, 'Go down'], [1, 'Go up']].map(([v, t]) => `<button data-rest="${v}" class="${(o.rest || 0) === v ? 'on' : ''}" aria-pressed="${(o.rest || 0) === v}"><b>${t}</b></button>`).join('')}</div>
     <div class="sec"><span>Stops</span><span>${o.skip && o.skip.length ? plural(o.skip.length, 'floor') + ' skipped' : 'every floor' + (o.type === 'express' ? ' it can' : '')}</span></div>${stopsOpen ? `<div class="stops">${Array.from({ length: floors }, (_, i) => o.top - i).filter(f => o.type !== 'express' || f === o.bot || f === o.top || f % 10 === 0).map(f => { const on = !(o.skip || []).includes(f); return `<button data-stop="${f}" class="${on ? 'on' : ''}" aria-pressed="${on}">${f === 0 ? 'G' : f < 0 ? 'B' + -f : f}</button>`; }).join('')}</div>` : ''}<div class="btns" style="margin-top:8px">${btn('stops', 'lift', stopsOpen ? 'Done' : 'Choose floors', 'gr')}</div>
     <div class="sec"><span>Reach</span><span>${fmt(S.perFloor)} a floor</span></div><div class="btns" style="margin-top:0">${btn('up', 'up', 'One up', 'gr')}${btn('down', 'down', 'One down', 'gr')}</div><div class="btns">${btn('del', 'del', 'Remove elevator', 'red')}</div>`;
@@ -136,11 +186,13 @@ function personHTML(p) {
 }
 
 P.addEventListener('click', e => {
-  const t = e.target.closest('button'); if (!t) return; const d = t.dataset, o = G.objs[selected]; panelBusy = false; Sound.play('tap');
-  if (d.a === 'close') return closePanel();
+  const t = e.target.closest('button'); if (!t || t.disabled) return; panelBusy = false; Sound.play('tap'); inside = true; try { if (!deskClick(t, t.dataset)) roomClick(t.dataset); } finally { inside = false; }
+});
+function roomClick(d) {
+  const o = G.objs[selected]; if (d.a === 'close') return closePanel(); if (d.a === 'back') return goBack();
   if (d.pp != null) { const src = selPerson ? G.objs[selPerson.home] : o; if (src && src.people[+d.pp]) selectPerson(src.people[+d.pp], true); return; }
-  if (selPerson) { if (d.a === 'follow') { if (follow === selPerson) follow = null; else { const p = selPerson, q = View.personPos(p, 1); if (q) flyTo(q.x, q.y + 1.2, Math.max(cam.z, 46)); else showToast(`${p.name} is out right now. The view will follow when they return.`); follow = p; } } if (d.a === 'home') return selectObj(selPerson.home, true); return refreshPanel(true); }
-  if (!o) return; if (d.p != null) { o.tier = +d.p; save(); return refreshPanel(true); }
+  if (selPerson) { if (d.a === 'follow') { if (follow === selPerson) follow = null; else { const p = selPerson, q = View.personPos(p, 1), [sx, sy] = viewShift(), z = Math.max(cam.z, 46); if (q) flyTo(q.x - sx / z, q.y + 1.2 + sy / z, z); else showToast(`${p.name} is out right now. The view will follow when they return.`); follow = p; } } if (d.a === 'home') return selectObj(selPerson.home, true); return refreshPanel(true); }
+  if (!o) return; if (d.p != null) { o.tier = +d.p; takePrice(o.type); save(); return refreshPanel(true); }
   if (d.a === 'more') { const c = CATS.find(q => q && q.tools && q.tools.includes(o.type)), ty = o.type; lastTool[c.id] = ty; openCat = ''; return chooseCat(c.id); }
   if (d.a === 'del') return askRemove(o, () => closePanel());
   if (d.a === 'crew') { callEngine(); save(); updateHud(); return refreshPanel(true); }
@@ -154,4 +206,4 @@ P.addEventListener('click', e => {
   if (d.a === 'fast' && modernize(o)) Sound.play('build');
   if (d.a === 'up') extendShaft(o, 1); if (d.a === 'down') extendShaft(o, -1);
   save(); refreshPanel(true); updateHud();
-});
+}

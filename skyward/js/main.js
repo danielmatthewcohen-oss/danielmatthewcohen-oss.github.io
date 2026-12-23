@@ -22,7 +22,7 @@ $('alert').addEventListener('click', e => {
   if (k === 'see' && F) selectObj(F.id, true); if (k === 'crew') { callEngine(); updateHud(); } if (k === 'vip' && vip) { vipUntil = 0; selectPerson(vip, true); } if (k === 'ok') vipUntil = 0; drawAlert();
 });
 HOOK.win = () => setTimeout(showWin, 1800);
-HOOK.built = o => { o._t0 = performance.now(); if (byHand && G.auto) handsOn(); if (G.auto && !byHand) View.visit(o); };
+HOOK.built = o => { o._t0 = performance.now(); if (byHand && TYPES[o.type]) o.mine = 1; if (byHand && G.auto) handsOn(); if (G.auto && !byHand) View.visit(o); };
 HOOK.removed = o => { dust(o); if (byHand) Sound.play('crash'); if (o.id === selected) closePanel(); };
 
 // ---------- picture quality ----------

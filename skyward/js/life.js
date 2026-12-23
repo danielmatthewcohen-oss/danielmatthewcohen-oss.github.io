@@ -193,7 +193,7 @@ function burnOut(u) { u.fire = 0; u.broke = 1; rev++; for (const p of [...u.who]
 const repairCost = u => Math.round(TYPES[u.type].cost * .35 / 1000) * 1000;
 const tidyUp = o => { // a room from a file
   for (const k of ['dirty', 'pests', 'broke', 'fire', 'seen', 'last']) if (o[k] != null) o[k] = clamp(Math.round(+o[k]) || 0, 0, 1e9); if (o.show) o.show = SHOWS[o.type] && typeof o.show === 'object' ? { t: String(o.show.t).slice(0, 60), f: clamp(+o.show.f || 0, 0, 1), big: o.show.big ? 1 : 0 } : undefined;
-  if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60);
+  if (o.mine) o.mine = 1; if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60);
 };
 function repair(u) { if (!u.broke) return false; if (G.money < repairCost(u)) { toast('Not enough money', 'bad'); return false; } spend(repairCost(u)); u.broke = 0; u.ev = 70; u.dirty = 0; u.pests = 0; rev++; return true; }
 

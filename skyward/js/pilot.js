@@ -58,7 +58,7 @@ function progress() { // 0 for an empty plot, 1 for five stars
 }
 const newPilot = (s, g, whole) => ({ s, g: planOf(s, g), whole: !!whole, n: 0, sum: 0, hap: 0, c: [], at: {} });
 function tidyPilot(p) { // from a save
-  if (!p || !STRATS[p.s]) return null; const o = newPilot(p.s, p.g, p.whole); for (const k of ['n', 'sum', 'hap', 'up', 'since', 'done']) if (+p[k]) o[k] = +p[k];
+  if (!p || !STRATS[p.s]) return null; const o = newPilot(p.s, p.g, p.whole); for (const k of ['n', 'sum', 'hap', 'up', 'since', 'done', 'fin']) if (+p[k]) o[k] = +p[k];
   if (Array.isArray(p.c)) o.c = p.c.map(Number).slice(0, 6); if (p.at) for (const k of [2, 3, 4, 5]) if (+p.at[k]) o.at[k] = +p.at[k]; return o;
 }
 function pilotDay() { // called at every midnight while autopilot is on

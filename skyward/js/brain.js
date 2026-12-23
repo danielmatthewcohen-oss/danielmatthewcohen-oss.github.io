@@ -20,7 +20,7 @@ HOOK.pilotDay = () => {
   if (!G.pilot) takeOff(); const p = G.pilot; pilotDay();
   if (p.whole && p.n >= HORIZON && !p.done) {
     p.done = 1; const r = { score: scoreOf(p), star: G.stars, at: p.at, c: p.c }, was = book.s[p.s].m; learn(book, { s: p.s, live: true }, r); saveBook();
-    showToast(`Day ${HORIZON}: this tower scored ${Math.round(r.score)}. ${planName(p.s)} usually gets ${Math.round(was)}. Noted for next time.`, 'auto');
+    showToast(`Day ${HORIZON}: this tower scored ${Math.round(r.score)}. ${planName(p.s)} usually gets ${Math.round(was)}. Noted for next time, and I keep building here.`, 'auto');
   }
   const q = book.s[p.s]; if (q.up > (p.up || 0)) { p.g = { ...q.g }; p.up = q.up; showToast(`Autopilot is trying a better version of ${planName(p.s)}, worked out in practice`, 'auto'); }
   p.since = (p.since || 0) + 1; const top = bestStrat(book);
@@ -31,10 +31,16 @@ HOOK.toast = (text, kind) => { // its everyday news goes on the card instead of 
 };
 const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun: 'places to go out' };
 let nextUp = '', nextAt = 0;
+const saving = n => `Saving for ${n.what}: ${fmt(Math.max(0, Math.min(n.cost, spare())))} of ${fmt(n.cost)}.`;
+const NOTE = {
+  save: saving, empty: () => 'Waiting for the empty rooms to fill before building more.', dust: () => 'Every floor is built. Enough makeovers for today, more tomorrow.',
+  watch: () => 'Every floor is built. Watching how each place does before changing more.',
+  done: () => 'This tower is finished. I keep the shows fresh and the prices right. Start another from the menu.',
+};
 function thought() {
   if (performance.now() - deedAt < 4200 && deed) return deed; const h = (G.tick % TPD) / TPH; if (!speed) return 'Paused.';
   if (h >= 22 || h < 6) return 'The builders are home for the night. Back at 6 AM.';
-  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(), egg = nestEgg(); nextUp = egg && spare() < egg ? 'Putting money aside for what the next star asks for.' : !k ? 'Waiting for the empty rooms to fill before building more.' : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
+  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(), egg = nestEgg(); nextUp = liftFund ? saving(liftFund) : egg && spare() < egg ? saving({ cost: egg, what: [count('metro') ? '' : 'the subway', count('garden') || towerTop() < 50 ? '' : 'the Sky Garden'].filter(Boolean).join(' and ') }) : apNote ? NOTE[apNote.k](apNote) : !k ? NOTE.empty() : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
   return nextUp;
 }
 

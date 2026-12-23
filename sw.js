@@ -1,14 +1,33 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v14';
+const CACHE = 'games-v15';
 const PRECACHE = [
   "./",
   "chess/",
+  "chess/css/app.css",
+  "chess/data/puzzles.json",
   "chess/icons/icon-180.png",
   "chess/icons/icon-192.png",
   "chess/icons/icon-512.png",
   "chess/index.html",
+  "chess/js/app.js",
+  "chess/js/board.js",
+  "chess/js/coach.js",
+  "chess/js/core.js",
+  "chess/js/engine.js",
+  "chess/js/learn.js",
+  "chess/js/lessons-a.js",
+  "chess/js/lessons-b.js",
+  "chess/js/openings.js",
+  "chess/js/pieces.js",
+  "chess/js/play.js",
+  "chess/js/store.js",
+  "chess/js/tags.js",
+  "chess/js/text.js",
+  "chess/js/train.js",
+  "chess/js/ui.js",
+  "chess/js/watch.js",
   "chess/manifest.webmanifest",
   "nfl-sim/",
   "nfl-sim/css/style.css",

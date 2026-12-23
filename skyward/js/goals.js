@@ -16,7 +16,7 @@ function offers() { // what can be bought now, cheapest first
 }
 function buyRoom(k) {
   const o = canGrow() && offers().find(q => q.k === k); if (!o) return false; if (G.money < o.cost) { toast('Not enough money', 'bad'); return false; }
-  spend(o.cost); G[k] = o.v; invalidate(); news(o.icon, k === 'top' ? `The city says yes to ${o.v} floors` : `The lot to the ${k === 'lotL' ? 'west' : 'east'} is ours`, k === 'top' ? 'Elevators can go all the way up' : 'The old buildings are coming down to make room', { good: 1 }); HOOK.event({ k: 'grow', what: k }); return true;
+  spend(o.cost); G[k] = o.v; invalidate(); news(o.icon, k === 'top' ? `The city says yes to ${o.v} floors` : `The lot to the ${k === 'lotL' ? 'west' : 'east'} is ours`, k === 'top' ? 'Elevators can go all the way up' : 'The old buildings are coming down to make room', { good: 1, big: 1 }); HOOK.event({ k: 'grow', what: k }); return true;
 }
 let topAt = -1, topWas = 0;
 function highest() { if (topAt !== srev) { topAt = srev; topWas = 0; for (let f = 1; f <= MAXF; f++) { let on = false; for (let x = X0; x < X1 && !on; x++) on = !!cell(f, x); if (!on) break; topWas = f; } } return topWas; } // the top floor of anything on the lot
@@ -37,7 +37,7 @@ const nextTitle = () => titleAt(G.rank + 1), titleGrant = n => 1e6 * n;
 const reqShare = R => R.reduce((a, r) => a + clamp(r[1](G) / r[2], 0, 1), 0) / R.length;
 function checkTitle() {
   if (quiet || G.stars < 5 || G.rank < 1) return; const T = nextTitle(); if (!T.req.every(r => r[1](G) >= r[2])) return;
-  G.rank++; G.made = 0; const n = titleGrant(G.rank); earn(n); G.fame = Math.min(100, G.fame + 10); toast(`Skyward is now a ${T.name}. The city chips in ${fmt(n)}`, 'big'); HOOK.title(G.rank);
+  G.rank++; G.made = 0; const n = titleGrant(G.rank); earn(n); G.fame = Math.min(100, G.fame + 10); toast(`Skyward is now a ${T.name}. The city chips in ${fmt(n)}`, 'big', { k: 'crown', big: 1 }); HOOK.title(G.rank);
 }
 const mainGoal = () => { // the big one: name, requirements and how far along; never empty
   if (G.sc && !G.sc.done && HOOK.quest) { const q = HOOK.quest(); if (q) return q; }
@@ -60,18 +60,19 @@ const JOBS = { // now: where we are. make: [target, days, reward] or null when i
   wins:   { w: 2, icon: 'ball', text: n => n > 1 ? `See the ${town().team.n} win ${n} games` : `See the ${town().team.n} win a game`, now: () => G.goal ? town().team.wins - G.goal.c : 0, make: () => G.stars >= 3 && seasonDay(today()) < 12 && (Math.random() < .5 ? [1, 5, .4] : [2, 9, .6]) },
   fame:   { w: 2, icon: 'star', tool: 'club', text: n => `Raise the tower's fame to ${n}`, now: () => Math.floor(G.fame), make: () => G.fame < 90 && G.fame > 5 && [Math.min(95, Math.ceil(G.fame + rand(4, 8))), randInt(6, 9), .6] },
 };
-const PAY = [0, .1, .12, .2, .3, 1]; // a nice extra while the tower is young, not a shortcut to five stars
+const PAY = [0, .1, .12, .2, .3, 1], LEAST = [0, 4e4, 6e4, 6e4, 0, 0]; // a nice extra while the tower is young, not a shortcut to five stars, but always enough to build something with
+const jobPay = share => Math.max(evPay(share * PAY[G.stars] * (1 + .1 * Math.min(5, G.streak))), Math.round(LEAST[G.stars] * share / .6 / 1000) * 1000);
 function newJob() {
-  let L = Object.keys(JOBS).filter(k => k !== (G.goal ? G.goal.k : lastJob)).map(k => [k, JOBS[k].make()]).filter(q => q[1]); if (!L.length) L = [['build', JOBS.build.make()]];
+  const young = G.stars < 2 && !G.jobs && !G.sc; let L = Object.keys(JOBS).filter(k => !young || k === 'people' || k === 'build').filter(k => k !== (G.goal ? G.goal.k : lastJob)).map(k => [k, JOBS[k].make()]).filter(q => q[1]); if (!L.length) L = [['build', JOBS.build.make()]];
   let r = Math.random() * L.reduce((a, [k]) => a + JOBS[k].w, 0), p = L[0]; for (const q of L) if ((r -= JOBS[q[0]].w) <= 0) { p = q; break; }
-  const [k, [n, days, share]] = p; G.goal = { k, n, end: today() + days, pay: evPay(share * PAY[G.stars] * (1 + .1 * Math.min(5, G.streak))), c: k === 'wins' ? town().team.wins : 0, day: today(), from: 0 }; G.goal.from = k === 'build' || k === 'money' ? 0 : JOBS[k].now(); return G.goal;
+  const [k, [n, days, share]] = p; G.goal = { k, n, end: today() + days, pay: jobPay(share), c: k === 'wins' ? town().team.wins : 0, day: today(), from: 0 }; G.goal.from = k === 'build' || k === 'money' ? 0 : JOBS[k].now(); return G.goal;
 }
 const jobText = g => JOBS[g.k].text(g.n), jobShare = g => { const v = JOBS[g.k].now(), a = Math.min(g.from, g.n - 1); return clamp((v - a) / (g.n - a), 0, 1); };
 function checkJob(h) {
-  const g = G.goal; if (!g) { if (h >= 7 && h <= 20 && (today() > 0 || h > 12)) { const q = newJob(); news(JOBS[q.k].icon, 'A new goal', `${jobText(q)} by the end of day ${q.end + 1}, for ${fmt(q.pay)}`, { goal: 1 }); } return; }
+  const g = G.goal; if (!g) { if (h >= 7 && h <= 20 && (today() > 0 || h > 12 || G.began)) { const q = newJob(); news(JOBS[q.k].icon, 'A new goal', `${jobText(q)} by the end of day ${q.end + 1}, for ${fmt(q.pay)}`, { goal: 1 }); } return; }
   if (g.k === 'crowd') g.c = Math.max(g.c, G.visN);
   if (JOBS[g.k].now() >= g.n) { G.goal = null; G.jobs++; G.streak++; earn(g.pay); G.fame = Math.min(100, G.fame + 1.5); lastJob = g.k; news('check', 'Goal met', `${jobTextOf(g)}. ${fmt(g.pay)} in the bank${G.streak > 1 ? `, and ${G.streak} in a row` : ''}`, { good: 1 }); HOOK.event({ k: 'goal' }); }
-  else if (today() > g.end) { G.goal = null; G.streak = 0; lastJob = g.k; toast(`Out of time: ${jobTextOf(g)}. A new goal is on its way`); }
+  else if (today() > g.end) { G.goal = null; G.streak = 0; lastJob = g.k; toast(`Out of time: ${jobTextOf(g)}. A new goal is on its way`, '', { k: 'clock' }); }
 }
 function skipJob() { if (!G.goal) return false; G.streak = 0; newJob(); return true; } // not today: something else, and the row of goals met starts over
 let lastJob = ''; const jobTextOf = g => JOBS[g.k].text(g.n);
@@ -99,7 +100,7 @@ function giveAwards(d) { // every 14 days: twice a year
   for (const [k] of won) { HOOK.cup(k); G.fame = Math.min(100, G.fame + 2); } if (bad) G.fame = Math.max(0, G.fame - 4);
   const n = won.length ? evPay(.3) * won.length : 0; if (n) earn(n);
   if (!won.length && !bad) { news('trophy', 'The City Tower Awards', 'Nothing for us this time. The judges come back in two weeks', {}); return; }
-  news('trophy', won.length ? `Award: ${won.map(([k]) => AWARDS[k].name).join(' and ')}` : `An award nobody wants: ${SHAMES[bad[0]].name}`, won.length ? `${AWARDS[won[0][0]].why}. ${fmt(n)} in prizes${bad ? `. Less proud of this one: ${SHAMES[bad[0]].name}` : ''}` : SHAMES[bad[0]].why, won.length ? { good: 1 } : { bad: 1 });
+  news('trophy', won.length ? `Award: ${won.map(([k]) => AWARDS[k].name).join(' and ')}` : `An award nobody wants: ${SHAMES[bad[0]].name}`, won.length ? `${AWARDS[won[0][0]].why}. ${fmt(n)} in prizes${bad ? `. Less proud of this one: ${SHAMES[bad[0]].name}` : ''}` : SHAMES[bad[0]].why, won.length ? { good: 1, big: 1 } : { bad: 1 });
 }
 const cup = (k, x) => { G.cups.push({ d: today() + 1, k, ...(x ? { x } : {}) }); if (G.cups.length > 300) G.cups.shift(); };
 const cupInfo = c => c.k === 'cup' ? { icon: 'trophy', name: 'The City Cup', why: `Won by the ${c.x || 'home team'}` } : c.k === 'summit' ? { icon: 'globe', name: 'The Skyward Accord', why: 'Signed on our balcony' } : c.k === 'medal' ? { icon: 'medal', name: c.x || 'Scenario', why: 'Scenario finished' } : AWARDS[c.k] || { icon: 'trophy', name: 'Award', why: '' };
@@ -129,9 +130,9 @@ const cleanGoal = o => { if (!o || !Object.hasOwn(JOBS, o.k)) return null; const
 const cleanCups = L => Array.isArray(L) ? L.filter(c => c && typeof c.k === 'string').slice(-300).map(c => ({ d: +c.d || 0, k: c.k.slice(0, 12), ...(c.x ? { x: String(c.x).slice(0, 60) } : {}) })) : [];
 {
   const { surprise: hourWas, daily: dayWas, pull: pullWas } = HOOK;
-  HOOK.surprise = h => { hourWas(h); if (quiet) return; if (G.stars >= 2 || today() >= 3) checkJob(h); checkTitle(); };
+  HOOK.surprise = h => { hourWas(h); if (quiet) return; if (G.stars >= 2 || G.began || today() >= 3) checkJob(h); checkTitle(); };
   HOOK.daily = (d, wd) => { dayWas(d, wd); if (quiet) return; const L = G.ledger.days[0]; if (L) { G.made += L.inc; if (G.goal && G.goal.k === 'money') G.goal.c += L.inc; } if (d && d % 14 === 0 && G.stars >= 2) giveAwards(d); };
   HOOK.pull = () => pullWas() * (quiet ? 1 : 1 + .04 * Math.min(6, G.rank));
-  HOOK.clean = (k, o) => k === 'goal' ? cleanGoal(o) : k === 'cups' ? cleanCups(o) : k === 'town' ? cleanTown(o) : HOOK.cleanSc ? HOOK.cleanSc(o) : null;
+  HOOK.clean = (k, o) => k === 'goal' ? cleanGoal(o) : k === 'cups' ? cleanCups(o) : k === 'town' ? cleanTown(o) : k === 'sc' && HOOK.cleanSc ? HOOK.cleanSc(o) : null;
   Object.assign(HOOK, { cup, wish, extras, expand, aim });
 }

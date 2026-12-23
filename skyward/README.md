@@ -24,7 +24,16 @@ Open the GitHub Pages address in Safari, then tap **Share → Add to Home Screen
 | Undo | Undo button | Z |
 | Speed | Buttons at the top | Space pauses, 1–4 set the speed |
 
-H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc cancels.
+H shows the whole tower, T sits back and lets the camera tour it, F finds a person or a place, G opens the goals, P the prices, B the build menu, V colors rooms by happiness, Esc cancels.
+
+## Finding your way
+
+- **The desk:** goals, people, business, the city and autopilot are five pages in a column beside the tower (a sheet in portrait, a full page on a phone). The tower keeps running behind them.
+- **Needs attention:** problems with the same cause are one line, with the reason ("People wait about 6 minutes. Slowest part: elevator 60F to 87F, 2 cars"), a button that fixes it, and whether autopilot is already on it.
+- **Find:** people, businesses, kinds of rooms, floors and elevators, by name or number.
+- **Building:** every place a room fits glows while you hold it, and Find a spot flies to the best one.
+- **Sit back:** the camera goes round by itself and says who and what you are looking at. Any touch hands it back, and a tap on the caption opens the person or the room.
+- **Welcome back:** a card sums up what changed and what is worth doing next. If autopilot was on, it also earned a little while the game was closed.
 
 ## Autopilot and people
 
@@ -32,6 +41,7 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 - **Strategies:** autopilot knows nine (Balanced, Homes first, Twin towers, Wide and low, Straight up, Grand hotel, Showtime, Deep roots, Full house). Showtime lives off a night out, and Deep roots digs as eagerly as it builds up. Pick one under Goals → Autopilot, or let it decide.
 - **A full tower:** once there is no room for more floors, autopilot keeps improving what is there. It digs all ten basement levels, opens sky lobbies on 30 and 60, makes over the weakest wings, adds a second elevator where queues are longest, lowers rents when there is money to spare, and swaps the quietest venues for kinds that sell better in that tower. It never replaces a room you placed yourself. At five stars it also saves up for permits and the lots next door, so it nearly always has a next floor in mind. Its card says what comes next and what it is saving for.
 - **Learning:** while autopilot is on, it also builds practice towers out of sight. It makes small changes to a strategy, plays 60 days, and a change that looks good has to prove itself on three more towers before it is kept. Results choose which strategy it uses next. The Autopilot page shows the scores, what it has learned and the latest towers. What it learns stays on the device, and practice can be turned off there.
+- **Your prices stay yours:** pick a price and autopilot leaves that kind of room alone, until you hand it back on the Prices page.
 - **Names:** everyone has a name, and so does every business. Tap a person to see where they live or work, what they're doing and their mood, or follow them around. Tenants keep their names across saves.
 
 ## How it works
@@ -50,7 +60,9 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 - **Room to grow:** five-star towers can buy permits for up to 150 floors and the lots on both sides, and modernize elevators so they keep up.
 - **Scenarios:** eight lots with a story, a goal and gold, silver and bronze medals for speed. They use a save slot of their own.
 - **Surprises:** banquets, film crews, street festivals, conventions, places that go viral and windfalls; and earthquakes, storms, power cuts, burst pipes, fires and thieves. Menu → Surprises sets how often (Off, Rare, Sometimes, Often), and disasters and crime can be turned off on their own. VIP visits and Lantern Night (every 28 days) always happen.
-- Every trip's waiting time feeds the room's rating. Offices and condos that stay unhappy three days in a row move out.
+- **How full is it?** Every place to go holds a set number of guests, and turns the rest away. A place that is full can charge more, a half-empty one should charge less, and its panel says so.
+- **Money:** a new office pays its first week when it signs. The city buys only so many homes a week at the full price. The bank lends once per star when the money runs out.
+- Every trip's waiting time feeds the room's rating. Offices and condos that stay unhappy for three open days in a row move out, sooner when the rent is High.
 
 | Star | Needs |
 |---|---|
@@ -83,13 +95,17 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | `city.js` | The home team, elections, council votes and the events around them. Runs without a page. |
 | `goals.js` | Titles, short goals, awards, permits and land. Runs without a page. |
 | `scenarios.js` | The eight scenarios: setup, goal, medals. Runs without a page. |
+| `insight.js` | Why a room is unhappy, what fixes it, what needs you first, and where a room fits. Runs without a page. |
+| `moments.js`, `tour.js` | The first tenant, new stars and the welcome-back card; and the camera tour |
 | `aims.js` | The goal card, the Goals, Trophies and City pages, and the scenario screens |
 | `alerts.js` | The card at the top for offers, damage and news, and the Surprises setting |
 | `offline.js` | Checks that the whole game is saved on the device, fetches what is missing, and offers to install it |
 | `main.js` | Startup, the frame loop, and picture quality that adapts to the device |
 
 - `node test/sim.js 160 2` plays 160 days on autopilot and checks the rules. Add `a`, `b`, `c` or `d` to start from a tower built by hand.
-- `node test/rules.js` checks single rules in a few seconds, including opening an old save. `node test/goals.js` does the same for families, the city, goals, land and scenarios.
+- `node test/rules.js` checks single rules in a few seconds, including opening an old save. `node test/goals.js` does the same for families, the city, goals, land and scenarios, and `node test/insight.js` for reasons, fixes and free spots.
+- `node test/names.js` catches what a page of plain scripts trips over: the same top-level name in two files, and files missing from the offline list in the site's `sw.js`. Run it before every release.
+- The big surface shader is split into kits (`KITS` in `gl.js`), because Windows took half a minute to compile it in one piece. Plain stand-ins draw the first seconds.
 - To train autopilot, serve the site, open `test/train.html`, run `train(6)` in the console and leave it going. `JSON.stringify(book)` then goes into `js/start.js`. `node test/train.js` does the same without a browser.
 - Each kind of room has one color, set in `KIND` in `gl.js` and used in the tower, the build menu and the floor map. They were checked for color blindness, so test any change.
 - `test/view.html` draws one view of an old saved tower. `test/touch.js` has helpers for checking the page by touch.

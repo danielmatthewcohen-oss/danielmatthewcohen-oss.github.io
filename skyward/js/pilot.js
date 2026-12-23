@@ -73,6 +73,7 @@ const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283
 function chooseStrat(b) { // for a real tower: mostly what works, with enough doubt to try the others
   let best = SIDS[0], bv = -Infinity;
   for (const s of SIDS) { const q = b.s[s], v = (q.n ? q.m : 50) + gauss() * (2 + 8 / Math.sqrt(q.n + 1)) - (s === b.last ? 4 : 0); if (v > bv) { bv = v; best = s; } }
+  if (Math.random() < .25) { const o = SIDS.filter(s => s !== best && s !== b.last), w = o.map(s => (b.s[s].n ? b.s[s].m : 50) ** 2); let r = Math.random() * w.reduce((a, v) => a + v, 0); for (let i = 0; i < o.length; i++) if ((r -= w[i]) <= 0) return o[i]; } // one tower in four goes to something else
   return best;
 }
 function vary1(s, g, b) { // a small change to a plan, sometimes borrowing from the best of the others
@@ -93,8 +94,8 @@ function learn(b, job, res) { // write down how a practice tower went; true when
   const blend = (r, w = 1) => { q.m = tidy((q.m * q.n + r.score * w) / (q.n + w)); q.n = Math.min(8, q.n + w); if (r.c.length === 6) q.c = q.c.length ? q.c.map((v, i) => tidy((v + r.c[i]) / 2)) : r.c; if (r.at[5] || !q.at[5]) q.at = r.at; };
   if (job.own || job.live) blend(res, job.live ? 2 : 1);
   else {
-    const c = { s: job.s, g: job.g, r: [...(job.r || []), res] }, m = c.r.reduce((a, r) => a + r.score, 0) / c.r.length;
-    if (res.cut || m < q.m - (c.r.length === 1 ? 1.5 : 0)) { /* no better: forget it */ }
+    const first = !job.r, c = { s: job.s, g: job.g, r: first ? [] : [...job.r, res] }, m = first ? res.score : c.r.reduce((a, r) => a + r.score, 0) / c.r.length; // the first run only earns a proper trial: it was picked for being lucky
+    if (res.cut || m < q.m) { /* no better: forget it */ }
     else if (c.r.length < 3) b.todo.push(c); // promising: make sure it wasn't luck
     else { if (m > q.m + .3) { up = true; q.up++; noteChange(b, job.s, q.g, c.g); Object.assign(q, { g: c.g, m: tidy(m), n: 3, c: c.r[2].c, at: (c.r.find(r => r.at[5]) || c.r[2]).at }); } }
   }

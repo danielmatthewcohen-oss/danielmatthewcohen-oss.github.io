@@ -29,7 +29,7 @@ function tick(now) {
   const dt = Math.min(.25, Math.max(0, (now - last) / 1000)); last = now; const t0 = performance.now(), size = innerWidth + 'x' + innerHeight + '@' + devicePixelRatio; if (size !== sized) { sized = size; View.resize(); miniKey = ''; }
   if (speed && !modalOpen()) { acc += dt * SPEEDS[speed]; let n = 0; while (acc >= 1) { step(); acc -= 1; if (++n % 4 === 0 && performance.now() - t0 > 11) { acc = Math.min(acc, .99); break; } } }
   const busy = performance.now() - t0, frac = speed ? Math.min(1, acc) : 1;
-  moveCam(dt, frac); if (thumbQueue.length) makeThumb(); const jolt = shakeCam(dt); if (jolt) { cam.x += jolt[0]; cam.y += jolt[1]; }
+  moveCam(dt, frac); if (thumbQueue.length && View.ready) makeThumb(); const jolt = shakeCam(dt); if (jolt) { cam.x += jolt[0]; cam.y += jolt[1]; }
   View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? undefined : photoHour }); if (wantShot) takeShot();
   if (!document.body.classList.contains('shoot')) drawOverlay(dt); if (jolt) { cam.x -= jolt[0]; cam.y -= jolt[1]; } tunePicture(dt, busy);
   if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAim(); drawAlert(); runPractice(); }
@@ -41,9 +41,9 @@ function afterLoad(fly) {
 }
 function fail(msg) { $('bootMsg').textContent = msg; document.querySelector('.mark').style.display = 'none'; }
 
-function boot() {
+async function boot() {
   document.body.classList.toggle('calm', prefs.calm); for (const k in Sound.on) Sound.on[k] = !!prefs[k];
-  if (!View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
+  if (!await View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
   slot = isInt(prefs.slot, 0, 3) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }
   if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); started = true; last = performance.now(); afterLoad(true);
   for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb); setTimeout(whatsNew, 2600);
@@ -51,7 +51,7 @@ function boot() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); });
-cv.addEventListener('webglcontextrestored', () => { View.init(cv); applyQuality(); miniKey = ''; });
+cv.addEventListener('webglcontextrestored', () => { View.init(cv).then(() => { applyQuality(); miniKey = ''; }); });
 document.addEventListener('visibilitychange', () => { if (!started) return; runPractice(); if (document.hidden) { if (!save()) showToast('This device is out of space, so the tower could not be saved', 'bad'); Sound.sleep(true); } else { last = performance.now(); Sound.sleep(false); } });
 window.addEventListener('pagehide', () => { if (started) save(); });
-requestAnimationFrame(tick); setTimeout(() => { try { boot(); } catch (e) { console.error(e); fail('Something went wrong while starting. Please reload the page.'); } }, 40);
+requestAnimationFrame(tick); setTimeout(() => boot().catch(e => { console.error(e); fail('Something went wrong while starting. Please reload the page.'); }), 40);

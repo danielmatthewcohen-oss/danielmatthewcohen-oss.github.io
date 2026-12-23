@@ -43,7 +43,7 @@ const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', '
 const lampColor = w => mix3([1, .95, .88], [1, .80, .56], w);
 
 const View = (() => {
-  let gl, cvs, ok = false, P = {}, noise, hdr, tg = null, sh = null, atlas = null, tmpT = null;
+  let gl, cvs, ok = false, par = null, P = {}, noise, hdr, tg = null, sh = null, atlas = null, tmpT = null;
   let W = 1, H = 1, dpr = 1, scale = 1, highlight = 0, lastRev = -1, lastSeason = -1, time = 0;
   const Q = { level: 'high', shadows: true, msaa: 4, bloom: 1, hi: 34, card: 16, pHi: 42, pLo: 22, maxDpr: 2 };
   const env = { hour: 12, cloud: 0, rain: 0, snowing: 0, wet: 0, snow: 0, night: 0, season: 0 };
@@ -55,6 +55,7 @@ const View = (() => {
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); p.logs.push(o); }
     gl.linkProgram(p); return p;
   }
+  const done = p => !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR); // asking anything else before it is done would freeze the page
   function finishProgram(p) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(p.logs.map(o => gl.getShaderInfoLog(o) || '').join('\n') + gl.getProgramInfoLog(p));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -80,13 +81,13 @@ const View = (() => {
       const out = new Float32Array(N * N); let amp = 1;
       for (let o = 4; o <= 128; o *= 2) {
         const g = new Float32Array(o * o); for (let i = 0; i < g.length; i++) g[i] = R();
-        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-          const fx = x / N * o, fy = y / N * o, x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), x1 = (x0 + 1) % o, y1 = (y0 + 1) % o;
-          out[y * N + x] += amp * mix(mix(g[y0 * o + x0], g[y0 * o + x1], sx), mix(g[y1 * o + x0], g[y1 * o + x1], sx), sy);
+        const at = new Uint8Array(N), next = new Uint8Array(N), ease = new Float32Array(N); for (let i = 0; i < N; i++) { const f = i / N * o, t = f % 1; at[i] = f; next[i] = (at[i] + 1) % o; ease[i] = t * t * (3 - 2 * t); }
+        for (let y = 0; y < N; y++) for (let x = 0, r0 = at[y] * o, r1 = next[y] * o, sy = ease[y]; x < N; x++) {
+          const l = at[x], r = next[x], sx = ease[x], a = g[r0 + l] + (g[r0 + r] - g[r0 + l]) * sx, b = g[r1 + l] + (g[r1 + r] - g[r1 + l]) * sx; out[y * N + x] += amp * (a + (b - a) * sy);
         }
         amp *= .56;
       }
-      const s = Float32Array.from(out).sort(), a = s[Math.floor(s.length * .01)], b = s[Math.floor(s.length * .99)];
+      const s = out.filter((_, i) => i % 7 === 0).sort(), a = s[Math.floor(s.length * .01)], b = s[Math.floor(s.length * .99)];
       for (let i = 0; i < out.length; i++) d[i * 4 + ch] = Math.max(0, Math.min(255, (out[i] - a) / (b - a) * 255));
     }
     noise = tex(N, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT, d); gl.generateMipmap(gl.TEXTURE_2D);
@@ -96,7 +97,8 @@ const View = (() => {
   // ---------- meshes and instanced batches ----------
   const STRIDE = 48, meshes = new Map(), batches = new Map();
   function upload(part) {
-    const m = { n: part.i.length, vb: gl.createBuffer(), ib: gl.createBuffer() }; gl.bindVertexArray(null);
+    const m = { n: part.i.length, vb: gl.createBuffer(), ib: gl.createBuffer(), lo: 0, hi: 0, kit: {} }, by = new Uint8Array(part.v.buffer || part.v, part.v.byteOffset || 0, part.v.byteLength); gl.bindVertexArray(null);
+    for (let i = 20; i < by.length; i += 24) if (by[i] < 32) m.lo |= 1 << by[i]; else m.hi |= 1 << by[i] - 32; // which materials it is made of
     gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bufferData(gl.ARRAY_BUFFER, part.v, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, part.i, gl.STATIC_DRAW); return m;
   }
@@ -519,16 +521,36 @@ const View = (() => {
     f3(q, 'uSun', env.sun); f3(q, 'uSunC', env.sunC); f3(q, 'uSunV', env.sunV); f3(q, 'uSunG', env.sunG); f3(q, 'uSkyZ', env.Z); f3(q, 'uSkyH', env.H); f3(q, 'uFogC', env.F);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noise); i1(q, 'uNoise', 0);
   }
-  function setBatch(q, b) { i1(q, 'uMode', b.mode); f1(q, 'uRoomW', b.roomW); f1(q, 'uWin', b.win); f3(q, 'uLampC', lampColor(b.warm)); }
-  function drawB(q, b, glass) {
-    const v = glass ? b.vg : b.vs, part = glass ? b.m.glass : b.m.solid; if (!v || !b.n) return;
-    setBatch(q, b); gl.bindVertexArray(v); gl.drawElementsInstanced(gl.TRIANGLES, part.n, gl.UNSIGNED_INT, 0, b.n); stats.tris += part.n / 3 * b.n; stats.calls++;
+  /* Surface shaders, one per kind of thing. [name, mode, cut-out leaves, materials]. A mesh gets the first one that knows
+     all its materials. Until that one is ready the plain stand-in for its mode is used, so the game can start at once. */
+  const KITS = [
+    ['street', 0, 0, [0, 1, 2, 5, 6, 7, 9, 11, 14, 18, 19, 20, 23, 25, 27, 28, 29, 36]], ['city', 0, 0, [0, 14, 22]], ['land', 0, 0, [30, 31, 32, 33]], ['leaf', 0, 1, [0, 1, 2, 5, 9, 10, 11, 14, 26, 35]],
+    ['room', 1, 0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 19, 20, 21, 23, 24, 25, 36]], ['fancy', 1, 0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27, 28, 29, 35, 36, 37, 38, 39, 40]], ['green', 1, 1, [0, 1, 2, 4, 5, 6, 7, 9, 10, 11, 14, 17, 18, 19, 20, 25, 29, 35]],
+    ['people', 2, 0, []],
+  ].map(([name, mode, leaf, ids]) => { let lo = 0, hi = 0; for (const k of ids) if (k < 32) lo |= 1 << k; else hi |= 1 << k - 32; return { name, mode, leaf, ids, lo, hi: hi | 4, q: null }; }); // every one of them knows 34, the soft shadows
+  let waiting = []; const missing = new Set();
+  function kitFor(part, mode, leaf) {
+    const c = mode * 2 + (leaf ? 1 : 0); if (part.kit[c]) return part.kit[c]; const L = KITS.filter(k => k.mode === mode && (!leaf || mode === 2) === !k.leaf);
+    let k = L.find(q => mode === 2 || !(part.lo & ~q.lo | part.hi & ~q.hi)); if (!k) { k = L[L.length - 1]; missing.add(`${k.name} lacks ${[...Array(41).keys()].filter(i => i < 32 ? part.lo & ~k.lo & 1 << i : part.hi & ~k.hi & 1 << i - 32)}`); } return part.kit[c] = k;
   }
-  function surface(e, vp, o = {}) {
-    const q = o.leaf ? P.leaf : P.surf; common(q, e, vp); // only leaves need cut-outs, which are slow on tablets
-    f1(q, 'uOut', o.out == null ? 1 : o.out); f1(q, 'uFar', o.far || 0); f1(q, 'uGlass', 0); f4(q, 'uGhost', [0, 0, 0, 0]);
+  function arrive() { // swaps in the shaders that have finished since the last frame
+    if (!waiting.length) return; const ready = waiting.filter(k => done(k.raw)); if (!ready.length) return; for (const k of ready) { try { k.q = finishProgram(k.raw); } catch (e) { if (!P['plain' + k.mode]) throw e; console.error(k.name, e); } k.raw = null; } waiting = waiting.filter(k => k.raw);
+    if (atlas && !waiting.some(k => k.mode === 1)) { atlas.map.clear(); atlas.x = atlas.y = 0; } // the small room pictures were made with the stand-in
+  }
+  function use(s, b, glass) { // the right shader for this batch, told about the light only once per pass
+    const k = kitFor(glass ? b.m.glass : b.m.solid, b.mode, s.o.leaf), q = k.q || P['plain' + b.mode]; if (s.q !== q) { gl.useProgram(q.p); s.q = q; } if (s.told.get(q) !== s.v) { s.told.set(q, s.v); tell(q, s); } return q;
+  }
+  const change = (s, o) => { Object.assign(s.o, o); s.v++; };
+  function setBatch(q, b) { f1(q, 'uRoomW', b.roomW); f1(q, 'uWin', b.win); f3(q, 'uLampC', lampColor(b.warm)); }
+  function drawB(s, b, glass) {
+    const v = glass ? b.vg : b.vs, part = glass ? b.m.glass : b.m.solid; if (!v || !b.n) return;
+    setBatch(use(s, b, glass), b); gl.bindVertexArray(v); gl.drawElementsInstanced(gl.TRIANGLES, part.n, gl.UNSIGNED_INT, 0, b.n); stats.tris += part.n / 3 * b.n; stats.calls++;
+  }
+  const surface = (e, vp, o = {}) => ({ e, vp, o: { glass: 0, ghost: [0, 0, 0, 0], ...o }, v: 1, told: new Map(), q: null }); // one pass over surfaces that share the same light
+  function tell(q, { e, vp, o }) {
+    common(q, e, vp); f1(q, 'uOut', o.out == null ? 1 : o.out); f1(q, 'uFar', o.far || 0); f1(q, 'uGlass', o.glass); f4(q, 'uGhost', o.ghost);
     if (q.u.uProbe) gl.uniform2f(q.u.uProbe, o.probe ? 1 : 0, o.probe || 0); f1(q, 'uShadowOn', o.shadow ? 1 : 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sh.t); i1(q, 'uShadow', 1); if (o.shadow) gl.uniformMatrix4fv(q.u.uSVP, false, sh.m); return q;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sh.t); i1(q, 'uShadow', 1); if (o.shadow && q.u.uSVP) gl.uniformMatrix4fv(q.u.uSVP, false, sh.m);
   }
   function shadowPass() { // sunlight map for whatever is on screen
     const L = env.sun, up = Math.abs(L[1]) > .95 ? [0, 0, -1] : [0, 1, 0], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], X = norm3(cr(up, L)), Y = cr(L, X), dp = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -555,8 +577,8 @@ const View = (() => {
       const b = T ? batch('ghost|' + ghost.type + (cam.z >= Q.hi), () => roomM(ghost.type, TYPES[ghost.type].w, cam.z >= Q.hi, true), { mode: 1, roomW: TYPES[ghost.type].w, ghost: true }) : prop('cube', { ghost: true }, 'g'), e = prop('glow', { ghost: true }, 'g');
       b.n = e.n = 0;
       for (const g of items) { if (T) b.add(g.x, g.f * 3 + .02, .04, 0, 1, 1, 1, .3, rgba(0xffffff, .8)); else b.add(g.x, g.f * 3, -5, 0, g.w, (g.h || 1) * 3 - .28, 5.06, .3, rgba(0xffffff, 0)); frameBox(e, g.x, g.f * 3, g.x + g.w, g.f * 3 + (g.h || 1) * 3 - .25, t, line); }
-      b.dirty = e.dirty = true; b.send(); e.send(); f4(q, 'uGhost', [...col, T ? .8 : .28]); gl.depthMask(T); gl.depthFunc(T ? gl.LEQUAL : gl.ALWAYS); drawB(q, b); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
-      f4(q, 'uGhost', [0, 0, 0, 0]); gl.disable(gl.DEPTH_TEST); drawB(q, e); gl.enable(gl.DEPTH_TEST); b.n = e.n = 0;
+      b.dirty = e.dirty = true; b.send(); e.send(); change(q, { ghost: [...col, T ? .8 : .28] }); gl.depthMask(T); gl.depthFunc(T ? gl.LEQUAL : gl.ALWAYS); drawB(q, b); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
+      change(q, { ghost: [0, 0, 0, 0] }); gl.disable(gl.DEPTH_TEST); drawB(q, e); gl.enable(gl.DEPTH_TEST); b.n = e.n = 0;
     }
   }
   function outline(q) { // a glowing frame around the selected room
@@ -584,7 +606,7 @@ const View = (() => {
       b.n = 0; b.add(0, 0, 0, 0, 1, 1, 1, c.v * .27 + .06, rgba(tn[0], i ? 1 : 0), rgba(tn[1], 0)); b.send();
       Object.assign(env, { sunC: [0, 0, 0], sunG: [0, 0, 0], Z: [.769, .769, .769], H: [.769, .769, .769], exp: 1, night: 0, F: [1, 1, 1] });
       gl.bindFramebuffer(gl.FRAMEBUFFER, tmpT.f); gl.viewport(0, 0, sw, sh2); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const q = surface(e, vp, { out: i ? 0 : 1, probe: i ? .25 : .5 }); setBatch(q, b); f3(q, 'uLampC', [1, 1, 1]); gl.bindVertexArray(b.vs); gl.drawElementsInstanced(gl.TRIANGLES, m.solid.n, gl.UNSIGNED_INT, 0, 1);
+      const q = use(surface(e, vp, { out: i ? 0 : 1, probe: i ? .25 : .5 }), b); setBatch(q, b); f3(q, 'uLampC', [1, 1, 1]); gl.bindVertexArray(b.vs); gl.drawElementsInstanced(gl.TRIANGLES, m.solid.n, gl.UNSIGNED_INT, 0, 1);
       gl.bindFramebuffer(gl.FRAMEBUFFER, a.f); gl.viewport(x, y, tw, TH); gl.disable(gl.DEPTH_TEST); const k = P.copy; gl.useProgram(k.p); f1(k, 'uZ', 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tmpT.t); i1(k, 'uT', 0); gl.uniform2f(k.u.uK, sw / tmpT.w, sh2 / tmpT.h); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
     Object.assign(env, keep); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vs); if (b.vg) gl.deleteVertexArray(b.vg); atlas.dirty = true;
@@ -608,8 +630,8 @@ const View = (() => {
     q = surface(e, vp, { shadow: o.shadow, far }); for (const b of all) if (b.blob) drawB(q, b);
     if (env.rain > .02 && !o.noRain) { const r = P.rain; common(r, e, vp); f4(r, 'uBox', [c.x, c.y, w / c.z, h / c.z]); f1(r, 'uSnow', env.snowing); f1(r, 'uWild', env.wild || 0); f3(r, 'uFogC', env.F.map(v => v + .02)); gl.bindVertexArray(null); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(1500 * env.rain * (1 + .9 * (env.wild || 0)))); }
     gl.depthMask(true); drawCards(vp); gl.depthMask(false);
-    q = surface(e, vp, { shadow: o.shadow, far }); f1(q, 'uGlass', 1); for (const b of all) if (b.vg) drawB(q, b, true); f1(q, 'uGlass', 0);
-    if (far > .01 && !o.rate) for (const b of all) if (b.skin) drawB(q, b);
+    q = surface(e, vp, { shadow: o.shadow, far, glass: 1 }); for (const b of all) if (b.vg) drawB(q, b, true); change(q, { glass: 0 });
+    if (far > .01 && !o.rate && KITS[2].q) for (const b of all) if (b.skin) drawB(q, b);
     if (highlight) outline(q); drawGhost(q); if (!o.noRain) drawLights(vp); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.blitFramebuffer(0, 0, t.w, t.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
   }
@@ -626,7 +648,7 @@ const View = (() => {
   }
 
   function frame(dt, frac, opt = {}) {
-    if (!ok || gl.isContextLost()) return; time += dt; stats.tris = stats.calls = 0; setEnv(G.tick, opt.jump ? 99 : dt, opt); cardQ = opt.jump ? 60 : 8;
+    if (!ok || gl.isContextLost()) return; arrive(); time += dt; stats.tris = stats.calls = 0; setEnv(G.tick, opt.jump ? 99 : dt, opt); cardQ = opt.jump ? 60 : 8;
     if (lastRev !== rev || lastSeason !== env.season) { lastRev = rev; lastSeason = env.season; buildStatic(); }
     gather(dt, frac, opt);
     if (atlas.dirty) { atlas.dirty = false; for (const a of [atlas.day, atlas.lit]) { gl.bindTexture(gl.TEXTURE_2D, a.t); gl.generateMipmap(gl.TEXTURE_2D); } }
@@ -646,8 +668,8 @@ const View = (() => {
     for (const [q, n] of keep) { q.n = n; q.dirty = true; } Object.assign(cam, kc); Object.assign(env, ke); highlight = kh; ghost = kg; return out;
   }
 
-  function init(canvas) {
-    cvs = canvas; gl = cvs.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) return false;
+  async function init(canvas) {
+    ok = false; cvs = canvas; gl = cvs.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) return false;
     const fl = gl.getExtension('EXT_color_buffer_float'), hf = gl.getExtension('EXT_color_buffer_half_float'), tries = [];
     if (fl) tries.push({ i: gl.R11F_G11F_B10F, f: gl.RGB, t: gl.HALF_FLOAT }); if (fl || hf) tries.push({ i: gl.RGBA16F, f: gl.RGBA, t: gl.HALF_FLOAT }); tries.push({ i: gl.RGBA8, f: gl.RGBA, t: gl.UNSIGNED_BYTE });
     for (const t of tries) {
@@ -655,17 +677,21 @@ const View = (() => {
       const x = tex(8, 8, t.i, t.f, t.t, gl.LINEAR), f = fbo(x), good = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.deleteFramebuffer(f); gl.deleteTexture(x); if (good) { hdr = t; Q.msaa = Math.min(4, s[0]); break; }
     }
     const FS_COPY = GLSL_HEAD + 'in vec2 vUv; uniform sampler2D uT; uniform vec2 uK; out vec4 o; void main(){ o=texture(uT,vUv*uK); }';
-    const raw = { surf: program(VS_SURF, FS_SURF), leaf: program(VS_SURF, FS_SURF.replace('#version 300 es', '#version 300 es\n#define LEAF')), depth: program(VS_SURF, FS_DEPTH), sky: program(VS_FULL, FS_SKY), rain: program(VS_RAIN, FS_RAIN), card: program(VS_CARD, FS_CARD), glow: program(VS_GLOW, FS_GLOW), down: program(VS_FULL, FS_DOWN), up: program(VS_FULL, FS_UP), post: program(VS_FULL, FS_POST), copy: program(VS_FULL, FS_COPY) };
-    P = {}; for (const k in raw) P[k] = finishProgram(raw[k]);
+    par = gl.getExtension('KHR_parallel_shader_compile'); const raw = { depth: program(surfVS(), FS_DEPTH), sky: program(VS_FULL, FS_SKY), rain: program(VS_RAIN, FS_RAIN), card: program(VS_CARD, FS_CARD), glow: program(VS_GLOW, FS_GLOW), down: program(VS_FULL, FS_DOWN), up: program(VS_FULL, FS_UP), post: program(VS_FULL, FS_POST), copy: program(VS_FULL, FS_COPY) };
+    if (par) for (const m of [0, 1, 2]) raw['plain' + m] = program(surfVS(m), surfFS(m, [], false, PLAIN)); // without the extension nothing can be prepared on the side, so go straight to the real ones
+    const t0 = performance.now(), nap = async (list, ms) => { while (performance.now() - t0 < ms && !list.every(done)) await new Promise(r => setTimeout(r, 16)); };
+    await nap(Object.values(raw), 1e5); P = {}; for (const k in raw) P[k] = finishProgram(raw[k]); stats.t1 = Math.round(performance.now() - t0);
+    waiting = KITS.slice(); for (const k of KITS) { k.q = null; k.raw = program(surfVS(k.mode), surfFS(k.mode, k.ids, k.leaf)); }
+    await nap(KITS.map(k => k.raw), 1200); arrive(); stats.t2 = Math.round(performance.now() - t0); // from the second visit on the browser remembers them all, and they are ready at once
     meshes.clear(); batches.clear(); tg = null; sign.text = sign.t = null; lastRev = -1; makeNoise();
     const t2 = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, 2048, 2048, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t2, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); sh = { t: t2, f, m: new Float32Array(16) };
-    makeAtlas(); ok = true; resize(); return true;
+    makeAtlas(); ok = true; resize(); stats.t3 = Math.round(performance.now() - t0); return true;
   }
   function quality(l) {
     Object.assign(Q, { level: l }, l === 'high' ? { shadows: true, bloom: 1, hi: 34, card: 16, pHi: 42, pLo: 22, maxDpr: 2 } : l === 'medium' ? { shadows: true, bloom: 1, hi: 46, card: 19, pHi: 60, pLo: 30, maxDpr: 1.5 } : { shadows: false, bloom: 0, hi: 90, card: 24, pHi: 120, pLo: 46, maxDpr: 1 });
     if (ok) resize();
   }
-  return { init, resize, look, visit, plaza: () => spots.length ? setAt()[Math.min(1, spots.length - 1)] : null, bolt() { bolt.t = 0; bolt.k = 1; bolt.seed = Math.random() * 99; bolt.x = roof ? roof.a + (roof.b - roof.a) * (roof.f >= 12 ? .82 : Math.random()) : 60; }, list: () => [...batches].filter(([, b]) => b.n).map(([k, b]) => [k, b.n, b.m.solid.n / 3, Math.round(b.n * b.m.solid.n / 3), b.cast ? 1 : 0]).sort((a, b) => b[3] - a[3]), frame, thumb, quality, project, toWorld, personPos, env, stats, Q, get scale() { return scale; }, set scale(v) { scale = v; if (ok) resize(); }, get ghost() { return ghost; }, set ghost(g) { ghost = g; }, set highlight(i) { highlight = i || 0; }, get W() { return W; }, get H() { return H; }, get lost() { return !gl || gl.isContextLost(); }, get time() { return time; } };
+  return { init, get ready() { return ok && !waiting.length; }, missing, resize, look, visit, plaza: () => spots.length ? setAt()[Math.min(1, spots.length - 1)] : null, bolt() { bolt.t = 0; bolt.k = 1; bolt.seed = Math.random() * 99; bolt.x = roof ? roof.a + (roof.b - roof.a) * (roof.f >= 12 ? .82 : Math.random()) : 60; }, list: () => [...batches].filter(([, b]) => b.n).map(([k, b]) => [k, b.n, b.m.solid.n / 3, Math.round(b.n * b.m.solid.n / 3), b.cast ? 1 : 0]).sort((a, b) => b[3] - a[3]), frame, thumb, quality, project, toWorld, personPos, env, stats, Q, get scale() { return scale; }, set scale(v) { scale = v; if (ok) resize(); }, get ghost() { return ghost; }, set ghost(g) { ghost = g; }, set highlight(i) { highlight = i || 0; }, get W() { return W; }, get H() { return H; }, get lost() { return !gl || gl.isContextLost(); }, get time() { return time; } };
 })();

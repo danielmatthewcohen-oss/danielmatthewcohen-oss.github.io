@@ -109,7 +109,7 @@
         const i = pick(rnd, [0.04, 0.05]), ia = i + pick(rnd, [-0.01, 0.005, 0.01, 0.015]), S = pick(rnd, [50000, 100000]), q = R(rnd, 0.004, 0.012, 3), D = Math.round(Np * q) + pick(rnd, [-2, -1, 1, 2]);
         const gi = Np * (V0 + P - E) * (ia - i), gm = (Np * q - D) * (S - V1), which = pick(rnd, ['int', 'mort']);
         return { dp: 0, answer: which === 'int' ? gi : gm,
-          prompt: L`${Np} policies in force at the start of the year. \({}_{t-1}V = ${n(V0, 0)}\), \({}_tV = ${n(V1, 0)}\), premium ${n(P, 0)}, expense ${n(E, 0)} at the start of the year, sum insured ${n(S, 0)} at the year end. Expected: interest ${n(100 * i, 1)}%, \(q = ${q}\). Actual: interest ${n(100 * ia, 1)}%, ${D} deaths, expenses as expected. Calculate the gain from ${which === 'int' ? 'interest (analysed first)' : 'mortality'}.`,
+          prompt: L`${Np} policies in force at the start of the year. \({}_{t-1}V = ${n(V0, 0)}\), \({}_tV = ${n(V1, 0)}\), premium ${n(P, 0)}, expense ${n(E, 0)} at the start of the year, sum insured ${n(S, 0)} at the year end. Expected: interest ${n(100 * i, 1)}%, \(q = ${q}\). Actual: interest ${n(100 * ia, 1)}%, ${D} deaths, expenses as expected. Calculate the gain from ${which === 'int' ? 'interest (analyzed first)' : 'mortality'}.`,
           steps: which === 'int'
             ? L`\[ ${Np}\,(${n(V0, 0)} + ${n(P, 0)} - ${n(E, 0)})(${n(ia, 3)} - ${n(i, 3)}) = ${n(gi, 0)} \]`
             : L`\[ (Nq - D)(S - {}_tV) = (${n(Np * q, 1)} - ${D})(${n(S, 0)} - ${n(V1, 0)}) = ${n(gm, 0)} \]<p>Fewer deaths than expected is a gain; each death costs the sum at risk.</p>` };

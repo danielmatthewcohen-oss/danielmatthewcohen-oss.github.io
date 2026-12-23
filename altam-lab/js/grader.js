@@ -5,11 +5,11 @@
   const L = String.raw;
 
   const FACTS = [
-    ['Format', '3 hours, 6 questions, 60 points: about 3 minutes per point. Taken at a Prometric test centre on a computer.'],
+    ['Format', '3 hours, 6 questions, 60 points: about 3 minutes per point. Taken at a Prometric test center on a computer.'],
     ['Question 1', 'Answered in an Excel workbook. Only the workbook is graded. Use formulas (not typed-in numbers), put notes in cells (not comments), enter your candidate number where shown, and save as instructed.'],
     ['Questions 2 to 6', 'Answered in pen in the yellow answer booklet. Only the booklet is graded. You may use Excel to calculate, but the booklet must show the formulas and enough intermediate values for a grader to follow you.'],
     ['Resources on screen', 'The formula sheet (PDF) and the tables workbook (Excel). No separate reading time: the clock starts when the questions appear.'],
-    ['Excel at the test centre', 'Goal Seek is available. Solver and the Analysis ToolPak are not.'],
+    ['Excel at the test center', 'Goal Seek is available. Solver and the Analysis ToolPak are not.'],
     ['Calculators', 'Approved: TI BA-35, BA II Plus / Plus Professional, TI-30Xa, TI-30X II, TI-30X MultiView.'],
     ['Uploading', 'Do not upload the Excel file until you have finished everything: once it is uploaded you lose access to the questions. There is a short upload window after time ends.'],
     ['Booklet layout', 'Start each question on a new page. Write your candidate number and the question number on every page you use.'],
@@ -17,16 +17,16 @@
   ];
 
   const VERBS = [
-    ['Calculate', 'A number, with the working that produced it.', 'Formula in symbols, numbers substituted, key intermediate values, result to sensible precision.', '1 pt: a short line. 3 pts: formula, substitution, two or three intermediate values, result.'],
+    ['Calculate', 'A number, with the work that produced it.', 'Formula in symbols, numbers substituted, key intermediate values, result to sensible precision.', '1 pt: a short line. 3 pts: formula, substitution, two or three intermediate values, result.'],
     ['Show that', 'Your own value, more precisely than the one given.', 'Same as calculate, ending with your value to the precision asked and a statement that it rounds to the given value.', 'If you can\'t get there, say so and move on using the given value. Never force your working to match.'],
     ['Write down / State', 'The result or the equation, with no derivation.', 'The equation applied to this model, boundary conditions if relevant.', 'Usually 1 pt per correct item. A general formula with \\(i,j,k\\) that is not applied to the question earns little.'],
     ['State with reasons', 'A short answer and a reason for each part.', 'One sentence each: answer, because …', 'The reason is where the points are. An answer without one is half credit at best.'],
     ['Describe', 'What happens, with enough detail that it isn\'t just a list.', 'Each item: what it is plus why it matters here.', 'A bare list of terms earns little. Two points ≈ two well-explained items.'],
     ['Explain', 'Why or how something happens: the mechanism.', 'Cause → effect, tied to this product and these numbers.', 'Name the mechanism. "Because of the assumptions" or "because it is more realistic" scores nothing.'],
-    ['Derive', 'A result from first principles.', 'Start from a definition or a recursion, show each step, end at the result.', 'Steps are marked. Write the likelihood for all lives, not one; keep integration variables.'],
+    ['Derive', 'A result from first principles.', 'Start from a definition or a recursion, show each step, end at the result.', 'Steps are graded. Write the likelihood for all lives, not one; keep integration variables.'],
     ['Compare', 'Both sides, with the difference explained.', 'Point-by-point: A does this, B does that, because …', 'Describing only one side is half the question.'],
     ['Recommend / Justify / Do you agree', 'A decision, then the reasons.', 'Commit first ("I recommend B"), then two reasons from the question\'s facts.', 'Fence-sitting loses points. A clear position with a sound reason scores even if graders preferred the other.'],
-    ['Sketch', 'Shape and key features, labelled.', 'Axes labelled, key points marked, a sentence on why the shape looks like that.', 'Jumps, kinks, start and end values are what graders look for.'],
+    ['Sketch', 'Shape and key features, labeled.', 'Axes labeled, key points marked, a sentence on why the shape looks like that.', 'Jumps, kinks, start and end values are what graders look for.'],
   ];
 
   const ANATOMY = {
@@ -40,15 +40,15 @@
 
   const PROTOCOLS = [
     { title: 'The calculation template', html: L`<ol>
-<li><b>Say what you are doing</b> in a few words: "Equivalence principle", "Euler forward from \(t=10^+\)", "Gain from interest, analysed first".</li>
+<li><b>Say what you are doing</b> in a few words: "Equivalence principle", "Euler forward from \(t=10^+\)", "Gain from interest, analyzed first".</li>
 <li><b>Write the formula in symbols</b>, for this model. This line alone often earns a point, even if the numbers go wrong later.</li>
 <li><b>Substitute the numbers</b> so a grader can see where each came from.</li>
-<li><b>Write the key intermediate values</b> (a survival probability, a derivative, a COI, an annuity factor). Errors carried forward are not penalised twice, but only if the grader can find your earlier number.</li>
+<li><b>Write the key intermediate values</b> (a survival probability, a derivative, a COI, an annuity factor). Errors carried forward are not penalized twice, but only if the grader can find your earlier number.</li>
 <li><b>Give the result</b> to the precision asked (or 4 to 6 significant figures), and box or underline it.</li>
 </ol>` },
     { title: '"Show that" parts', html: L`<ul>
 <li>The question tells you the precision it wants ("calculate the value to the nearest 0.1"). Your answer must show <em>more</em> precision than the given value.</li>
-<li>If your number doesn't match, don't fiddle the working to force it. Graders penalise forced answers. Write "I get 3,121; I will use the given 3,080 below" and keep going.</li>
+<li>If your number doesn't match, don't fudge the work to force it. Graders penalize forced answers. Write "I get 3,121; I will use the given 3,080 below" and keep going.</li>
 <li>Always use the given value in later parts, even if yours differed. That is why the value was given.</li>
 </ul>` },
     { title: 'Using Excel for a booklet question', html: L`<ul>
@@ -58,12 +58,14 @@
 <li>Name what you used: "values calculated in Excel", "\(i\) found with Goal Seek setting NPV = 0". Goal Seek is acceptable if you describe what you set and what you changed.</li>
 </ul>` },
     { title: 'The Excel question (Q1)', html: L`<ul>
-<li>Lay out an inputs block at the top: every given number in its own labelled cell. Every calculation refers to these cells.</li>
+<li>The worksheet usually gives you the data and tables to complete, and the question says where each answer goes. Put any other number you need in its own labeled cell. Every calculation refers to these cells.</li>
 <li>Use formulas everywhere. A typed-in number where a formula should be costs points, because graders check the formulas, not just the values.</li>
-<li>Label each column and each answer cell; put short notes in cells beside the answer ("Answer to (b)"). Comments are not read.</li>
-<li>For written parts, type your answer in a cell (merged range or a text box is fine). Keep sentences short.</li>
+<li>Write one formula for each column, with dollar signs on the data cells, and copy it down.</li>
+<li>Label each column and each answer cell; put short notes in cells beside the answer ("Answer to (b)"). Graders may not be able to read comments.</li>
+<li>If a part changes an input, copy the table and change the copy. Typing over the input changes your earlier answers too.</li>
+<li>For written parts, type your answer in a cell. Keep sentences short.</li>
 <li>Check one row by hand. A sign error in one formula fills a whole column with wrong numbers.</li>
-<li>Save with the required file name and your candidate number in the required cell. Don't upload until you have finished every question.</li>
+<li>Save with the required file name (your candidate number, never your name) and put your candidate number in the required cell. Don't upload until you have finished every question.</li>
 </ul>` },
     { title: 'How much to write', html: L`<table class="num"><thead><tr><th>Points for the part</th><th>Time</th><th>What a full-credit answer usually contains</th></tr></thead><tbody>
 <tr><td>1</td><td>3 min</td><td>One idea with its reason, or one formula and number.</td></tr>
@@ -86,7 +88,7 @@
     [0, 'Oct 2024', 'A final answer on its own earns little credit.', 'Write the formula and key steps every time, even when you are confident.'],
     [0, 'Oct 2024', '"State with reasons" was often answered with no reasons.', 'Give a reason for every statement: answer, because…'],
     [0, 'Oct 2024', 'Some answers took the policyholder\'s view when the insurer\'s was asked for.', 'Underline whose perspective the question names and answer from it.'],
-    [0, 'Oct 2024', 'Every exam has had a pension question.', 'Don\'t skip pensions in revision; it is a reliable 10 points.'],
+    [0, 'Oct 2024', 'Every exam has had a pension question.', 'Don\'t skip pensions in review; it is a reliable 10 points.'],
     [0, 'Oct 2024', 'Goal Seek is acceptable when you describe how you used it.', 'Write what cell you set to what value by changing which input.'],
     [0, 'Spring 2026', 'Candidates who used Excel for booklet questions often showed no working.', 'Write the formula you put in the cells and the key values.'],
     [0, 'Fall 2025', 'When asked for an opinion, many answers sat on the fence.', 'Commit to a position, then justify it from the facts given.'],
@@ -118,10 +120,10 @@
     [6, 'Spring 2026', 'Account values were quoted without the recursion.', 'Build the AV year by year from first principles and show it.'],
     [6, 'Spring 2026', 'Type A COI was charged on the full face amount.', 'Type A: COI on \\(FA - AV\\) (solve the circularity). Type B: COI on the ADB.'],
     [6, 'Spring 2026', 'The AV was not deducted in the NLG reserve.', 'NLG reserve = EPV guaranteed benefits − EPV future required premiums − AV, floored at 0.'],
-    [6, 'Fall 2025', 'Only about one candidate in seven answered the NLG reserve fully.', 'Practise the NLG reserve until it is automatic.'],
+    [6, 'Fall 2025', 'Only about one candidate in seven answered the NLG reserve fully.', 'Practice the NLG reserve until it is automatic.'],
     [6, 'Oct 2024', 'Policy deductions were missed in the AV.', 'List every charge (expense, COI, rider, surrender) before the recursion.'],
     [6, 'Oct 2024', 'UL sketches lacked labels and reasons.', 'Label axes and jumps, and add a sentence on why the shape looks that way.'],
-    [7, 'Spring 2026', 'Embedded option questions were the lowest scoring on the paper.', 'Budget extra practice here: it is where marks are easiest to gain.'],
+    [7, 'Spring 2026', 'Embedded option questions were the lowest scoring on the paper.', 'Budget extra practice here: it is where points are easiest to gain.'],
     [7, 'Spring 2026', 'Hedge portfolios lost the minus sign or the survival factor.', 'Fund part \\(= -{}_Tp_x F\\Phi(-d_1)\\); bond part \\(= {}_Tp_x Ke^{-rT}\\Phi(-d_2)\\).'],
     [7, 'Spring 2026', 'Few explained why the hedge is short in the fund.', 'The guarantee is a put: liability rises as the fund falls, so the hedge must gain when it falls.'],
     [7, 'Spring 2026', 'Real-world probabilities were calculated with the risk-neutral drift.', 'Use the real-world lognormal parameters given; risk-neutral is for pricing only.'],
@@ -133,7 +135,7 @@
 
   // "Grade this answer": the user scores each sample answer, then compares with the grader.
   const EXERCISES = [
-    { id: 'g1', pts: 2, q: L`Explain why the Markov assumption may be unsuitable for modelling recovery in a disability income model.`,
+    { id: 'g1', pts: 2, q: L`Explain why the Markov assumption may be unsuitable for modeling recovery in a disability income model.`,
       rubric: L`1 point: under the Markov assumption the recovery intensity depends only on age, not on how long the life has been sick. 1 point: in practice recovery is more likely early in a claim, so the model misstates recoveries (and claim reserves).`,
       answers: [
         { text: L`The Markov assumption is unrealistic for disability.`, score: 0, why: 'A claim without a mechanism. Nothing here says what the assumption ignores.' },
@@ -152,7 +154,7 @@
       answers: [
         { text: L`\(0.95P(11.0424) = 32{,}300\), so \(P \approx 3{,}080\).`, score: 1, why: 'Restates the given value instead of showing the precision asked for.' },
         { text: L`\(0.95P(11.0424) = 32{,}300\Rightarrow P = 3{,}079.0\), which is 3,080 to the nearest 10.`, score: 2, why: 'Exactly what "show that" wants: your value, more precisely.' },
-        { text: L`\(0.95P(10.5) = 32{,}300 + 340 \Rightarrow P \approx 3{,}080\).`, score: 0, why: 'The working has been adjusted to land on the given answer. Graders penalise forcing. Better: "I get X; I will use 3,080".' },
+        { text: L`\(0.95P(10.5) = 32{,}300 + 340 \Rightarrow P \approx 3{,}080\).`, score: 0, why: 'The work has been adjusted to land on the given answer. Graders penalize forcing. Better: "I get X; I will use 3,080".' },
       ] },
     { id: 'g4', pts: 2, q: L`Describe two reasons why lapse rates on a universal life policy might be higher than expected in a year when market interest rates rise sharply.`,
       rubric: L`1 point per reason, each with its mechanism.`,

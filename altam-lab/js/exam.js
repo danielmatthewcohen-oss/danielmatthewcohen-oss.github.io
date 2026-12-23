@@ -320,7 +320,7 @@
   function grading(C, s) {
     const { h, esc, app, TOPICS, P, Store } = C, wrap = h('div', { class: 'wrap content' }), pads = [];
     const maxP = s.q.reduce((a, q) => a + q.pts, 0);
-    wrap.innerHTML = `<h1>${esc(s.name)}: grade it</h1><p class="lead">Grade like the SOA: tick a rubric line only if your answer clearly shows it. ${mins(s.acc)} minutes used of ${mins(s.limit)}.</p><div class="card xsum"><div class="score-line" id="xs"></div><div id="xpt"></div><div class="row" style="margin-top:10px"><button type="button" class="btn em" id="xsave">Save this result</button><span id="xdis"><button type="button" class="btn ghost">Throw it away</button></span></div></div><div id="xg"></div>`;
+    wrap.innerHTML = `<h1>${esc(s.name)}: grade it</h1><p class="lead">Grade like the SOA: check off a rubric line only if your answer clearly shows it. ${mins(s.acc)} minutes used of ${mins(s.limit)}.</p><div class="card xsum"><div class="score-line" id="xs"></div><div id="xpt"></div><div class="row" style="margin-top:10px"><button type="button" class="btn em" id="xsave">Save this result</button><span id="xdis"><button type="button" class="btn ghost">Throw it away</button></span></div></div><div id="xg"></div>`;
     app.append(wrap);
     const $ = x => wrap.querySelector(x), box = $('#xg');
     const qScore = (sq, k) => {
@@ -358,7 +358,7 @@
             if (s.mode === 'hand') pads.push(make(ans, padKey(s, sq.id, p.id), { readOnly: true, label: `Your answer to part (${p.id})` }));
             else if (s.mode === 'type') { const pre = h('pre', { class: 'booklet xpre' }, s.ans[key] || '(nothing written)'); ans.append(pre); }
             else ans.append(h('p', { class: 'small muted' }, 'Your answer is on paper.'));
-            const sol = h('div', { class: 'sol' }); sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(v)}</div><h4 style="margin-top:12px">Rubric: tick only what your answer clearly shows</h4>`;
+            const sol = h('div', { class: 'sol' }); sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(v)}</div><h4 style="margin-top:12px">Rubric: check off only what your answer clearly shows</h4>`;
             const ul = h('ul', { class: 'rubric' }), line = h('div', { class: 'score-line' });
             p.rubric(v).forEach(([pt, txt], ri) => {
               const li = h('li'), l = h('label'), cb = h('input', { type: 'checkbox' }), sp = h('span'); cb.checked = (s.got[key] || []).includes(ri); sp.innerHTML = `<b>${pt} pt${pt === 1 ? '' : 's'}.</b> ${txt}`;

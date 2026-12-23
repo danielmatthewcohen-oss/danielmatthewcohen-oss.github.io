@@ -21,6 +21,7 @@ Not a game, but served from here too:
 `altam-lab/` is a copy of the study site, which is also a Claude artifact. On GitHub Pages it
 saves progress in the browser only, and the Claude grading and tutor buttons stay hidden.
 It has its own `sw.js` (separate from the one for the games), which keeps the whole app usable offline.
+Its narrated videos are in `altam-lab/videos/`. They play offline once they are saved with the button on the Watch page.
 
 `local-dogs/` reads its list from the `local-dogs-data` branch, which the "Refresh local dogs" Action
 rebuilds about every 4 hours during the day. The `dogs.json` in the folder is the starting copy.

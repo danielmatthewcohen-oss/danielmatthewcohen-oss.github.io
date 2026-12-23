@@ -633,7 +633,7 @@
       for (let t = 1; t <= st.N; t++) rows.push({ cells: [String(t), n(R.q(t), 6), n(R.V[t], 2), n(R.pr[t], 2), n(R.ip[t - 1], 6), n(R.sig[t], 2)], cls: R.pr[t] < -1e-9 ? 'neg' : '' });
       out.append(table([String.raw`\(t\)`, String.raw`\(q_{x+t-1}\)`, String.raw`\({}_tV\)`, String.raw`\(Pr_t\)`, String.raw`\({}_{t-1}p^{(\tau)}\)`, String.raw`\(\Pi_t\)`], rows));
       const note = h('p', { class: 'ex-note' });
-      note.innerHTML = String.raw`Bars use the second colour when negative. With zeroization on, NPV falls when the earned rate is below the risk discount rate (money is locked in reserves earning ${n(100 * st.i, 1)}% while shareholders want ${n(100 * st.r, 1)}%), and rises when it is above. Try setting the earned rate above the discount rate.`;
+      note.innerHTML = String.raw`Bars use the second color when negative. With zeroization on, NPV falls when the earned rate is below the risk discount rate (money is locked in reserves earning ${n(100 * st.i, 1)}% while shareholders want ${n(100 * st.r, 1)}%), and rises when it is above. Try setting the earned rate above the discount rate.`;
       out.append(note); math(P.out);
     }
     run(); math(P.head);

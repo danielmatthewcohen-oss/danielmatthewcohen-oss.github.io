@@ -53,7 +53,8 @@
   F.pdesc = function (p) { return p.pos + ' ' + p.name + ' (' + p.ovr + ' OVR)'; };
 
   // ---------- Cap & money (values in $M, scaled each season by the sport's growth rate) ----------
-  F.capScale = function (season) { var C = F.S.cap; return Math.pow(1 + (C.growth || 0), (season || F.L.season) - F.S.startSeason); };
+  var scales = {};
+  F.capScale = function (season) { var y = (season || F.L.season) - F.S.startSeason; return scales[y] || (scales[y] = Math.pow(1 + (F.S.cap.growth || 0), y)); };
   F.capValue = function (key, season) { var v = F.S.cap[key]; return v == null ? null : v * F.capScale(season); };
   F.minSalary = function (p) { return F.S.cap.min * F.capScale() * (p && p.yrs >= 7 ? 1.4 : p && p.yrs >= 3 ? 1.15 : 1); };
   F.capHit = function (p, season) { season = season || F.L.season; if (p.res && F.S.cap.resFree && (!p.contract || p.contract.amt <= F.S.cap.resFree * F.capScale(season))) return 0; return p.contract && p.contract.exp >= season ? p.contract.amt : 0; };

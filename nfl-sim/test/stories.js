@@ -6,11 +6,13 @@ const args = process.argv.slice(2), PRINT = args.includes('--print'), FIND = (ar
 const KEY = 'sk-ant-test-key-that-must-not-leak';
 let failed = 0;
 function check(ok, msg) { if (!ok) { failed++; console.log('  FAIL ' + msg); } }
+// Passing the built-ins in as locals makes code in an isolated context run about three times faster.
+const BUILT = 'Math,Object,Array,Number,String,JSON,parseInt,Date', wrap = code => '(function (' + BUILT + ') {' + code + '\n}).call(this, ' + BUILT + ');';
 function load(files) {
   // The API cannot be reached here: import() is not available in this context, so every story ends up "failed" with its prompt kept.
   const ctx = { console: Object.assign({}, console, { error() {} }), Date, Math, JSON, Object, Array, String, Number, Error, Promise, Set, Map, setTimeout };
   vm.createContext(ctx);
-  files.forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8'), ctx, { filename: f }));
+  files.forEach(f => vm.runInContext(wrap(fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8')), ctx, { filename: f }));
   return ctx;
 }
 function report(name, stories) {

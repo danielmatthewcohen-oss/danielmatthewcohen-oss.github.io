@@ -495,9 +495,11 @@ if (!FO.Story && typeof document !== 'undefined') document.write('<script src=".
     var keys = Object.keys(p.stats).filter(function (k) { return !/p$/.test(k); }).sort();
     var car = F.careerTotals(p);
     h += card(S().ui.regLabel || 'Regular season', table(['Season', 'Team'].concat(statHead(p)), keys.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(+k), chip(s.tid)].concat(statCells(s, p)); }).concat(keys.length ? [['<b>Career</b>', ''].concat(statCells(car, p))] : []), { sortable: false }), 'tight');
-    var pk = Object.keys(p.stats).filter(function (k) { return /\dp$/.test(k); }).sort(), ck = Object.keys(p.stats).filter(function (k) { return /cp$/.test(k); }).sort();
-    if (pk.length) h += '<div style="height:16px"></div>' + card(S().ui.poLabel || 'Playoffs', table(['Season', 'Team'].concat(statHead(p)), pk.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
-    if (ck.length) h += '<div style="height:16px"></div>' + card(S().ui.cupLabel || 'Cups', table(['Season', 'Team'].concat(statHead(p)), ck.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
+    // One table per competition: playoffs, plus cups and European competitions in soccer
+    (S().ui.statBuckets || [['\\dp$', S().ui.poLabel || 'Playoffs'], ['cp$', S().ui.cupLabel || 'Cups']]).forEach(function (b) {
+      var re = new RegExp(b[0]), ks = Object.keys(p.stats).filter(function (k) { return re.test(k); }).sort();
+      if (ks.length) h += '<div style="height:16px"></div>' + card(b[1], table(['Season', 'Team'].concat(statHead(p)), ks.map(function (k) { var s = p.stats[k]; return [F.seasonLabel(parseInt(k, 10)), chip(s.tid)].concat(statCells(s, p)); }), { sortable: false }), 'tight');
+    });
     return h;
   };
 
@@ -515,7 +517,7 @@ if (!FO.Story && typeof document !== 'undefined') document.write('<script src=".
     h += '</div></div><div class="grid g3">';
     S().ui.leaderCats.forEach(function (c) {
       var rows = [];
-      ps.forEach(function (p) { var po = lg && lg === S().ui.poLabel, s = seasonStats(p, season, po); if (!s || !s.gp) return; if (lg && !po && S().ui.statLeague(s, season) !== lg) return; if (!lg && S().ui.leaderDefault && !S().ui.leaderDefault(s, season)) return; if (c.filter && !c.filter(p, s)) return; if (!c.total && s[c.gpKey || 'gp'] < (po ? 8 : maxGp) * (c.minGp || S().ui.leaderMinGp)) return; var v = c.f(s); if (v > 0) rows.push({ p: p, s: s, v: v }); });
+      ps.forEach(function (p) { var po = lg && (lg === S().ui.poLabel ? 'p' : (S().ui.leaderBuckets || {})[lg]), s = po ? p.stats[season + po] : seasonStats(p, season); if (!s || !s.gp) return; if (lg && !po && S().ui.statLeague(s, season) !== lg) return; if (!lg && S().ui.leaderDefault && !S().ui.leaderDefault(s, season)) return; if (c.filter && !c.filter(p, s)) return; if (!c.total && s[c.gpKey || 'gp'] < (po ? 8 : maxGp) * (c.minGp || S().ui.leaderMinGp)) return; var v = c.f(s); if (v > 0) rows.push({ p: p, s: s, v: v }); });
       rows.sort(function (a, b) { return c.asc ? a.v - b.v : b.v - a.v; });
       h += card(c.t, table(['#', 'Player', 'Team', { t: '', num: true }], rows.slice(0, 10).map(function (x, i) { return [i + 1, plink(x.p), chip(x.s.tid), (c.fmt ? c.fmt(x.v) : x.v.toFixed(c.d))]; }), { sortable: false }), 'tight');
     });

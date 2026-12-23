@@ -297,7 +297,7 @@ tr.fav > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 
 /* ---------- Soccer ---------- */
 .zone { display: inline-block; min-width: 24px; padding: 1px 6px; border-left: 3px solid transparent; font-variant-numeric: tabular-nums; }
-.zone.ucl { border-left-color: var(--blue); } .zone.po { border-left-color: var(--warn); } .zone.rel { border-left-color: var(--bad); }
+.zone.ucl { border-left-color: var(--blue); } .zone.uclq { border-left: 3px dashed var(--blue); } .zone.uel { border-left-color: #f08a3c; } .zone.uecl { border-left-color: #35c98d; } .zone.po { border-left-color: var(--warn); } .zone.rel { border-left-color: var(--bad); }
 .legend { color: var(--muted); font-size: 13px; line-height: 1.9; }
 .legend .zone { min-width: 0; height: 12px; padding: 0; margin: 0 4px 0 10px; vertical-align: -1px; } .legend .zone:first-child { margin-left: 0; }
 .fm { display: inline-flex; gap: 3px; } .fm i { font-style: normal; font-size: 10px; font-weight: 700; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 4px; background: #2a3442; color: var(--text); }

@@ -11,10 +11,12 @@ let deed = '', deedAt = 0;
 // ---------- flying the real tower ----------
 function pickPlan(s, whole) { const q = book.s[s]; G.pilot = newPilot(s, q.g, whole); G.pilot.up = q.up; book.last = s; saveBook(); }
 function takeOff() { // autopilot was just switched on
-  const fresh = dayNow() < 1 && !allObjs().some(o => TYPES[o.type] && o.type !== 'lobby'), want = STRATS[prefs.strat] ? prefs.strat : '';
-  if (!G.pilot || (want && G.pilot.s !== want)) pickPlan(want || chooseStrat(book), fresh);
+  const fresh = dayNow() < 1 && !allObjs().some(o => TYPES[o.type] && o.type !== 'lobby'), Q = onQuest(), want = STRATS[prefs.strat] ? prefs.strat : Q ? Q[0] : '';
+  if (!G.pilot || (want && G.pilot.s !== want)) pickPlan(want || chooseStrat(book), fresh); questPlan();
   deed = `Going with ${planName(G.pilot.s)}. ${STRATS[G.pilot.s].desc}`; deedAt = performance.now();
 }
+const onQuest = () => G.sc && !G.sc.done && SCEN[G.sc.id].strat; // a scenario comes with its own idea of how to play
+function questPlan() { const Q = onQuest(), p = G.pilot; if (!Q || !p) return; p.whole = false; if (p.s === Q[0]) p.g = { ...p.g, ...Q[1] }; }
 const handsOn = () => { if (G.pilot) G.pilot.whole = false; }; // a tower you helped with doesn't count as its own work
 HOOK.pilotDay = () => {
   if (!G.pilot) takeOff(); const p = G.pilot; pilotDay();
@@ -22,9 +24,9 @@ HOOK.pilotDay = () => {
     p.done = 1; const r = { score: scoreOf(p), star: G.stars, at: p.at, c: p.c }, was = book.s[p.s].m; learn(book, { s: p.s, live: true }, r); saveBook();
     showToast(`Day ${HORIZON}: this tower scored ${Math.round(r.score)}. ${planName(p.s)} usually gets ${Math.round(was)}. Noted for next time, and I keep building here.`, 'auto');
   }
-  const q = book.s[p.s]; if (q.up > (p.up || 0)) { p.g = { ...q.g }; p.up = q.up; showToast(`Autopilot is trying a better version of ${planName(p.s)}, worked out in practice`, 'auto'); }
+  const q = book.s[p.s]; if (q.up > (p.up || 0)) { p.g = { ...q.g }; p.up = q.up; questPlan(); showToast(`Autopilot is trying a better version of ${planName(p.s)}, worked out in practice`, 'auto'); }
   p.since = (p.since || 0) + 1; const top = bestStrat(book);
-  if (!STRATS[prefs.strat] && top !== p.s && !(p.whole && p.n < HORIZON) && p.since > 20 && G.stars < 5 && book.s[top].n > 2 && book.s[top].m > q.m + 8) { pickPlan(top, false); showToast(`Autopilot is changing strategy to ${planName(top)}. It has been working better.`, 'auto'); }
+  if (!STRATS[prefs.strat] && !onQuest() && top !== p.s && !(p.whole && p.n < HORIZON) && p.since > 20 && G.stars < 5 && book.s[top].n > 2 && book.s[top].m > q.m + 8) { pickPlan(top, false); showToast(`Autopilot is changing strategy to ${planName(top)}. It has been working better.`, 'auto'); }
 };
 HOOK.toast = (text, kind) => { // its everyday news goes on the card instead of piling up on screen
   if (kind === 'auto' && text.startsWith('Autopilot: ')) { deed = text.slice(11).replace(/^./, c => c.toUpperCase()); deedAt = performance.now(); if (prefs.think) return; } showToast(text, kind);
@@ -33,14 +35,18 @@ const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun
 let nextUp = '', nextAt = 0;
 const saving = n => `Saving for ${n.what}: ${fmt(Math.max(0, Math.min(n.cost, spare())))} of ${fmt(n.cost)}.`;
 const NOTE = {
-  save: saving, empty: () => 'Waiting for the empty rooms to fill before building more.', dust: () => 'Every floor is built. Enough makeovers for today, more tomorrow.',
-  watch: () => 'Every floor is built. Watching how each place does before changing more.',
-  done: () => 'This tower is finished. I keep the shows fresh and the prices right. Start another from the menu.',
+  save: saving, empty: n => `Waiting for the empty rooms to fill. Then ${n}.`, dust: n => `Enough makeovers for today. Next up: ${n}.`, watch: n => `Watching how the new places do. Next up: ${n}.`,
+  done: () => 'We own the whole block and every floor is built. I keep swapping the weakest rooms for better ones.',
 };
+let buildNext = null, buildAt = -1e9;
+function nextBuild() { // what goes up next, whatever the hour: a floor, a big room, a permit or a lot. null once the whole block is built
+  if (performance.now() - buildAt < 1500) return buildNext; buildAt = performance.now(); const egg = nestEgg(), o = canGrow() && offers()[0];
+  return buildNext = liftFund || (apNote && apNote.k === 'save' ? apNote : egg && spare() < egg ? { cost: egg, what: [count('metro') ? '' : 'the subway', count('garden') || towerTop() < 50 ? '' : 'the Sky Garden'].filter(Boolean).join(' and ') } : towerTop() < G.top ? { what: `a floor of ${KIND_WORD[floorKind()]}` } : o ? { cost: o.cost, what: o.name } : { what: 'better rooms on the oldest floors', small: 1 });
+}
 function thought() {
   if (performance.now() - deedAt < 4200 && deed) return deed; const h = (G.tick % TPD) / TPH; if (!speed) return 'Paused.';
-  if (h >= 22 || h < 6) return 'The builders are home for the night. Back at 6 AM.';
-  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(), egg = nestEgg(); nextUp = liftFund ? saving(liftFund) : egg && spare() < egg ? saving({ cost: egg, what: [count('metro') ? '' : 'the subway', count('garden') || towerTop() < 50 ? '' : 'the Sky Garden'].filter(Boolean).join(' and ') }) : apNote ? NOTE[apNote.k](apNote) : !k ? NOTE.empty() : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
+  const n = nextBuild(); if (h >= 22 || h < 6) return `The builders are home for the night. ${h >= 22 ? 'Tomorrow' : 'This morning'}: ${n.what}.`;
+  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(); nextUp = n.cost ? saving(n) : apNote ? (apNote.k === 'done' && !n.small ? NOTE.watch(n.what) : NOTE[apNote.k](apNote.k === 'save' ? apNote : n.what)) : !k ? NOTE.empty(n.what) : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
   return nextUp;
 }
 

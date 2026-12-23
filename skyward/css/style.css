@@ -210,7 +210,8 @@ input.name { width: 100%; height: 48px; border-radius: 14px; border: 1px solid v
 /* first steps */
 #coach { position: fixed; left: calc(14px + var(--sl)); top: calc(var(--hud, 62px) + 14px); width: 300px; padding: 15px 16px; z-index: 5; animation: pop .3s; }
 #coach b { font-size: 15.5px; }
-#brain { position: fixed; left: calc(12px + var(--sl)); top: calc(var(--hud, 62px) + 12px); width: 252px; padding: 12px 14px; border-radius: 18px; z-index: 3; display: grid; grid-template-columns: 30px 1fr; gap: 11px; text-align: left; animation: pop .3s; }
+#side { position: fixed; left: calc(12px + var(--sl)); top: calc(var(--hud, 62px) + 12px); width: 252px; z-index: 3; display: grid; gap: 8px; justify-items: start; pointer-events: none; } #side > * { pointer-events: auto; width: 100%; }
+#brain { padding: 12px 14px; border-radius: 18px; z-index: 3; display: grid; grid-template-columns: 30px 1fr; gap: 11px; text-align: left; animation: pop .3s; }
 #brain.hidden { display: none; }
 #brain > svg { width: 30px; height: 30px; padding: 5px; border-radius: 10px; background: linear-gradient(140deg, #8ff5dc, #35c9b4); color: #04231f; }
 #brain b { font-size: 14.5px; display: block; line-height: 1.2; } #brain em { font-style: normal; font-size: 13px; line-height: 1.35; color: var(--ink); display: block; margin-top: 3px; min-height: 2.7em; }
@@ -232,7 +233,7 @@ input.name { width: 100%; height: 48px; border-radius: 14px; border: 1px solid v
 @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(255,210,122,.28); } }
 
 /* photo mode */
-body.shoot #hud, body.shoot #dock, body.shoot #mini, body.shoot #panel, body.shoot #coach, body.shoot #brain, body.shoot #rateKey, body.shoot #toasts, body.shoot #alert, body.shoot #ov { display: none !important; }
+body.shoot #hud, body.shoot #dock, body.shoot #mini, body.shoot #panel, body.shoot #coach, body.shoot #side, body.shoot #rateKey, body.shoot #toasts, body.shoot #alert, body.shoot #ov { display: none !important; }
 #photo { position: fixed; bottom: calc(22px + var(--sb)); left: 50%; transform: translateX(-50%); display: grid; gap: 10px; justify-items: center; z-index: 6; }
 #photo > div { display: flex; gap: 10px; }
 #photo label { display: flex; align-items: center; gap: 14px; padding: 0 18px; height: 50px; font-size: 14px; font-weight: 620; white-space: nowrap; }
@@ -290,3 +291,27 @@ body.shoot #hud, body.shoot #dock, body.shoot #mini, body.shoot #panel, body.sho
   #brain > svg { width: 24px; height: 24px; padding: 4px; border-radius: 8px; } #brain b, #brain small, #brain .track { display: none; } #brain em { min-height: 0; margin: 0; font-size: 12.5px; }
   .rating #brain, .building #brain { display: none; }
 }
+
+/* what to aim for: always there, under the autopilot card */
+#aim { padding: 11px 14px; border-radius: 18px; display: grid; gap: 11px; text-align: left; animation: pop .3s; } #aim.hidden { display: none; }
+#aim .ln { display: grid; grid-template-columns: 30px 1fr; gap: 11px; align-items: start; } #aim .ln > svg { width: 30px; height: 30px; padding: 5px; border-radius: 10px; background: rgba(255,210,122,.18); color: var(--gold); } #aim .now > svg { background: rgba(255,255,255,.1); color: var(--ink); }
+#aim b { font-size: 14px; line-height: 1.25; display: block; font-weight: 680; } #aim em { font-style: normal; font-size: 12.5px; line-height: 1.3; color: var(--dim); display: block; font-variant-numeric: tabular-nums; } #aim .track { display: block; margin-top: 5px; } #aim .now .track i { background: #7db4ff; } #aim u { text-decoration: none; display: inline-block; white-space: nowrap; font-size: 12px; margin-left: 7px; font-weight: 640; }
+.sub.in, .btns.in { margin: 4px 0 4px 37px; } .btns.in { margin: 8px 0 4px 37px; }
+.job, .fam, .quest { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: center; background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; } .job + .job { margin-top: 8px; } .job > svg, .fam > svg, .quest > svg { width: 26px; height: 26px; color: var(--gold); } .job small, .fam small, .quest small { display: block; color: var(--dim); font-size: 13px; line-height: 1.4; } .job .track { display: block; height: 6px; margin-top: 7px; } .job .track i { background: #7db4ff; }
+.fam { grid-template-columns: 26px 1fr; margin-top: 14px; } .quest { grid-template-columns: 34px 1fr; margin: 4px 0 8px; background: rgba(255,210,122,.1); } .quest > svg { width: 34px; height: 34px; } .quest > span > b { font-size: 18px; } .quest small + small { margin-top: 4px; }
+.age { font-style: normal; font-size: 12px; font-weight: 640; color: var(--dim); background: rgba(255,255,255,.09); border-radius: 7px; padding: 1px 6px; margin-left: 3px; }
+.ladder { list-style: none; padding: 0; margin: 0; } .ladder li { display: grid; grid-template-columns: 26px 1fr; gap: 11px; padding: 9px 0; border-bottom: 1px solid var(--line); opacity: .72; } .ladder li.on, .ladder li.ok { opacity: 1; } .ladder svg { width: 22px; height: 22px; color: var(--faint); margin-top: 1px; } .ladder .ok svg { color: var(--good); } .ladder .on svg { color: var(--gold); } .ladder small { display: block; color: var(--dim); font-size: 13px; }
+.shelf, .race { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 9px; } .shelf > div, .race > div { background: rgba(255,210,122,.1); border-radius: 16px; padding: 13px 14px; } .shelf svg, .race svg { width: 26px; height: 26px; color: var(--gold); margin-bottom: 7px; } .shelf b, .race b { display: block; line-height: 1.25; } .shelf small, .race small { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.race { margin-top: 10px; } .race > div { background: rgba(255,255,255,.06); border: 2px solid transparent; display: flex; flex-direction: column; } .race > .on { border-color: var(--gold); } .race .btn { margin-top: auto; } .race small { margin-bottom: 10px; }
+.fix { display: flex; gap: 6px; overflow-x: auto; margin-top: 9px; scrollbar-width: none; } .fix span { flex: 1 0 auto; text-align: center; font-size: 12.5px; font-weight: 640; padding: 7px 9px; border-radius: 11px; background: rgba(255,255,255,.06); } .fix small { display: block; font-weight: 500; color: var(--dim); font-size: 11.5px; } .fix .was { opacity: .5; } .fix .on { background: rgba(255,210,122,.2); }
+.scen { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 9px; margin-top: 14px; } .scen button { position: relative; text-align: left; background: rgba(255,255,255,.06); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; } .scen button > svg { width: 28px; height: 28px; color: var(--gold); margin-bottom: 8px; } .scen b { font-size: 15.5px; } .scen small { color: var(--dim); font-size: 13px; line-height: 1.4; margin-top: 3px; }
+.md { position: absolute; top: 14px; right: 13px; font-style: normal; font-size: 12.5px; font-weight: 680; display: flex; align-items: center; gap: 3px; text-transform: capitalize; } .md svg { width: 18px; height: 18px; }
+.slot.wide { width: 100%; min-height: 0; margin-top: 8px; display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: center; } .slot.wide svg { width: 28px; height: 28px; color: var(--gold); }
+@media (max-width: 900px), (max-height: 520px) {
+  #side { width: min(300px, calc(100vw - 90px)); gap: 6px; } #side > * { width: auto; max-width: 100%; } #aim { padding: 7px 11px 7px 8px; gap: 5px; border-radius: 14px; } #aim .ln { grid-template-columns: 22px auto; gap: 8px; align-items: center; } #aim .ln > svg { width: 22px; height: 22px; padding: 3px; border-radius: 7px; } #aim b { font-size: 12.5px; } #aim em { display: none; } #aim .track { height: 3px; margin-top: 3px; min-width: 0; }
+  .building #aim, .rating #aim, .panel-open #aim { display: none; } .job { grid-template-columns: 26px 1fr; } .job .btn { grid-column: 2; justify-self: start; }
+}
+@media (max-width: 900px) { .panel-open #side { display: none; } }
+@media (max-height: 520px) { #aim .top:not(:last-child) { display: none; } }
+.set > svg + span { flex: 1; }
+@media (min-width: 901px) and (min-height: 521px) { #alert { max-width: calc(100vw - 580px); } #alert > span { min-width: 200px; } }

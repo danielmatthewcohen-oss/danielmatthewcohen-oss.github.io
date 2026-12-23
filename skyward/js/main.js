@@ -3,6 +3,7 @@
 HOOK.money = (u, n) => { if (u.f == null) return; floater(u.x + u.w / 2, u.f * 3 + 2.6, '+' + fmt(n)); if (speed < 4) Sound.play('coin'); };
 HOOK.stars = n => { Sound.play('star'); fireworks(12); buildDock(); updateHud(); };
 HOOK.icon = () => { Sound.play('star'); fireworks(30); setTimeout(showIcon, 1500); };
+HOOK.title = n => { if (n < 2) return; Sound.play('star'); fireworks(30); setTimeout(() => titleCard(n), 1500); };
 HOOK.win = () => setTimeout(showWin, 1800);
 HOOK.built = o => { o._t0 = performance.now(); if (byHand && TYPES[o.type]) o.mine = 1; if (byHand && G.auto) handsOn(); if (G.auto && !byHand) View.visit(o); };
 HOOK.removed = o => { dust(o); if (byHand) Sound.play('crash'); if (o.id === selected) closePanel(); };
@@ -31,7 +32,7 @@ function tick(now) {
   moveCam(dt, frac); if (thumbQueue.length) makeThumb(); const jolt = shakeCam(dt); if (jolt) { cam.x += jolt[0]; cam.y += jolt[1]; }
   View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? undefined : photoHour }); if (wantShot) takeShot();
   if (!document.body.classList.contains('shoot')) drawOverlay(dt); if (jolt) { cam.x -= jolt[0]; cam.y -= jolt[1]; } tunePicture(dt, busy);
-  if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAlert(); runPractice(); }
+  if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAim(); drawAlert(); runPractice(); }
 }
 function afterLoad(fly) {
   G.pilot = tidyPilot(G.pilot); if (G.auto && !G.pilot) takeOff();
@@ -43,9 +44,9 @@ function fail(msg) { $('bootMsg').textContent = msg; document.querySelector('.ma
 function boot() {
   document.body.classList.toggle('calm', prefs.calm); for (const k in Sound.on) Sound.on[k] = !!prefs[k];
   if (!View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
-  slot = isInt(prefs.slot, 0, 2) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }
+  slot = isInt(prefs.slot, 0, 3) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }
   if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); started = true; last = performance.now(); afterLoad(true);
-  for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb);
+  for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb); setTimeout(whatsNew, 2600);
   setTimeout(() => { $('boot').classList.add('gone'); setTimeout(() => $('boot').remove(), 800); }, 350);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

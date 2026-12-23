@@ -1,8 +1,8 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Skyward render test</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{width:100vw;height:100vh;display:block}</style>
 <canvas id="cv"></canvas>
-<script src="../js/sim.js"></script><script src="../js/life.js"></script><script src="../js/events.js"></script><script src="../js/models.js"></script><script src="../js/rooms.js"></script><script src="../js/shaders.js"></script><script src="../js/gl.js"></script>
+<script src="../js/sim.js"></script><script src="../js/life.js"></script><script src="../js/events.js"></script><script src="../js/family.js"></script><script src="../js/city.js"></script><script src="../js/goals.js"></script><script src="../js/scenarios.js"></script><script src="../js/models.js"></script><script src="../js/rooms.js"></script><script src="../js/shaders.js"></script><script src="../js/gl.js"></script>
 <script>
-const qs = new URLSearchParams(location.search);
+const qs = new URLSearchParams(location.search), nextBuild = () => ({ small: 1 }), lotsForSale = () => []; // these two live with the menus
 let last = null;
 (async () => {
   try {

@@ -28,17 +28,18 @@ const TINTS = {
   shop: [[0xc9a26a, 0xf4ede2], [0x8fb0a8, 0xecf0ec], [0xd8a0a0, 0xf6ebe8], [0x9a9ac0, 0xeeeef4]],
   lobby: [[0x4f6f7a, 0xd9c4a0], [0x4f6f7a, 0xd9c4a0], [0x4f6f7a, 0xd9c4a0], [0x4f6f7a, 0xd9c4a0]],
   garden: [[0x5b8a4a, 0xe8ecdf], [0x6b9450, 0xe8ecdf], [0x4f8046, 0xe8ecdf], [0x7a9a50, 0xe8ecdf]],
+  family: [[0xd08a5a, 0xf1e8d8], [0x5f8f9c, 0xeaf0ec], [0x86a062, 0xf3ecdc], [0xb0749a, 0xf1e6ea]],
 };
 // one signature colour for each kind of room, the same in the tower, the menus and the floor map (checked for colour blindness)
-const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, dock: 0xaab9c3, data: 0xaab9c3, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
+const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, arena: 0xf8db38, forum: 0xf8db38, school: 0xaab9c3, dock: 0xaab9c3, data: 0xaab9c3, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
 const kindOf = t => KIND[catOf(t)] || 0x8a94a2, kindCss = t => '#' + kindOf(t).toString(16).padStart(6, '0');
 const blendHex = (a, b, k) => [16, 8, 0].reduce((q, i) => q | Math.round(mix(a >> i & 255, b >> i & 255, k)) << i, 0);
 TINTS.twin = TINTS.hotel; TINTS.cafe = TINTS.studio;
 TINTS.restaurant = [[0x7c2f2f, 0x5b3a33], [0x2f4a4a, 0x2f4644], [0x4a3a5e, 0x43384f], [0x6a4a2a, 0x57452f]];
 TINTS.arcade = [[0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff], [0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff]]; TINTS.bowling = TINTS.arcade;
 TINTS.ballroom = [[0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee], [0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee]];
-const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, data: .05, power: .8 };
-const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'data', 'power']), HAS_WIN = t => !NO_WIN.has(t);
+const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, data: .05, power: .8, family: .9, school: .3, arena: .15, forum: .6 };
+const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'data', 'power', 'arena', 'forum']), HAS_WIN = t => !NO_WIN.has(t);
 const lampColor = w => mix3([1, .95, .88], [1, .80, .56], w);
 
 const View = (() => {
@@ -176,23 +177,25 @@ const View = (() => {
 
   // ---------- the lot and city, rebuilt only when something changes ----------
   const CONC = 0xc7c3ba, FRAME = 0x39424f, st = { stat: true }, stC = { stat: true, cast: true }, stL = { stat: true, leaf: true };
-  function runs(f, test) { const out = []; let a = -1; for (let x = 0; x <= COLS; x++) { const on = x < COLS && test(f, x); if (on && a < 0) a = x; if (!on && a >= 0) { out.push([a, x]); a = -1; } } return out; }
+  function runs(f, test) { const out = [], end = G.lotR; let a = null; for (let x = G.lotL; x <= end; x++) { const on = x < end && test(f, x); if (on && a === null) a = x; if (!on && a !== null) { out.push([a, x]); a = null; } } return out; }
   const ZONE = 56, zoned = (k, o, x, tag = '') => { const n = Math.floor(x / ZONE), b = prop(k, o, tag + '#' + n); b.zx = n * ZONE; return b; };
   const stLN = { stat: true, leaf: true, near: 1 }, stLF = { stat: true, leaf: true, near: -1, lo: true };
   const isShaft = c => c > 0 && G.objs[c] && SHAFTS[G.objs[c].type];
   const isStair = c => c > 0 && G.objs[c] && (G.objs[c].type === 'stairs' || G.objs[c].type === 'escal');
+  const HOODS = [[-31, -.4, 17, 15, 5, .11], [-58, -.4, 24, 24, 5, .73], [-92, -.4, 30, 12, 5, .37], [135, -.4, 18, 18, 5, .52], [157, -.4, 26, 30, 5, .88], [188, -.4, 34, 14, 5, .29]]; // x, z, width, height, depth, seed
   function buildStatic() {
     clearBatches(true);
     const slab = prop('slab', stC), wall = prop('facade', st), metal = prop('metal', st, 's');
     const B = (b, x0, y0, z0, x1, y1, z1, col) => b.add(x0, y0, z0, 0, x1 - x0, y1 - y0, z1 - z0, hash(x0 * 7 + y0), rgba(col, 0));
     // floor plates; lift shafts and stairwells only get the walkway part
-    for (let L = MINF; L <= MAXF + 1; L++) {
+    const HI = highest();
+    for (let L = MINF; L <= HI + 1; L++) {
       const built = x => !!(cell(L, x) || cell(L - 1, x)), solid = x => { const a = cell(L, x), b = cell(L - 1, x); return !(isShaft(a) && a === b) && !isStair(b); }, y = L * 3;
       for (const [a, b] of runs(L, (f, x) => built(x))) { B(slab, a - .16, y - .28, -1.2, b + .16, y - .012, .1, CONC); B(slab, a - .2, y - .29, .1, b + .2, y - .008, .13, FRAME); }
       for (const [a, b] of runs(L, (f, x) => built(x) && solid(x))) B(slab, a - (built(a - 1) ? 0 : .16), y - .28, -5.38, b + (built(b) ? 0 : .16), y - .012, -1.2, CONC);
     }
     const skin = batch('skin', () => matM('quad', 33), { stat: true, skin: true });
-    for (let f = MINF; f <= MAXF; f++) for (const [a, b] of runs(f, (g, x) => !!cell(g, x))) {
+    for (let f = MINF; f <= HI; f++) for (const [a, b] of runs(f, (g, x) => !!cell(g, x))) {
       const c = f >= 0 ? FRAME : 0x5d6067; B(slab, a - .16, f * 3, -5.38, a, f * 3 + 2.72, .02, c); B(slab, b, f * 3, -5.38, b + .16, f * 3 + 2.72, .02, c);
       if (f >= 0) B(skin, a, f * 3, .13, b, f * 3 + 3, 1.13, 0xffffff);
     }
@@ -202,7 +205,7 @@ const View = (() => {
     for (const o of objsOf('lobby')) for (const [a, b] of runs(o.f, (g, x) => cell(g, x) === o.id)) B(line, a + .1, o.f * 3 - .2, .13, b - .1, o.f * 3 - .09, .15, KIND.lobby);
     // roofs
     let top = null; roof = null;
-    for (let f = 0; f <= MAXF; f++) for (const [a, b] of runs(f, (g, x) => !!cell(g, x) && !(g < MAXF && cell(g + 1, x)))) {
+    for (let f = 0; f <= HI; f++) for (const [a, b] of runs(f, (g, x) => !!cell(g, x) && !(g < MAXF && cell(g + 1, x)))) {
       const y = (f + 1) * 3, w = b - a;
       B(slab, a - .2, y, -.14, b + .2, y + .42, .13, FRAME); B(slab, a - .16, y, -5.38, b + .16, y + .42, -5.2, FRAME); B(metal, a - .22, y + .42, -.17, b + .22, y + .46, .15, 0xaeb6bf); B(prop('edge', st), a - .2, y + .3, .13, b + .2, y + .38, .15, 0xffd9a0);
       if (w >= 8 && (!top || f >= top.f)) top = { f, a, b, y };
@@ -217,8 +220,8 @@ const View = (() => {
     if (top && top.f >= 12) prop('mast', st).add(top.a + (top.b - top.a) * .82, top.y, -4, 0, 1, 1, 1, .3);
     // earth, cut open wherever the basement is
     const soil = batch('soil', () => matM('quad', 31), st);
-    for (let f = MINF; f < 0; f++) for (const [a, b] of runs(f, (g, x) => !cell(g, x))) B(soil, a - (a ? .001 : 460), f * 3, 0, b + (b < COLS ? .001 : 460), f * 3 + 3.001, 1, 0xffffff);
-    for (let f = MINF; f < 0; f++) { if (cell(f, 0)) B(soil, -460, f * 3, 0, 0, f * 3 + 3.001, 1, 0xffffff); if (cell(f, COLS - 1)) B(soil, COLS, f * 3, 0, COLS + 460, f * 3 + 3.001, 1, 0xffffff); }
+    for (let f = MINF; f < 0; f++) for (const [a, b] of runs(f, (g, x) => !cell(g, x))) B(soil, a - (a > G.lotL ? .001 : 460), f * 3, 0, b + (b < G.lotR ? .001 : 460), f * 3 + 3.001, 1, 0xffffff);
+    for (let f = MINF; f < 0; f++) { if (cell(f, G.lotL)) B(soil, G.lotL - 460, f * 3, 0, G.lotL, f * 3 + 3.001, 1, 0xffffff); if (cell(f, G.lotR - 1)) B(soil, G.lotR, f * 3, 0, G.lotR + 460, f * 3 + 3.001, 1, 0xffffff); }
     B(soil, -460, -160, 0, COLS + 460, MINF * 3, 1, 0xffffff);
     const gr = batch('ground', () => matM('flat', 30), st); gr.add(-700, -.03, 0, 0, 1520, 1, 31, .5); gr.add(-2200, -.8, -128, 0, 4600, 1, 1500, .5);
     batch('river', () => matM('flat', 32), st).add(-1500, -1.7, -31, 0, 3200, 1, 100, .5); B(slab, -700, -1.8, -31.3, 820, .02, -31, 0x9a968e);
@@ -233,15 +236,16 @@ const View = (() => {
       if (i % 2) T('treeB', x + hash(i) * 6, -28.4, 1, i + 400); zoned('bush', stL, x).add(x + 2, 0, -29.6, 0, 1, .8, 1, hash(i), leaf(i + 7));
     }
     for (let x = -189; x < 312; x += 14) { zoned('lamp', st, x).add(x, 0, -8.5, Math.PI, 1, 1, 1, .5); zoned('lamp', st, x).add(x + 7, 0, -18.1, 0, 1, 1, 1, .5); zoned('bench', st, x).add(x + 5, 0, -23.4, Math.PI, 1, 1, 1, .5); }
+    const hoods = HOODS.concat(G.lotL > 10 ? [[G.lotL - 21, -.4, 19, 12, 5, .21], [G.lotR + 2, -.4, 21, 9, 5, .64]] : []).filter(q => q[0] + q[2] <= G.lotL || q[0] >= G.lotR), built = x => hoods.some(q => x > q[0] - 4 && x < q[0] + q[2] + 3); // the neighbors, until their land is bought
     const free = (x, r) => { for (let i = -r; i <= r; i++) if (cell(0, Math.round(x) + i)) return false; return true; };
-    spots = []; for (let x = -10; x < 131; x += 4.2) if (free(x, 2)) spots.push(x);
+    spots = []; for (let x = Math.min(-10, G.lotL + 2); x < Math.max(131, G.lotR); x += 4.2) if (free(x, 2)) spots.push(x);
     for (let x = -120, i = 0; x < 240; x += 6.5, i++) {
-      if (!free(x, 3) || (x > -96 && x < -12) || (x > 133 && x < 224)) continue;
+      if (!free(x, 3) || built(x)) continue;
       if (i % 3 === 0) T('treeB', x, -3.4, .8, i + 700); else if (i % 3 === 1) { zoned('bench', st, x).add(x, 0, -4.4, 0, 1, 1, 1, .5); blob(x, -4.4, 1, .7); } else zoned('planter', stL, x).add(x, 0, -2.6, 0, 1, 1, 1, .4, leaf(i));
     }
     // the city
     const F2 = (x, z, w, h, d, col, s) => wall.add(x, -3, z - d, 0, w, h + 3, d, s, rgba(col, 0)), pal = [0xbfb6a6, 0x8f9aa5, 0xa3917d, 0x6f7f8e, 0xc9c4ba, 0x7c6a5c, 0x9fb0ba, 0x59636e, 0xb59a80];
-    for (const [x, z, w, h, d, s] of [[-31, -.4, 17, 15, 5, .11], [-58, -.4, 24, 24, 5, .73], [-92, -.4, 30, 12, 5, .37], [135, -.4, 18, 18, 5, .52], [157, -.4, 26, 30, 5, .88], [188, -.4, 34, 14, 5, .29]]) {
+    for (const [x, z, w, h, d, s] of hoods) {
       wall.add(x, 0, z - d, 0, w, h, d, s, rgba(pal[Math.floor(s * 9)], 0)); B(slab, x - .3, h, z - d - .3, x + w + .3, h + .5, z + .3, 0xb8b3a9);
       prop('hvac', st).add(x + w * .3, h + .5, z - 2.4, 0, 1, 1, 1, s); prop('tank', st).add(x + w * .75, h + .5, z - 2.6, 0, 1, 1, 1, s);
     }
@@ -256,22 +260,26 @@ const View = (() => {
 
   // ---------- people ----------
   const SKIN = [0xf1c9a5, 0xe0ac7e, 0xc58c5c, 0x8d5a3a, 0x5f3b27, 0xf3d3b8, 0xa8714a, 0xd49a6a], HAIR = [0x1d1713, 0x3a2519, 0x5a3a22, 0x8a5a2e, 0xc79a5a, 0x2a2a2e, 0x9a9a9a, 0x6a2d1c];
-  const SUIT = [0x2f3b4c, 0xe9ecef, 0x5b6f86, 0xb9c6d0, 0x3c3f46, 0xd9cfc0, 0x7a8f9e, 0x9aa88f], CASUAL = [0xc4643f, 0x3f7a8c, 0xe0b04a, 0x7c8a6a, 0xd98a8a, 0x5c6aa0, 0xe7e2d8, 0x8a4b6a, 0x4f8f6a, 0x35495e], LEGS = [0x23272e, 0x34405a, 0x4a4038, 0x6d6a62, 0x2c3a30, 0x8a7a62];
+  const SUIT = [0x2f3b4c, 0xe9ecef, 0x5b6f86, 0xb9c6d0, 0x3c3f46, 0xd9cfc0, 0x7a8f9e, 0x9aa88f], CASUAL = [0xc4643f, 0x3f7a8c, 0xe0b04a, 0x7c8a6a, 0xd98a8a, 0x5c6aa0, 0xe7e2d8, 0x8a4b6a, 0x4f8f6a, 0x35495e], LEGS = [0x23272e, 0x34405a, 0x4a4038, 0x6d6a62, 0x2c3a30, 0x8a7a62], BRIGHT = [0xff6b5a, 0xffc531, 0x3fa7ff, 0x5fd08a, 0xb18bff, 0xff9fc0, 0xff8a3c, 0x4ce1c8];
+  const JERSEY = [[0x2a62b8, 0xf4f7fb], [0xffc531, 0x1d2430]];
   function look(p) { // a steady appearance from the person's name
     if (p._k) return p._k;
     let h = 7; for (const c of p.name) h = Math.imul(h, 31) + c.charCodeAt(0) | 0;
     const r = i => hash(h + i * 101), pk = (a, i) => a[Math.floor(r(i) * a.length)];
     const fl = (r(1) < .46 ? 1 : 0) | (r(1) < .46 && r(2) < .4 ? 2 : 0) | (p.kind === 'guest' ? 4 : 0) | (p.kind === 'visitor' && r(3) < .4 ? 8 : 0) | (p.kind === 'worker' && r(11) < .6 ? 16 : 0);
     const U = { cleaner: [0x2f9d8f, 0x3b5a66, 0], guard: [0x22335c, 0x1b2230, 16], thief: [0x17181c, 0x1f2126, 0] }[p.kind] || (p.vip && [0xf2d58a, 0xf4efe4, 0]) || (p.gala && [pk([0x15181f, 0x1f2536, 0xb3202e, 0x7a1f4a, 0x0f6b5c, 0xd9b45a, 0x3a2a6a], 4), pk([0x15181f, 0x1f2536], 5), 0]); if (U) return p._k = { top: U[0], leg: U[1], skin: pk(SKIN, 6), hair: p.kind === 'thief' ? 0x111114 : pk(HAIR, 7), fl: U[2] | (r(1) < .4 ? 1 : 0), s: .95 + r(8) * .12, seed: r(9), lane: r(10) };
+    if (p.kind === 'player') { const j = JERSEY[p.side]; return p._k = { top: j[0], leg: j[1], skin: pk(SKIN, 6), hair: pk(HAIR, 7), fl: r(1) < .4 ? 1 : 0, s: 1.02 + r(8) * .1, seed: r(9), lane: r(10) }; }
+    if (p.m && (p.m.a < 18 || p.m.a > 64)) { const a = p.m.a, kid = a < 18; return p._k = { top: pk(kid ? BRIGHT : CASUAL, 4), leg: pk(LEGS, 5), skin: pk(SKIN, 6), hair: kid ? pk(HAIR, 7) : pk([0xd6d8dc, 0xb9bcc2, 0x9a9a9a, 0xe9e6df], 7), fl: (r(1) < .5 ? 1 : 0) | (r(1) < .5 && r(2) < .4 ? 2 : 0) | (a < 13 ? 32 : 0), s: kid ? (a < 3 ? .44 : Math.min(.96, .5 + (a - 3) * .034)) : .9 + r(8) * .08, seed: r(9), lane: r(10) }; }
     return p._k = { top: pk(p.kind === 'worker' ? SUIT : CASUAL, 4), leg: pk(LEGS, 5), skin: pk(SKIN, 6), hair: pk(HAIR, 7), fl, s: .93 + r(8) * .14, seed: r(9), lane: r(10) };
   }
   const POSE = { stand: 0, sit: 2, type: 3, bed: 4, dance: 7 };
   let pb = null, blobB = null;
   function person(k, x, y, z, ry, pose, phase, lamp, inside, blob = true) {
+    if (k.s < .9 && (pose === 2 || pose === 3)) y += (1 - k.s) * .46; // small people sit on the seat, not in it
     pb.add(x, y, z, ry, k.s, phase, pose, k.seed, rgba(k.top, 1), (rgba(k.leg, 0) & 0xffffff) | k.fl << 24, rgba(k.skin, inside ? 1 : 0), rgba(k.hair, lamp));
     if (blob && pose !== 4) blobB.add(x, y + .012, z, 0, .34, 1, .24, .95);
   }
-  const staffer = (o, i) => { o._st = o._st || []; return o._st[i] || (o._st[i] = { name: 'staff' + o.id + '.' + i, kind: 'worker' }); };
+  const staffer = (o, i) => { o._st = o._st || []; return o._st[i] || (o._st[i] = { name: 'staff' + o.id + '.' + i, kind: o.type === 'arena' && i < 8 ? 'player' : 'worker', side: i % 2 }); };
   function queueSpot(s, i) { const r = i % 2, c = Math.floor(i / 2); return { x: s.x - .35 - c * .62 - r * .26, z: r ? -.86 : -.34, ry: 1.15 + .3 * hash(i + s.id) }; }
   const asleepHour = () => env.hour > 22.5 || env.hour < 6.6;
   const seatList = (o, m) => (isCat(o, 'condo') || isCat(o, 'hotel')) && asleepHour() && m.beds.length ? m.beds.concat(m.seats) : m.seats;
@@ -312,7 +320,8 @@ const View = (() => {
     if (o.type === 'club') return openAt('club', h) ? .6 : .04;
     if (o.type === 'ballroom') return n > 4 ? 1 : h > 10 && h < 23 ? .55 : .06;
     if (o.type === 'restaurant') return h > 11 && h < 23.5 ? .9 : .07;
-    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa') return openAt(o.type, h) || n ? 1 : .08;
+    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa' || o.type === 'arena' || o.type === 'forum') return openAt(o.type, h) || n ? 1 : .08;
+    if (o.type === 'school') return h > 7 && h < 17.5 ? 1 : .08;
     if (o.type === 'clinic') return h > 7 && h < 21 ? 1 : .3;
     if (o.type === 'cafe') return h > 6.5 && h < 22 ? 1 : .1;
     if (o.type === 'shop') return h > 9 && h < 21 ? 1 : .14;
@@ -329,7 +338,7 @@ const View = (() => {
       if (o.type === 'lobby') { let a = -1; for (let x = o.x; x <= o.x + o.w; x++) { const on = x < o.x + o.w && cell(o.f, x) === o.id; if (on && a < 0) a = x; if (!on && a >= 0) { cut(o, 'lobby', o.f, a, x - a, 20); a = -1; } } }
       else chunkCache.push({ o, type: o.type, f: o.f, x: o.x, w: o.w, v: TYPES[o.type].cat ? o.id % 4 : o.id % 2, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
     }
-    for (let f = MINF; f <= MAXF; f++) for (const [a, b] of runs(f, (g, x) => cell(g, x) === -1)) cut(null, 'bare', f, a, b - a, 8);
+    for (let f = MINF, n = highest(); f <= n; f++) for (const [a, b] of runs(f, (g, x) => cell(g, x) === -1)) cut(null, 'bare', f, a, b - a, 8);
     return chunkCache;
   }
   function addCard(c, y, uv, lamp, warm, ov) {
@@ -361,6 +370,7 @@ const View = (() => {
       const list = seatList(o, m), wl = Math.max(lamp, .02);
       if (o.type === 'aquarium' && z > 12) for (let i = 0; i < 26; i++) { const r = hash(i * 13 + o.id), v = .22 + r * .4, a = time * v * .35 + r * 40, X = Math.sin(a), d = Math.cos(a) > 0 ? 1 : -1, k = i % 9 === 0 ? 2.6 : .8 + r; prop('fish', { mode: 1, roomW: 18 }).add(c.x + 9 + X * 7.9, y + .85 + 1.4 * hash(i * 7 + 3) + .08 * Math.sin(time + i), -4.9 + hash(i * 3 + 1) * 1.1, d > 0 ? 0 : Math.PI, k, k, k, r, rgba([0xff8a3c, 0xffd23f, 0x5fb8ff, 0xff6f91, 0xe9f2ff, 0x6fe0b0][i % 6], .9), rgba(0xffffff, 0)); }
       if (list.length) for (const p of o.who) { const s = list[p.seat]; if (s && !p.dead) person(look(p), c.x + s.x, y + dy + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1, s.pose === 'stand'); }
+      if (o.fam && o.fam.pet && o.occ && z > 15) pet(o, c.x, y, h, wl);
       if (m.staff.length && lamp > .5) m.staff.forEach((s, i) => person(look(staffer(o, i)), c.x + s.x, y + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1));
     }
     // stairs, elevators and the people using them
@@ -408,8 +418,23 @@ const View = (() => {
     if (near || z < 8) { prop('boat', {}).add((time * 3.2 + 370) % 620 - 250, -1.75, -72, 0, 1, 1, 1, .5); prop('boat', {}).add(340 - (time * 2.1 + 300) % 640, -1.75, -101, Math.PI, .8, .8, .8, .2); }
     if (festive(Math.floor(G.tick / TPD)) && h > 18 && y1 > 6) { const k = smooth(18, 19, h) * smooth(23.9, 23, h), L = prop('lantern', {}); for (let i = 0; i < 90 * k; i++) { const r = hash(i * 17 + 5), u = (time * (.012 + .01 * r) + hash(i * 3)) % 1, a = .8 + r * .7; L.add(-10 + hash(i * 7) * 140 + Math.sin(time * .3 + i) * 1.5, 2 + u * 150, -6.5 - 34 * hash(i * 11), 0, a, a, a, r, 0xffffffff); } }
     if (party && h > 9 && h < 23 && y1 > 4) { const L = prop('balloon', {}), C = [0xe0533a, 0xffb52e, 0x2f9d8f, 0x5fa8ff, 0xd977c8, 0xffffff]; for (let i = 0; i < 64; i++) { const u = (time * (.016 + .01 * hash(i * 5)) + hash(i * 3 + 1)) % 1, a = Math.max(1.5 + hash(i * 9) * .9, 14 / z); L.add(-12 + hash(i * 7 + 2) * 146 + Math.sin(time * .5 + i) * 1.2, 1.5 + u * 130, -6.2 - 26 * hash(i * 11 + 4), 0, a, a, a, .5, rgba(C[i % 6], 0)); } }
-    flyDrone(dt, z);
+    flyDrone(dt, z); flyCrane(dt);
+    if (near && z > 3 && !quiet) for (const q of lotsForSale()) prop('plot', {}).add(q.x, 0, -.2, 0, 1.5, 1.5, 1.5, .5);
     for (const b of batches.values()) if (!b.stat) b.send();
+  }
+
+  // ---------- the animals: they wander about the front of their home, and curl up at night ----------
+  const FUR = { dog: [0xc58c5c, 0x4a3a30, 0xe9dcc6, 0x8a6a4a], cat: [0x3a3634, 0xd98a4a, 0xd9d4cc, 0x8f8a86], rabbit: [0xe9e2d8, 0xa98a6c, 0x8f8a86, 0xffffff], parrot: [0xffffff], tortoise: [0xffffff] }, PACE = { dog: .5, cat: .28, rabbit: .3, parrot: 0, tortoise: .05 };
+  function pet(o, x, y, h, lamp) {
+    const k = o.fam.pet, r = hash(o.id * 5), v = PACE[k] || 0, a = time * v * (.7 + r * .6) + r * 40, rest = asleepHour() || Math.sin(a * .37) > .45, wide = o.w - 1.6, u = rest ? hash(o.id + Math.floor(a / 9)) : .5 + .5 * Math.sin(a), d = Math.cos(a) > 0 ? 1 : -1, X = x + .8 + (v ? u : r) * wide, hop = rest || !v || k === 'tortoise' ? 0 : Math.abs(Math.sin(a * (k === 'rabbit' ? 22 : 30))) * (k === 'rabbit' ? .1 : .025), f = FUR[k];
+    prop(k, { cast: true }).add(X, y + hop, -1.32 + .16 * r, rest || !v ? r * 6 : d * Math.PI / 2, 1, 1, 1, r, rgba(f[Math.floor(r * f.length)], lamp)); blobB.add(X, y + .012, -1.32 + .16 * r, 0, .24, 1, .16, .9);
+  }
+
+  // ---------- a crane on the roof for as long as the tower is growing ----------
+  let craneK = 0, grewAt = -1e9, topSeen = -1;
+  function flyCrane(dt) {
+    const r = roof, t = highest(); if (topSeen >= 0 && t > topSeen) grewAt = G.tick; topSeen = t; const on = r && r.f > 5 && r.b - r.a > 9 && (G.auto ? !nextBuild().small : G.tick - grewAt < 2 * TPD && G.tick >= grewAt);
+    craneK = clamp(craneK + (on ? dt : -dt) * .8, 0, 1); if (!craneK || !r) return; const x = r.a + (r.b - r.a) * .2, k = craneK * craneK * (3 - 2 * craneK); prop('crane', { cast: true }).add(x, r.y - 11 * (1 - k), -3, 0, 1, 1, 1, .5); prop('jib', { cast: true }).add(x, r.y + 11.2 - 11 * (1 - k), -3, .5 + Math.sin(time * .05) * 1.5 + (speed ? 0 : 0), 1, 1, 1, .5);
   }
 
   // ---------- what a festival, a film crew or a storm leaves on the street ----------

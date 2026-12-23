@@ -16,6 +16,8 @@ const VENUE = {
   garden:      { on: [10, 21], stay: [270, 540], fame: 8 },
   foodhall:    { on: [8, 21], stay: [120, 260], fame: 5 },
   spa:         { on: [7, 22], stay: [300, 560], fame: 8 },
+  arena:       { on: [10, 22], stay: [700, 900], fame: 14 },
+  forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
 const SMALL_FAME = { cafe: 1, shop: 2 };
 const LOUD = { arcade: 9, bowling: 13, club: 20, ballroom: 9 }; // what homes and hotel rooms next door, above or below lose
@@ -40,13 +42,17 @@ const fresh = u => u.show ? (.35 + .65 * u.show.f) * (u.show.big ? 1.35 : 1) : 1
 const PARTIES = [() => `${pick(LAST)} wedding`, () => `${pick(LAST)} wedding`, () => `${pick(BIZ.office.a)} staff party`, () => `${pick(FIRST)}'s 50th birthday`, () => 'Charity gala', () => 'School reunion', () => 'Swing dance night'];
 
 // ---------- the numbers behind it ----------
-const freshLife = () => ({ fame: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0, often: 2, halt: 0, dark: 0, nextEv: 0, lastEv: '', ev: null });
+const freshLife = () => ({ fame: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0, often: 2, halt: 0, dark: 0, nextEv: 0, lastEv: '', ev: null,
+  // how far the tower may grow, and what it has made of itself: height limit, edges of the land, title, income since that title, goals met and in a row
+  top: 75, lotL: 0, lotR: COLS, rank: 0, made: 0, jobs: 0, streak: 0, goal: null, cups: [], town: null, sc: null });
 let vip = null; // whoever is visiting right now
 function cleanLife(o) { // from a save
   const b = freshLife(); if (!o || typeof o !== 'object') return b;
   for (const k in b) if (typeof b[k] === 'number' && Number.isFinite(+o[k])) b[k] = +o[k]; else if (typeof b[k] === 'boolean') b[k] = !!o[k];
   if (Array.isArray(o.found)) b.found = o.found.map(Number).filter(Number.isFinite).slice(0, 600); b.fame = clamp(b.fame, 0, 100); b.trash = clamp(b.trash, 0, 20);
-  b.often = clamp(Math.round(b.often), 0, 3); if (typeof o.lastEv === 'string') b.lastEv = o.lastEv.slice(0, 12); b.ev = HOOK.cleanEv(o.ev); return b;
+  b.often = clamp(Math.round(b.often), 0, 3); if (typeof o.lastEv === 'string') b.lastEv = o.lastEv.slice(0, 12); b.ev = HOOK.cleanEv(o.ev);
+  b.top = clamp(Math.round(b.top), 5, MAXF); b.lotL = clamp(Math.round(b.lotL), X0, 36); b.lotR = clamp(Math.round(b.lotR), 84, X1); if (b.icon) b.rank = Math.max(1, Math.round(b.rank));
+  for (const k of ['goal', 'cups', 'town', 'sc']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
 }
 const reach = () => Math.round(G.pop + G.vis); // everyone who lives, works or stays here, plus a normal day's visitors
 const shut = u => !!(u && (u.fire || u.broke || u.hurt));
@@ -69,6 +75,7 @@ const fameWord = v => FAME_WORD.reduce((a, [n, w]) => v >= n ? w : a, '');
 function crowd() { // how many people are up for a visit; 1 is an ordinary mid-size tower
   const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (objsOf('metro').some(m => !shut(m)) ? 1.33 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * HOOK.pull();
 }
+HOOK.tonight = () => 0; // how many a game, a talk or an open day brings in this hour
 function guests(u, h, we) { // people turning up in this hour, before crowds and prices
   switch (u.type) {
     case 'restaurant': return h >= 17 && h <= 21 ? 9 : h === 12 || h === 13 ? 4 : 0;
@@ -83,6 +90,7 @@ function guests(u, h, we) { // people turning up in this hour, before crowds and
     case 'garden': return h >= 10 && h <= 19 ? 8 : 0;
     case 'foodhall': return (h === 12 || h === 13 ? 20 : h >= 17 && h <= 19 ? 14 : h >= 8 && h <= 20 ? 5 : 0) * (running('metro') ? 1.8 : 1);
     case 'spa': return h >= 7 && h <= 20 ? 8 : 0;
+    case 'arena': case 'forum': return HOOK.tonight(u, h);
   }
   return 0;
 }
@@ -91,13 +99,17 @@ function guests(u, h, we) { // people turning up in this hour, before crowds and
 const running = t => objsOf(t).some(u => !shut(u));
 const cozyBelow = u => u.f < 0 && (LOUD[u.type] || u.type === 'cinema') ? 1.2 : 1; // no windows, no neighbors: loud places thrive down there
 const spaLift = u => isCat(u, 'hotel') && running('spa') ? 6 : 0;
+let stockRev = -1, stockWas = 1;
 function stocked() { // what loading docks add to every sale
+  if (stockRev === rev) return stockWas; stockRev = rev; return stockWas = stockNow();
+}
+function stockNow() {
   const n = objsOf('dock').filter(u => !shut(u)).length; return n ? 1 + .25 * Math.min(1, n * 10 / Math.max(1, venues().length + count('cafe') + count('shop'))) : 1;
 }
 const hostPay = f => TYPES.data.host + 2500 * Math.max(0, TYPES.data.maxF - f);
 function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.type] ? SHAFTS[o.type].upkeep * o.cars.length : (TYPES[o.type] && TYPES[o.type].upkeep) || 0; return up; }
 const saved = up => Math.min(up / 2, 8000 * objsOf('power').filter(u => !shut(u)).length);
-const upkeep = () => { const up = fullUpkeep(); return Math.round(up - saved(up)); };
+const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up)) * HOOK.tax()); };
 
 // ---------- visitors ----------
 function sendVisitors(u, n, stay, pk) {
@@ -195,7 +207,7 @@ function burnOut(u) { u.fire = 0; u.broke = 1; rev++; for (const p of [...u.who]
 const repairCost = u => Math.max(1, Math.round(TYPES[u.type].cost * (u.broke ? .35 : u.how === 'w' ? .1 : .18) / 1000)) * 1000;
 const tidyUp = o => { // a room from a file
   for (const k of ['dirty', 'pests', 'broke', 'fire', 'hurt', 'seen', 'last']) if (o[k] != null) o[k] = clamp(Math.round(+o[k]) || 0, 0, 1e9); if (o.show) o.show = SHOWS[o.type] && typeof o.show === 'object' ? { t: String(o.show.t).slice(0, 60), f: clamp(+o.show.f || 0, 0, 1), big: o.show.big ? 1 : 0 } : undefined;
-  if (o.hurt) o.how = o.how === 'w' ? 'w' : 'q'; else delete o.how; if (o.mine) o.mine = 1; if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60);
+  if (o.hurt) o.how = o.how === 'w' ? 'w' : 'q'; else delete o.how; if (o.mine) o.mine = 1; if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60); if (o.fam) { o.fam = HOOK.cleanFam(o.fam, o.names); if (!o.fam) delete o.fam; }
 };
 function repair(u) { if (!u.broke && !u.hurt) return false; if (G.money < repairCost(u)) { toast('Not enough money', 'bad'); return false; } spend(repairCost(u)); if (u.broke) u.ev = 70; u.broke = u.hurt = 0; u.dirty = 0; u.pests = 0; rev++; return true; }
 
@@ -222,12 +234,14 @@ function verdict(p) {
 
 // ---------- the last goal, after five stars ----------
 const ICON_REQS = [['People', () => reach(), 6000, 'hq'], ['Observatory', () => count('observatory'), 1, 'observatory'], ['A rave review from a VIP', () => G.rave ? 1 : 0, 1, 'theatre']];
-function checkIcon() { if (G.icon || G.stars < 5 || !ICON_REQS.every(r => r[1](G) >= r[2])) return; G.icon = true; toast('Skyward is a skyline icon. Postcards are being printed.', 'big'); HOOK.icon(); }
+function checkIcon() { if (G.icon || G.stars < 5 || !ICON_REQS.every(r => r[1](G) >= r[2])) return; G.icon = true; G.rank = Math.max(1, G.rank); toast('Skyward is a skyline icon. Postcards are being printed.', 'big'); HOOK.icon(); HOOK.title(1); }
 
 // ---------- digging ----------
 function dig(f, xs) { // the deeper, the better the finds
   if (f >= 0) return; for (const x of xs) { const k = -f * 1000 + x; if (hash(G.seed + k * 7) < .004 - f * .001 && !G.found.includes(k)) { G.found.push(k); if (!G.gift) later(3, payGift); G.gift += 1000 * Math.round(20 + hash(G.seed + k * 13) * 80 * (.6 - f * .12)); } } }
 function payGift() { if (!G.gift) return; const n = G.gift; G.gift = 0; earn(n); toast(`The diggers found something old and valuable: ${fmt(n)}`, 'big'); HOOK.event({ k: 'find' }); }
+
+const trashRoom = () => Math.round((1500 + 1800 * objsOf('recycle').filter(u => !shut(u)).length) * HOOK.bins()); // people whose trash gets taken care of
 
 // ---------- by the hour and by the day ----------
 function lifeHour(h) {
@@ -258,7 +272,7 @@ function lifeDay(d, wd) {
   }
   for (const u of catObjs('hotel')) if (u.dirty && !u.occ && d > G.grace) { if (++u.dirty > 3 && !u.pests) { u.pests = 1; rev++; toast(`Pests in an uncleaned hotel room on ${flName(u.f)}`, 'warn'); } else if (u.pests && Math.random() < .25) { const o = beside(u).find(q => isCat(q, 'hotel') && !q.pests && !q.occ); if (o) { o.pests = 1; o.dirty = Math.max(4, o.dirty || 0); rev++; } } }
   // trash: the city collects a little, recycling centers take the rest
-  const load = reach(), cap = 1500 + 1800 * objsOf('recycle').filter(u => !shut(u)).length, over = d > G.grace && load > cap ? clamp((load - cap) / load * 40, 3, 18) : 0;
+  const load = reach(), cap = trashRoom(), over = d > G.grace && load > cap ? clamp((load - cap) / load * 40, 3, 18) : 0;
   if (over && !G.trash) toast('Trash is piling up. The tower needs another Recycling Center', 'warn'); G.trash = Math.round((over > G.trash ? Math.min(over, G.trash + 3) : Math.max(over, G.trash - 5)) * 10) / 10;
   // a few tenants wake up with a cough
   if (G.stars >= 3 && G.pop > 800 && d > G.grace) {

@@ -3,7 +3,8 @@
 const MB = $('modalBox'); let tab = 'goals', findText = '';
 const modalOpen = () => !$('modal').classList.contains('hidden') || !$('ask').classList.contains('hidden');
 function modal(html) { MB.innerHTML = `<button class="x" data-m="close" aria-label="Close">${icon('x')}</button>` + html; $('modal').classList.remove('hidden'); MB.scrollTop = 0; }
-function closeModal() { $('modal').classList.add('hidden'); MB.innerHTML = ''; findText = ''; }
+let closing = 0; const selfClose = (s = 20) => { clearTimeout(closing); if (G.auto) closing = setTimeout(() => { if (!MB.querySelector('.tabs')) closeModal(); }, s * 1000); }; // with autopilot on nobody may be there to press the button
+function closeModal() { clearTimeout(closing); $('modal').classList.add('hidden'); MB.innerHTML = ''; findText = ''; }
 function closeAsk() { $('ask').classList.add('hidden'); }
 function ask(title, text, yes, go) {
   $('askBox').innerHTML = `<h2 style="font-size:20px;padding:0">${esc(title)}</h2><p>${esc(text)}</p><div class="btns"><button class="btn gr" id="askNo">Cancel</button><button class="btn pri gr" id="askYes">${esc(yes)}</button></div>`;
@@ -44,7 +45,7 @@ function chart(el, { days, series, bars, value, unit = 'Day ' }) { // one axis; 
 }
 
 // ---------- reports ----------
-const TABS = [['goals', 'Goals'], ['money', 'Money'], ['tower', 'Tower'], ['tenants', 'Tenants'], ['crowd', 'Visitors'], ['prices', 'Prices'], ['news', 'News']];
+const TABS = [['goals', 'Goals'], ['cups', 'Trophies'], ['city', 'City'], ['money', 'Money'], ['tower', 'Tower'], ['tenants', 'Tenants'], ['crowd', 'Visitors'], ['prices', 'Prices'], ['news', 'News']];
 const GROUPS = [['office', 'Offices', 'leased'], ['condo', 'Homes', 'sold'], ['hotel', 'Hotel rooms', 'booked']];
 const soon = what => `<p class="sub">${what} will appear here after a couple of days.</p>`;
 const tile = (l, v, s) => `<div class="tile"><small>${l}</small><b>${v}</b>${s ? `<em>${s}</em>` : ''}</div>`;

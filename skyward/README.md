@@ -1,6 +1,6 @@
 # Skyward — Tower Tycoon
 
-An original tower-building management game. Build floors, rent offices, sell condos, fill the nights with clubs and theaters, dig ten levels down, and keep everyone happy as you climb from 1★ to a 5★ landmark and beyond.
+An original tower-building management game. Build floors, rent offices, sell condos, fill the nights with clubs and theaters, dig ten levels down, and keep everyone happy as you climb from 1★ to a 5★ landmark and beyond. There is always something to aim for: titles after the fifth star, short goals, awards, and eight scenarios with medals.
 
 The tower is a live 3D scene drawn with WebGL 2: furnished rooms, named people, traffic, a river and a city behind it, with day and night, four seasons, rain and snow. Every model, texture and sound is made in code, so there are no image or audio files to load.
 
@@ -30,7 +30,7 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 
 - **Autopilot:** tap the robot and the computer builds and runs the tower. It works from the lowest unfinished floor up, fitting rooms around whatever you have built, and puts in elevators, cafés, shops and the rest as each star needs them. You can build alongside it, or tap the robot again to take over. A small drone flies to whatever it is building, and a card says what it is thinking.
 - **Strategies:** autopilot knows nine (Balanced, Homes first, Twin towers, Wide and low, Straight up, Grand hotel, Showtime, Deep roots, Full house). Showtime lives off a night out, and Deep roots digs as eagerly as it builds up. Pick one under Goals → Autopilot, or let it decide.
-- **A full tower:** once there is no room for more floors, autopilot keeps improving what is there. It digs all ten basement levels, opens sky lobbies on 30 and 60, makes over the weakest wings, adds a second elevator where queues are longest, lowers rents when there is money to spare, and swaps the quietest venues for kinds that sell better in that tower. It never replaces a room you placed yourself. Its card says what it is saving for and how far along it is, and tells you when the tower is finished.
+- **A full tower:** once there is no room for more floors, autopilot keeps improving what is there. It digs all ten basement levels, opens sky lobbies on 30 and 60, makes over the weakest wings, adds a second elevator where queues are longest, lowers rents when there is money to spare, and swaps the quietest venues for kinds that sell better in that tower. It never replaces a room you placed yourself. At five stars it also saves up for permits and the lots next door, so it nearly always has a next floor in mind. Its card says what comes next and what it is saving for.
 - **Learning:** while autopilot is on, it also builds practice towers out of sight. It makes small changes to a strategy, plays 60 days, and a change that looks good has to prove itself on three more towers before it is kept. Results choose which strategy it uses next. The Autopilot page shows the scores, what it has learned and the latest towers. What it learns stays on the device, and practice can be turned off there.
 - **Names:** everyone has a name, and so does every business. Tap a person to see where they live or work, what they're doing and their mood, or follow them around. Tenants keep their names across saves.
 
@@ -44,6 +44,11 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 - **Going out:** arcades, bowling, cinemas, theaters, clubs, ballrooms, the pool, the aquarium, the Sky Garden and the observatory bring visitors from the city. Variety makes the tower famous, and fame brings bigger crowds. Films, plays, DJs and bands get old, so change them. Loud places bother homes and hotel rooms next to them.
 - **Staff:** Housekeeping cleans hotel rooms, Security catches thieves and puts out fires, the Clinic looks after the sick, and Recycling keeps the trash down. A room left dirty for days gets pests.
 - **Basement:** ten levels. Clubs, bowling and other loud places draw 20% more guests down there, the Food Hall feeds the offices, the Pool & Spa lifts hotel ratings, Loading Docks add up to 25% to sales, Data Centers (B3 or lower) pay more the deeper they are, and a Geothermal Plant (B6 or lower) cuts running costs. Digging sometimes turns something up.
+- **Families:** homes fill with families, couples, flatmates and pets. Children go to the School (3★), grow up, and may buy a studio of their own. A year lasts 28 days, and a household that outgrows its home moves to a bigger one. The Family Home (3★) has room for five.
+- **The city:** the home team plays a season every 28 days, with home games in your Sports Arena (5★). Elections come every eight weeks, with debates in your Civic Forum (5★), and every mayor changes the rules a little. Teams, people and policies are made up.
+- **Goals and titles:** a card on screen always shows the big goal and a short one that pays when it is met. After five stars come titles, from Skyline Icon to Living Legend and on from there, and judges hand out awards every two weeks.
+- **Room to grow:** five-star towers can buy permits for up to 150 floors and the lots on both sides, and modernize elevators so they keep up.
+- **Scenarios:** eight lots with a story, a goal and gold, silver and bronze medals for speed. They use a save slot of their own.
 - **Surprises:** banquets, film crews, street festivals, conventions, places that go viral and windfalls; and earthquakes, storms, power cuts, burst pipes, fires and thieves. Menu → Surprises sets how often (Off, Rare, Sometimes, Often), and disasters and crime can be turned off on their own. VIP visits and Lantern Night (every 28 days) always happen.
 - Every trip's waiting time feeds the room's rating. Offices and condos that stay unhappy three days in a row move out.
 
@@ -73,13 +78,18 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | `panel.js`, `reports.js`, `menu.js` | Room and person details, charts and goals, menu, photo mode, first steps |
 | `brain.js` | Autopilot's memory on this device, background practice, its card and its report |
 | `practice.js` | The background worker that plays practice towers (not loaded by the page itself) |
-| `events.js` | Surprises: which ones, how often, and what they do. Runs without a page. Practice towers skip it, so training stays comparable. |
+| `events.js` | Surprises: which ones, how often, and what they do. Runs without a page. Practice towers skip it, and the four files below, so training stays comparable. |
+| `family.js` | Who lives together, their pets, school, birthdays and moves. Runs without a page. |
+| `city.js` | The home team, elections, council votes and the events around them. Runs without a page. |
+| `goals.js` | Titles, short goals, awards, permits and land. Runs without a page. |
+| `scenarios.js` | The eight scenarios: setup, goal, medals. Runs without a page. |
+| `aims.js` | The goal card, the Goals, Trophies and City pages, and the scenario screens |
 | `alerts.js` | The card at the top for offers, damage and news, and the Surprises setting |
 | `offline.js` | Checks that the whole game is saved on the device, fetches what is missing, and offers to install it |
 | `main.js` | Startup, the frame loop, and picture quality that adapts to the device |
 
 - `node test/sim.js 160 2` plays 160 days on autopilot and checks the rules. Add `a`, `b`, `c` or `d` to start from a tower built by hand.
-- `node test/rules.js` checks single rules in a few seconds, including opening an old save.
+- `node test/rules.js` checks single rules in a few seconds, including opening an old save. `node test/goals.js` does the same for families, the city, goals, land and scenarios.
 - To train autopilot, serve the site, open `test/train.html`, run `train(6)` in the console and leave it going. `JSON.stringify(book)` then goes into `js/start.js`. `node test/train.js` does the same without a browser.
 - Each kind of room has one color, set in `KIND` in `gl.js` and used in the tower, the build menu and the floor map. They were checked for color blindness, so test any change.
 - `test/view.html` draws one view of an old saved tower. `test/touch.js` has helpers for checking the page by touch.

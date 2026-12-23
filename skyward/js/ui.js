@@ -67,12 +67,24 @@ const ICON = {
   spark: '<path d="M3.500 17.500 9.500 11l4 4 7-8M15.500 6.500h5.500V12"/>',
   gift: '<path d="M4 11h16v9.500H4zM3 7.500h18V11H3zM12 7.500v13M12 7.500C10 3 6 3.500 7 6.300c.4 1 2.500 1.200 5 1.200zM12 7.500c2-4.500 6-4 5-1.200-.4 1-2.500 1.200-5 1.200z"/>',
   bolt: '<path d="M13 3 5.5 13.5H11L10 21l8.5-11.5h-6z"/>',
+  trophy: '<path d="M7.500 4h9v6a4.500 4.500 0 0 1-9 0zM7.500 5.500h-3c0 3.200 1 4.700 3.200 5M16.500 5.500h3c0 3.200-1 4.700-3.200 5M12 14.500v3M8.300 20.300h7.400M9.700 17.500h4.600v2.800H9.700z"/>',
+  medal: '<circle cx="12" cy="15.300" r="5"/><path d="M9.200 11 6 3.500h3.800L12 8.700l2.200-5.200H18L14.800 11M12 13.300v4"/>',
+  ball: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500v17M6 6c3 3.200 3 8.800 0 12M18 6c-3 3.200-3 8.800 0 12"/>',
+  vote: '<path d="M7 12H4v8h16v-8h-3M7 15V4h10v11M9.700 9l1.700 1.700L14.600 7.300M4 15h16"/>',
+  family: '<circle cx="7" cy="6.500" r="2.600"/><circle cx="17" cy="6.500" r="2.600"/><circle cx="12" cy="13" r="2"/><path d="M2.800 18.500V15a4 4 0 0 1 5.700-3.600M21.200 18.500V15a4 4 0 0 0-5.700-3.600M8.500 20.500c0-2.400 1.400-3.700 3.500-3.700s3.500 1.300 3.500 3.700"/>',
+  train: '<rect x="5.500" y="3.500" width="13" height="13" rx="3"/><path d="M5.500 10.500h13M9 13.500v.01M15 13.500v.01M8.700 16.500l-2.500 4M15.300 16.500l2.500 4"/>',
+  coins: '<circle cx="9" cy="9.300" r="5.600"/><path d="M14.600 8.200a5.600 5.600 0 1 1-5.400 9.500M9 6.800v5M7.300 8.200 9 6.800l1.700 1.400"/>',
+  crane: '<path d="M7.500 20.500v-17M4.500 20.500h6M3 7h17.500M7.500 3.500 17.500 7M4 7v3.500M18 7v5M16.200 12h3.600v3.300h-3.600z"/>',
+  globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.700 2.500 3.700 5.300 3.700 8.500s-1 6-3.700 8.500c-2.700-2.500-3.700-5.300-3.700-8.500s1-6 3.700-8.500z"/>',
+  tree: '<path d="M12 20.500v-5M12 3.500 6.500 10H9l-3.700 5h13.400L15 10h2.500z"/>',
+  recycle: '<path d="m8.300 8.200 3.700-5 3.700 5M6.500 10.500 3.600 16a2 2 0 0 0 1.800 3H9M17.500 10.500l2.900 5.500a2 2 0 0 1-1.800 3H14M16.300 16.700 14 19l2.300 2.300M4 11.200l2.700-.8.700 2.700"/>',
 };
+ICON.heart = ICON.heat; ICON.briefcase = ICON.office;
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
 
 // ---------- settings kept on this device ----------
 const PKEY = 'skyward-prefs';
-const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
+const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, aims: true, strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) {} };
 const calm = () => prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -100,7 +112,8 @@ function averageMood() { // at most twice a second
 }
 const moodWord = r => r >= 70 ? 'Happy' : r >= 40 ? 'Getting by' : 'Unhappy';
 const moodCol = r => r >= 70 ? '#6db3ff' : r >= 40 ? '#ffc046' : '#ff6b64';
-function starProgress() { const R = STAR_REQS[G.stars + 1]; return R ? R.reduce((a, r) => a + Math.min(1, r[1](G) / r[2]), 0) / R.length : 1; }
+let nextAtMs = 0, nextShare = 0;
+function starProgress() { const t = performance.now(); if (t - nextAtMs > 700) { nextAtMs = t; nextShare = reqShare(mainGoal().req); } return nextShare; } // to the next star, title or medal
 function updateHud() {
   setHTML($('sStars'), [1, 2, 3, 4, 5].map(i => `<svg class="i f${i > G.stars ? ' off' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON.star}</svg>`).join(''));
   const w = Math.round(starProgress() * 100) + '%'; if ($('sNext').style.width !== w) $('sNext').style.width = w;
@@ -140,11 +153,11 @@ const CATS = [
   { id: 'floors', name: 'Floors', icon: 'floors', tools: ['floor', 'lobby'] },
   { id: 'travel', name: 'Elevators', icon: 'lift', tools: ['elev', 'express', 'service', 'stairs', 'escal'] },
   { id: 'office', name: 'Offices', icon: 'office', tools: ['startup', 'office', 'exec', 'hq'] },
-  { id: 'condo', name: 'Homes', icon: 'home', tools: ['studio', 'condo', 'loft', 'penthouse'] },
+  { id: 'condo', name: 'Homes', icon: 'home', tools: ['studio', 'condo', 'loft', 'family', 'penthouse'] },
   { id: 'hotel', name: 'Hotel', icon: 'hotel', tools: ['hotel', 'twin', 'suite'] },
   { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'foodhall', 'shop'] },
-  { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'spa', 'aquarium', 'garden', 'observatory'] },
-  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'dock', 'clinic', 'parking', 'recycle', 'metro', 'data', 'power'] }, null,
+  { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'spa', 'aquarium', 'garden', 'observatory', 'forum', 'arena'] },
+  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'dock', 'clinic', 'school', 'parking', 'recycle', 'metro', 'data', 'power'] }, null,
   { id: 'demolish', name: 'Remove', icon: 'del' },
 ];
 const EXTRA = {

@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v16';
+const CACHE = 'games-v17';
 const PRECACHE = [
   "./",
   "chess/",
@@ -84,6 +84,10 @@ const PRECACHE = [
   "skyward/js/sim.js",
   "skyward/js/life.js",
   "skyward/js/events.js",
+  "skyward/js/family.js",
+  "skyward/js/city.js",
+  "skyward/js/goals.js",
+  "skyward/js/scenarios.js",
   "skyward/js/pilot.js",
   "skyward/js/start.js",
   "skyward/js/practice.js",
@@ -99,6 +103,7 @@ const PRECACHE = [
   "skyward/js/menu.js",
   "skyward/js/brain.js",
   "skyward/js/alerts.js",
+  "skyward/js/aims.js",
   "skyward/js/offline.js",
   "skyward/js/main.js",
   "skyward/manifest.webmanifest",

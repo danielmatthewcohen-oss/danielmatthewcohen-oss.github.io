@@ -3,11 +3,12 @@
 
 // ---------- camera ----------
 let glide = { x: 0, y: 0 }, flight = null, zoomTo = null, follow = null;
-const minZoom = () => clamp(Math.min(innerWidth / 190, innerHeight / 262), 1.6, 5), MAXZ = 130;
-function clampCam() { cam.z = clamp(cam.z, minZoom(), MAXZ); cam.x = clamp(cam.x, -28, COLS + 28); cam.y = clamp(cam.y, MINF * 3 - 3, (MAXF + 6) * 3); }
+const lotW = () => G.lotR - G.lotL, minZoom = () => clamp(Math.min(innerWidth / (Math.max(COLS, lotW()) + 70), innerHeight / 262, (innerHeight - 230) / (highest() * 3 + 14)), .9, 5), MAXZ = 130;
+const inLot = x => clamp(x, Math.min(0, G.lotL) - 28, Math.max(COLS, G.lotR) + 28);
+function clampCam() { cam.z = clamp(cam.z, minZoom(), MAXZ); cam.x = inLot(cam.x); cam.y = clamp(cam.y, MINF * 3 - 3, (Math.max(75, G.top) + 6) * 3); }
 function stopCam() { glide.x = glide.y = 0; flight = zoomTo = null; }
 function flyTo(x, y, z = cam.z, ms = 650) {
-  stopCam(); const to = { x: clamp(x, -28, COLS + 28), y: clamp(y, MINF * 3 - 3, (MAXF + 6) * 3), z: clamp(z, minZoom(), MAXZ) };
+  stopCam(); const to = { x: inLot(x), y: clamp(y, MINF * 3 - 3, (Math.max(75, G.top) + 6) * 3), z: clamp(z, minZoom(), MAXZ) };
   if (calm() || ms <= 0) { Object.assign(cam, to); return; } flight = { a: { ...cam }, b: to, t: 0, ms };
 }
 function homeView() { // the whole tower, or a cosy view of a small one
@@ -107,7 +108,8 @@ function tapLook(sx, sy, t) {
   const twice = t - lastTap.t < 320 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 34; lastTap = { t: twice ? 0 : t, x: sx, y: sy };
   if (twice) { const w = View.toWorld(sx, sy); if (cam.z < 30) flyTo(w.x, w.y, clamp(cam.z * 2.6, 22, 58), 480); else { const v = homeView(); flyTo(v.x, v.y, v.z); } return; }
   const p = personAt(sx, sy); if (p) { Sound.play('tap'); return selectPerson(p); }
-  const c = toCell(sx, sy), id = cell(c.f, c.cx); if (id > 0) { Sound.play('tap'); selectObj(id); } else closePanel();
+  const c = toCell(sx, sy), id = cell(c.f, c.cx); if (c.f >= 0 && c.f < 3 && lotsForSale().some(q => Math.abs(c.wx - q.x) < 6)) { Sound.play('tap'); return showReports('goals'); }
+  if (id > 0) { Sound.play('tap'); selectObj(id); } else closePanel();
 }
 
 // ---------- building by hand ----------
@@ -122,7 +124,7 @@ function slideTo(x, check) { if (!check(x).ok) for (const k of [1, -1, 2, -2, 3,
 function updateGhost(s, c) {
   let list, text, ok = false; const T = TYPES[tool], n1 = (r, more = '') => (ok = r.ok, r.ok ? fmt(r.cost) + more : r.why);
   if (T && tool !== 'lobby') { const p = planAt(s, c); ok = p.ok; list = p.list; text = p.ok ? (p.n > 1 ? `${p.n} rooms · ` : '') + fmt(p.cost) : p.why; list = list.map(g => ({ ...g, w: T.w })); }
-  else if (tool === 'floor' || tool === 'lobby') { const r = checkRange(tool, s.f, s.cx, c.cx); text = n1(r); list = [{ x: Math.max(0, Math.min(s.cx, c.cx)), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: r.ok }]; }
+  else if (tool === 'floor' || tool === 'lobby') { const r = checkRange(tool, s.f, s.cx, c.cx); text = n1(r); list = [{ x: Math.max(G.lotL, Math.min(s.cx, c.cx)), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: r.ok }]; }
   else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), r = checkShaft(tool, x, s.f, c.f), h = Math.abs(c.f - s.f) + 1; text = n1(r, ` · ${h} floors`); list = [{ x, f: Math.min(s.f, c.f), w: 3, h, ok: r.ok }]; }
   else if (tool === 'stairs' || tool === 'escal') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), r = checkStairs(c.f, x, tool); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
   else if (tool === 'demolish') {
@@ -175,13 +177,14 @@ function drawOverlay(dt) {
   const v = View, k = Math.min(2, devicePixelRatio || 1), w = Math.round(v.W * k), h = Math.round(v.H * k); if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; } oc.setTransform(k, 0, 0, k, 0, 0); oc.clearRect(0, 0, v.W, v.H);
   oc.textAlign = 'center'; oc.textBaseline = 'middle'; const a = v.toWorld(0, v.H), b = v.toWorld(v.W, 0), f0 = Math.floor(a.y / 3), f1 = Math.ceil(b.y / 3), seen = o => o.f >= f0 && o.f <= f1 && o.x + o.w > a.x && o.x < b.x;
   if (BUILDING() && tool !== 'look') { // floor numbers beside the tower while building
-    let lo = 60; for (let x = 0; x < COLS; x++) if (cell(0, x)) { lo = x; break; } const x = clamp(v.project(lo, 0).x - 26, 24, v.W - 100), every = cam.z >= 7 ? 1 : cam.z >= 3 ? 5 : 10; oc.font = `650 12px ${FONT}`;
+    let lo = 60; for (let x = G.lotL; x < G.lotR; x++) if (cell(0, x)) { lo = x; break; } const x = clamp(v.project(lo, 0).x - 26, 24, v.W - 100), every = cam.z >= 7 ? 1 : cam.z >= 3 ? 5 : 10; oc.font = `650 12px ${FONT}`;
     for (let f = Math.max(MINF, f0); f <= Math.min(MAXF, f1); f++) if (f % every === 0) { const y = v.project(0, f * 3 + 1.4).y, t = f === 0 ? 'G' : f < 0 ? 'B' + -f : String(f); oc.lineWidth = 3; oc.strokeStyle = 'rgba(10,14,22,.65)'; oc.strokeText(t, x, y); oc.fillStyle = f % 10 === 0 ? '#ffd27a' : 'rgba(255,255,255,.9)'; oc.fillText(t, x, y); }
   }
   if (!rateView && prefs.names && cam.z >= 20) for (const o of allObjs()) {
     if (!TYPES[o.type] || o.type === 'lobby' || !seen(o)) continue; const c = catOf(o.type), biz = o.biz && (c !== 'office' || (o.occ && cam.z >= 32)), empty = (c === 'office' || c === 'condo') && !o.occ && cam.z >= 26; if (!biz && !empty) continue;
     const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05); if (biz) pill(p.x, p.y, o.biz, { size: clamp(cam.z * .3, 10, 15), bg: c === 'office' ? 'rgba(14,19,29,.6)' : 'rgba(74,38,10,.86)', fg: c === 'office' ? '#e6edf8' : '#ffe2a8' }); else pill(p.x, p.y, c === 'office' ? 'For lease' : 'For sale', { size: clamp(cam.z * .28, 10, 14), bg: 'rgba(255,255,255,.88)', fg: '#1c2432' });
   }
+  if (cam.z >= 3 && f0 <= 1 && !rateView) for (const q of lotsForSale()) { const p = v.project(q.x, 5.4, 0); pill(p.x, p.y, `Lot for sale, ${fmt(q.cost)}`, { size: clamp(cam.z * .8, 10, 13), bg: G.money >= q.cost ? '#ffd27a' : 'rgba(14,19,29,.82)', fg: G.money >= q.cost ? '#2a1e05' : '#fff' }); }
   if (cam.z >= 5) for (const o of allObjs()) { // rooms that need help
     const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.hurt || o.pests || o.dirty > 1; if (!(o.strikes || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
     oc.fillStyle = hot || (o.strikes && !cut) || o.broke ? '#ff6b64' : '#ffc046'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
@@ -214,9 +217,9 @@ function drawMini() {
 }
 const miniBox = { x: 0, w: COLS, n: NF, b: -5, rev: -1 };
 function fitMini() { // zoom the map to what has been built, with room to grow
-  if (miniBox.rev === rev) return; miniBox.rev = rev; let a = COLS, b = 0, t = 0, lo = -3; for (const o of allObjs()) { lo = Math.min(lo, o.bot != null ? o.bot : o.f); a = Math.min(a, o.x); b = Math.max(b, o.x + (SHAFTS[o.type] ? 3 : o.w)); t = Math.max(t, o.top != null ? o.top : o.f); }
-  const w = clamp(b - a + 8, 34, COLS), base = Math.max(MINF, lo - 2), n = clamp(t + 12 - base, 34, MAXF - base + 1); Object.assign(miniBox, { w, n, b: base, x: clamp((a + b) / 2 - w / 2, 0, COLS - w) });
+  if (miniBox.rev === rev) return; miniBox.rev = rev; let a = X1, b = X0, t = 0, lo = -3; if (allObjs().length < 1) { a = 40; b = 80; } for (const o of allObjs()) { lo = Math.min(lo, o.bot != null ? o.bot : o.f); a = Math.min(a, o.x); b = Math.max(b, o.x + (SHAFTS[o.type] ? 3 : o.w)); t = Math.max(t, o.top != null ? o.top : o.f); }
+  const w = clamp(b - a + 8, 34, lotW()), base = Math.max(MINF, lo - 2), n = clamp(t + 12 - base, 34, MAXF - base + 1); Object.assign(miniBox, { w, n, b: base, x: clamp((a + b) / 2 - w / 2, G.lotL, G.lotR - w) });
 }
-function miniGo(e) { fitMini(); const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (miniBox.b + t * miniBox.n) * 3; const x = miniBox.x + clamp((e.clientX - r.left - (r.width > 60 ? 23 : 7)) / (r.width - (r.width > 60 ? 30 : 14)), 0, 1) * miniBox.w; if (innerWidth / cam.z < COLS * .8) cam.x += (x - cam.x) * .35; clampCam(); }
+function miniGo(e) { fitMini(); const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (miniBox.b + t * miniBox.n) * 3; const x = miniBox.x + clamp((e.clientX - r.left - (r.width > 60 ? 23 : 7)) / (r.width - (r.width > 60 ? 30 : 14)), 0, 1) * miniBox.w; if (innerWidth / cam.z < lotW() * .8) cam.x += (x - cam.x) * .35; clampCam(); }
 mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); mini._d = true; miniGo(e); }); mini.addEventListener('pointermove', e => { if (mini._d) miniGo(e); });
 for (const n of ['pointerup', 'pointercancel']) mini.addEventListener(n, () => { mini._d = false; });

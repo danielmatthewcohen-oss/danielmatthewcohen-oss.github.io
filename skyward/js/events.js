@@ -50,11 +50,11 @@ function startEvent(k) {
 }
 function evCheck() { // has the current one run its course?
   const ev = G.ev; if (!ev || G.tick < ev.end) return; G.ev = null;
-  if (ev.ask) news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} called off`, 'Nobody answered, so they went somewhere else'); else EVENTS[ev.k].done(ev); HOOK.event({ k: 'evEnd', ev });
+  if (ev.ask) { if (EVENTS[ev.k].no) EVENTS[ev.k].no(ev); else news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} called off`, 'Nobody answered, so they went somewhere else'); } else EVENTS[ev.k].done(ev); HOOK.event({ k: 'evEnd', ev });
 }
-function answer(yes) { // to a banquet, a film crew or a festival
+function answer(yes) { // to a banquet, a film crew, a festival or a candidate
   const ev = G.ev; if (!ev || !ev.ask) return false; if (yes && ev.cost > G.money) { toast('Not enough money', 'bad'); return false; }
-  if (!yes) { G.ev = null; if (G.auto) news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} turned down`, 'Autopilot is saving its money'); HOOK.event({ k: 'evEnd', ev }); return true; }
+  if (!yes) { G.ev = null; if (EVENTS[ev.k].no) EVENTS[ev.k].no(ev); else if (G.auto) news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} turned down`, 'Autopilot is saving its money'); HOOK.event({ k: 'evEnd', ev }); return true; }
   ev.ask = 0; EVENTS[ev.k].yes(ev); later(ev.end - G.tick, evCheck); return true;
 }
 function setOften(n) { G.often = n; G.nextEv = 0; if (!n) endTrouble(true); }

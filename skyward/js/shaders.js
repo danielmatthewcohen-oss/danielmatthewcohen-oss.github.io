@@ -41,6 +41,7 @@ void main(){
     if(bone==2||bone==3) rx(p,n,vec2(.92,0.),tl); if(bone==4||bone==5) rx(p,n,vec2(.92,0.),tr);
     if(bone==7) rx(p,n,vec2(1.11,0.),el); if(bone==9||bone==14) rx(p,n,vec2(1.11,0.),er);
     if(bone==6||bone==7) rx(p,n,vec2(1.4,0.),al); if(bone==8||bone==9||bone==14) rx(p,n,vec2(1.4,0.),ar);
+    if((fl&32)!=0){ if(bone==1||bone==10) p=vec3(p.x*1.4,1.48+(p.y-1.48)*1.36,p.z*1.36); else p.x*=1.08; } // children: a bigger head for their height
     if(bone==1||bone==10) rx(p,n,vec2(1.5,0.),hd);
     if(bone==11&&pose==1) p.z+=.05*s*(1.-smoothstep(.5,1.,aP.y));
     if(jive){ p.y+=.04*abs(sin(uTime*7.+seed*40.)); p.x+=.05*sin(uTime*3.5+seed*20.)*p.y; }

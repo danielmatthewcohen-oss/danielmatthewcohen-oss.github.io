@@ -3,7 +3,7 @@
    other strokes of luck. Part of the simulation (no drawing, no page). Loads after life.js. Practice towers do
    without it, so what autopilot has learned stays comparable. */
 
-const OFTEN = [['Off', 0, 0], ['Rare', 11, .4], ['Sometimes', 5, 1], ['Often', 2.2, 2]]; // name, days between surprises, how likely fires and thieves are
+const OFTEN = [['Off', 0, 0, 0], ['Rare', 34, .4, 6], ['Sometimes', 16, 1, 2.5], ['Often', 7, 2, 1.3]]; // name, days between disasters, how likely fires and thieves are, days between offers and other good news
 const HOSTS = ['The Harbor Rowing Club', 'The Architects\' Guild', 'The Children\'s Hospital', 'The Botanical Society', 'The City Orchestra', 'The Night Bakers\' Union', 'The Lighthouse Trust', 'The Jazz Foundation', 'The Mountain Rescue Team', 'The Old Bridge Society'];
 const LUCK = [n => `A former tenant remembered the tower in their will: ${n}`, n => `The city gave the tower a design award: ${n}`, n => `A dusty painting in the lobby turned out to be real. It sold for ${n}`, n => `A travel show paid ${n} to use a picture of the tower`, n => `The tower won the city's friendliest building prize: ${n}`];
 let gala = []; // how long banquet guests waited for elevators
@@ -18,6 +18,7 @@ const EVENTS = { // w: how likely next to the others; hours: when it can start; 
   festival:   { w: 2.4, icon: 'flag',   name: 'Street festival', star: 1, hours: [8, 15], when: () => G.vis >= 40, run: festival, yes: sponsor, done: () => news('flag', 'The street festival is over', 'The stalls are packing up. What a crowd!') },
   convention: { w: 2,   icon: 'bed',    name: 'Convention',    star: 2, hours: [8, 15],  when: () => countCat('hotel') >= 6, run: convention, done: checkoutBonus },
   viral:      { w: 2.4, icon: 'spark',  name: 'Gone viral',    star: 1, hours: [10, 19], when: () => !!somewhere(clock() + 1), run: viral, done: () => {} },
+  loan:       { own: 1, icon: 'coins', name: 'Bank loan', star: 1, hours: [0, 24], when: () => false, run: bankOffer, yes: takeLoan, no: () => {}, done() {} }, // comes when it is needed, not by chance
   windfall:   { w: 1.4, icon: 'gift',   name: 'Good news',     star: 1, hours: [8, 19],  when: () => today() > 5, run: windfall },
 };
 
@@ -25,26 +26,28 @@ const EVENTS = { // w: how likely next to the others; hours: when it can start; 
 const evOn = (k, live = true) => !!(G.ev && G.ev.k === k && (!live || !G.ev.ask));
 const inDark = () => G.dark > G.tick;
 function news(ic, title, text, o = {}) { // goes in the log, and on a card while the player is watching
-  G.log.unshift({ d: today() + 1, text: `${title}. ${text}` }); G.log.length = Math.min(G.log.length, 60); HOOK.event({ k: 'news', ic, title, text, ...o });
+  const { big, ...rest } = o; logLine(`${title}. ${text}`, { k: ic, id: o.id, big }); HOOK.event({ k: 'news', ic, title, text, ...rest });
 }
 function evPay(share) { // sized to what this tower takes in on a normal day, so it always matters
   const L = G.ledger.days.slice(0, 7), avg = L.length ? L.reduce((a, d) => a + (d.inc || 0), 0) / L.length : 0; return Math.max(1000, Math.round(Math.max(15000 * G.stars, avg) * share / 1000) * 1000);
 }
-const nextGap = () => Math.round(OFTEN[G.often][1] * rand(.5, 1.5) * TPD);
+const nextGap = () => Math.round(OFTEN[G.often][1] * rand(.5, 1.5) * TPD), nextNice = () => Math.round(OFTEN[G.often][3] * rand(.7, 1.3) * TPD); // disasters keep their own time
+const OFFER_PAY = .6; // offers come twice as often as they used to, for a little less each
+const offerPay = share => evPay(share * OFFER_PAY);
 const untilHour = h => dayStart() + Math.round(h * TPH);
 const clockAt = t => { const m = Math.floor((t % TPD) / 6), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60 - m % 5).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
 // ---------- which one, and when ----------
 function surprise(h) { // once an hour
   if (quiet) return;
-  if (h === 0) healing(); evCheck(); if ((evOn('banquet') || evOn('festival')) && h === 21) HOOK.event({ k: 'party' });
-  if (!G.often || today() <= G.grace) return; if (!G.nextEv) { G.nextEv = G.tick + Math.round(nextGap() * rand(.4, 1)) + TPD * (today() < 3 ? 2 : 0); return; }
-  if (G.ev || G.tick < G.nextEv || h < 7 || h > 20 || burning().length || Math.random() > .3) return;
-  const L = Object.keys(EVENTS).filter(k => { const E = EVENTS[k]; return k !== G.lastEv && !(E.bad && G.calm) && G.stars >= E.star && h >= E.hours[0] && h <= E.hours[1] && E.when(); }); if (!L.length) return;
+  if (h === 0) healing(); evCheck(); if (!G.ev && h >= 7 && h <= 20 && needsLoan()) startEvent('loan'); if ((evOn('banquet') || evOn('festival')) && h === 21) HOOK.event({ k: 'party' });
+  if (!G.often || today() <= G.grace) return; if (!G.nextEv) G.nextEv = G.tick + Math.round(nextGap() * rand(.4, 1)) + TPD * (today() < 3 ? 2 : 0); if (!G.nextOf) G.nextOf = G.tick + nextNice() + TPD * (today() < 3 ? 1 : 0);
+  const bad = !G.calm && G.tick >= G.nextEv, nice = G.tick >= G.nextOf; if (G.ev || !(bad || nice) || h < 7 || h > 20 || burning().length || Math.random() > .3) return;
+  const L = Object.keys(EVENTS).filter(k => { const E = EVENTS[k]; return k !== G.lastEv && !E.own && (E.bad ? bad : nice) && G.stars >= E.star && h >= E.hours[0] && h <= E.hours[1] && E.when(); }); if (!L.length) return;
   let r = Math.random() * L.reduce((a, k) => a + EVENTS[k].w, 0); for (const k of L) if ((r -= EVENTS[k].w) <= 0) { startEvent(k); return; }
 }
 function startEvent(k) {
-  if (G.ev) return false; const ev = EVENTS[k].run(); if (!ev) return false; G.lastEv = k; G.nextEv = G.tick + nextGap();
+  if (G.ev) return false; const ev = EVENTS[k].run(); if (!ev) return false; if (!EVENTS[k].own) { G.lastEv = k; if (EVENTS[k].bad) G.nextEv = G.tick + nextGap(); else G.nextOf = G.tick + nextNice(); }
   if (ev !== true) { G.ev = { k, t0: G.tick, ...ev }; later(ev.end - G.tick, evCheck); if (G.auto && G.ev.ask) answer(!(G.ev.cost > spare())); else HOOK.event({ k: 'ev', ev: G.ev }); }
   return true;
 }
@@ -57,10 +60,21 @@ function answer(yes) { // to a banquet, a film crew, a festival or a candidate
   if (!yes) { G.ev = null; if (EVENTS[ev.k].no) EVENTS[ev.k].no(ev); else if (G.auto) news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} turned down`, 'Autopilot is saving its money'); HOOK.event({ k: 'evEnd', ev }); return true; }
   ev.ask = 0; EVENTS[ev.k].yes(ev); later(ev.end - G.tick, evCheck); return true;
 }
-function setOften(n) { G.often = n; G.nextEv = 0; if (!n) endTrouble(true); }
+function setOften(n) { G.often = n; G.nextEv = G.nextOf = 0; if (!n) endTrouble(true); }
 function endTrouble(all) { // turning surprises off also ends whatever is going on
   for (const u of burning()) putOut(u); if (G.ev && (all || EVENTS[G.ev.k].bad)) { const ev = G.ev; if (ev.hall && G.objs[ev.hall]) G.objs[ev.hall].book = ''; G.ev = null; HOOK.event({ k: 'evEnd', ev }); } if (G.halt > G.tick) ease(0); G.dark = G.halt = 0;
 }
+
+// ---------- a hand from the bank ----------
+const LOAN = [0, 3e5, 4e5, 6e5, 9e5, 1.5e6]; // once per star, back out of what comes in: a fifth of every day's income, and a tenth on top
+function bankOffer() { G.loanAt = G.stars; return { ask: 1, end: G.tick + TPD, n: LOAN[G.stars] }; }
+function takeLoan(ev) { G.money += ev.n; G.owed = Math.round(ev.n * 1.1); ev.end = G.tick + 1; news('coins', `The bank lent us ${fmt(ev.n)}`, 'It takes a fifth of each day\'s income until it has its money back', { good: 1 }); }
+const needsLoan = () => G.money < 0 && !G.owed && G.loanAt < G.stars;
+function repay() { // each midnight
+  if (!(G.owed > 0)) return; const L = G.ledger.days[0], n = Math.min(G.owed, Math.max(1000, Math.round((L ? L.inc : 0) * .2))); if (G.money < n) return; spend(n); G.owed = Math.round(G.owed - n); if (!G.owed) news('coins', 'The bank has its money back', 'The manager sent a fruit basket and a pen on a chain', { good: 1 });
+}
+const loanCard = ev => ({ ic: 'coins', b: `The bank could lend us ${fmt(ev.n)}`, s: `The account is empty. They would take a fifth of each day's income until ${fmt(Math.round(ev.n * 1.1))} is paid back`, yes: 'Take the loan', no: 'We will manage' });
+const loanLine = () => G.owed > 0 ? `The bank is still owed ${fmt(G.owed)}. It takes a fifth of each day's income.` : '';
 
 // ---------- damage ----------
 const hurtRooms = () => allObjs().filter(o => o.hurt);
@@ -111,7 +125,7 @@ function strike(snow) {
 // ---------- good days ----------
 function hallFor() { for (const t of ['ballroom', 'restaurant', 'foodhall']) { const L = objsOf(t).filter(u => !shut(u) && accessible(u) && !(u.party && u.party.length)); if (L.length) return pick(L); } return null; }
 function banquet() {
-  const u = hallFor(), n = 50 + 30 * G.stars, pay = evPay(u.type === 'ballroom' ? 1 : .7); return { ask: 1, end: Math.min(G.tick + 4 * TPH, untilHour(16)), hall: u.id, who: pick(HOSTS), n, pay };
+  const u = hallFor(), n = 50 + 30 * G.stars, pay = offerPay(u.type === 'ballroom' ? 1 : .7); return { ask: 1, end: Math.min(G.tick + 4 * TPH, untilHour(16)), hall: u.id, who: pick(HOSTS), n, pay };
 }
 function hostBanquet(ev) {
   const u = G.objs[ev.hall]; gala = []; ev.dep = Math.round(ev.pay * .4); ev.end = untilHour(23); if (!u) return; earn(ev.dep, u, true); u.book = `${ev.who.replace(/^The /, '')} banquet`;
@@ -123,7 +137,7 @@ function banquetOver(ev) {
   const w = gala.length ? gala.reduce((a, b) => a + b, 0) / gala.length : 30, k = w < 28 ? 1.25 : w < 65 ? 1 : .5, n = Math.round((ev.pay - ev.dep) * k / 100) * 100; gala = []; earn(n, u, true); G.fame = Math.min(100, G.fame + (k > 1 ? 4 : k === 1 ? 2 : 0));
   if (k > 1) news('cheers', 'The banquet was a triumph', `Guests raved about it. ${fmt(n)} more, with a generous tip`, { good: 1, id: u.id }); else if (k === 1) news('cheers', 'A lovely banquet', `The other ${fmt(n)} is in the bank`, { id: u.id }); else news('cheers', 'The banquet had long waits', `Guests grumbled about the elevators and paid only ${fmt(n)} more`, { id: u.id });
 }
-function filmCrew() { return { ask: 1, end: G.tick + 3 * TPH, title: showTitle('cinema', randInt(1, 1e6)), pay: evPay(.45) }; }
+function filmCrew() { return { ask: 1, end: G.tick + 3 * TPH, title: showTitle('cinema', randInt(1, 1e6)), pay: offerPay(.45) }; }
 function filming(ev) {
   ev.end = Math.max(G.tick + 6 * TPH, untilHour(19)); earn(ev.pay); const h = clock();
   for (let i = 0; i < 14; i++) { const o = somewhere(h + 1); if (!o) break; const p = makePerson('visitor', 0); p.stay = [200, 500]; sched(G.tick + randInt(10, 4 * TPH), p, o.id); }
@@ -139,7 +153,7 @@ function viral() {
   for (let i = 0; i < n; i++) { const p = makePerson('visitor', 0); p.stay = [120, 240]; sched(G.tick + randInt(20, 3 * TPH), p, u.id); }
   news('spark', `${u.biz || 'The ' + TYPES[u.type].name} is all over the internet`, `About ${n} people are on their way to ${flName(u.f)}`, { good: 1, id: u.id }); return { end: G.tick + 3 * TPH, id: u.id };
 }
-function windfall() { const n = evPay(.4); earn(n); news('gift', 'Good news', pick(LUCK)(fmt(n)), { good: 1 }); return true; }
+function windfall() { const n = offerPay(.4); earn(n); news('gift', 'Good news', pick(LUCK)(fmt(n)), { good: 1 }); return true; }
 
 // what a festival, a film crew or bad weather does to the number of visitors
 const pull = () => evOn('festival') ? 1.6 : evOn('film') ? .85 : evOn('storm') ? .6 : 1;
@@ -147,4 +161,4 @@ const cleanEv = e => { // from a save
   if (!e || typeof e !== 'object' || !Object.hasOwn(EVENTS, e.k)) return null; const o = { k: e.k }; for (const k of ['t0', 'end', 'ask', 'cost', 'pay', 'dep', 'n', 'hall', 'paid', 'snow', 'id']) if (Number.isFinite(+e[k]) && e[k] != null) o[k] = +e[k]; for (const k of ['who', 'title']) if (typeof e[k] === 'string') o[k] = e[k].slice(0, 60);
   return Number.isFinite(o.end) && (o.k !== 'banquet' || (o.who && o.hall)) && (o.k !== 'film' || o.title) ? o : null;
 };
-HOOK.surprise = surprise; HOOK.pull = pull; HOOK.cleanEv = cleanEv;
+HOOK.surprise = surprise; HOOK.pull = pull; HOOK.cleanEv = cleanEv; { const was = HOOK.daily; HOOK.daily = (d, wd) => { was(d, wd); if (!quiet) repay(); }; }

@@ -24,7 +24,7 @@ const SCEN = { // days: [gold, silver]; strat: how autopilot goes about it, if a
 };
 function fixer() {
   const go = base(3, 1800000); placeShaft('elev', 58, 0, 18); placeUnit('cafe', 1, 36); for (let f = 1; f <= 18; f++) { for (let x = f === 1 ? 48 : 36; x + 6 <= 57; x += 6) placeUnit('office', f, x); for (let x = 64; x + 8 <= 84; x += 8) placeUnit(f % 3 ? 'condo' : 'office', f, x); }
-  const L = allObjs().filter(o => TYPES[o.type] && TYPES[o.type].cat); for (const u of L) if (Math.random() < .72) { moveIn(u); u.ev = randInt(38, 58); } for (let i = 0; i < 9; i++) { const u = pick(L); if (u.occ) vacate(u, 'the ceiling came down'); u.broke = 1; } G.trash = 11; G.grace = -1; G.log = []; updatePop(); go();
+  const L = allObjs().filter(o => TYPES[o.type] && TYPES[o.type].cat); for (const u of L) if (Math.random() < .72) { u.tier = 1; moveIn(u); u.ev = randInt(34, 54); } for (let i = 0; i < 9; i++) { const u = pick(L); if (u.occ) vacate(u, 'the ceiling came down'); u.broke = 1; } G.trash = 11; G.grace = -1; G.log = []; updatePop(); go();
 }
 const scen = () => G.sc && SCEN[G.sc.id];
 function newScenario(id) { newGame(); G.sc = { id, done: 0, medal: '' }; G.name = SCEN[id].name; G.often = 2; SCEN[id].setup(); invalidate(); updatePop(); return true; }
@@ -32,7 +32,7 @@ const questDay = () => today() + 1, medalNow = S => questDay() <= S.days[0] ? 'g
 HOOK.quest = () => { const S = scen(); if (!S) return null; const m = medalNow(S), left = (m === 'gold' ? S.days[0] : S.days[1]) - questDay(); return { name: S.name, icon: S.icon, says: S.says, rules: S.rules, req: S.req, medal: m, left: m === 'bronze' ? -1 : left }; };
 function checkQuest() {
   const S = scen(); if (!S || G.sc.done || !S.req.every(r => r[1](G) >= r[2])) return; const m = medalNow(S); G.sc.done = questDay(); G.sc.medal = m; G.top = Math.max(G.top, 75); G.lotL = Math.min(G.lotL, 0); G.lotR = Math.max(G.lotR, COLS); invalidate();
-  HOOK.cup('medal', `${S.name}, ${m}`); G.fame = Math.min(100, G.fame + 8); toast(`${S.name}: ${m} medal, on day ${G.sc.done}${S.rules ? '. The special rules are gone, so keep building' : ''}`, 'big'); HOOK.event({ k: 'quest', id: G.sc.id, medal: m, day: G.sc.done });
+  HOOK.cup('medal', `${S.name}, ${m}`); G.fame = Math.min(100, G.fame + 8); toast(`${S.name}: ${m} medal, on day ${G.sc.done}${S.rules ? '. The special rules are gone, so keep building' : ''}`, 'big', { k: 'medal', big: 1 }); HOOK.event({ k: 'quest', id: G.sc.id, medal: m, day: G.sc.done });
 }
 HOOK.cleanSc = o => o && Object.hasOwn(SCEN, o.id) ? { id: o.id, done: Math.max(0, Math.floor(+o.done) || 0), medal: ['gold', 'silver', 'bronze'].includes(o.medal) ? o.medal : '' } : null;
 HOOK.busy = k => k === 'permit' && !!(G.sc && !G.sc.done);

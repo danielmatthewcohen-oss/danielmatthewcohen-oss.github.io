@@ -4,23 +4,26 @@
 
 // on: opening hours. stay: how long a visit lasts, in ticks. fame: what one good one adds to the tower's name.
 const VENUE = {
-  restaurant:  { on: [12, 22], stay: [200, 330], fame: 3 },
-  cinema:      { on: [13, 23], stay: [680, 760], fame: 10 },
-  arcade:      { on: [11, 22], stay: [150, 330], fame: 5 },
-  bowling:     { on: [12, 23], stay: [270, 420], fame: 7 },
-  club:        { on: [21, 27], stay: [500, 1000], fame: 9 },
-  ballroom:    { on: [13, 24], stay: [900, 1250], fame: 8 },
-  theatre:     { on: [13, 22], stay: [800, 940], fame: 12 },
-  aquarium:    { on: [10, 18], stay: [270, 480], fame: 14 },
-  observatory: { on: [19, 24], stay: [200, 400], fame: 14 },
-  garden:      { on: [10, 21], stay: [270, 540], fame: 8 },
-  foodhall:    { on: [8, 21], stay: [120, 260], fame: 5 },
-  spa:         { on: [7, 22], stay: [300, 560], fame: 8 },
+  // max: how many it holds at once; anyone after that is turned away at the door
+  restaurant:  { on: [12, 22], stay: [200, 330], fame: 3, max: 17 },
+  cinema:      { on: [13, 23], stay: [680, 760], fame: 10, max: 80 },
+  arcade:      { on: [11, 22], stay: [150, 330], fame: 5, max: 14 },
+  bowling:     { on: [12, 23], stay: [270, 420], fame: 7, max: 22 },
+  club:        { on: [21, 27], stay: [500, 1000], fame: 9, max: 64 },
+  ballroom:    { on: [13, 24], stay: [900, 1250], fame: 8, max: 80 },
+  theatre:     { on: [13, 22], stay: [800, 940], fame: 12, max: 84 },
+  aquarium:    { on: [10, 18], stay: [270, 480], fame: 14, max: 33 },
+  observatory: { on: [19, 24], stay: [200, 400], fame: 14, max: 46 },
+  garden:      { on: [10, 21], stay: [270, 540], fame: 8, max: 32 },
+  foodhall:    { on: [8, 21], stay: [120, 260], fame: 5, max: 115 },
+  spa:         { on: [7, 22], stay: [300, 560], fame: 8, max: 34 },
   arena:       { on: [10, 22], stay: [700, 900], fame: 14 },
   forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
 const SMALL_FAME = { cafe: 1, shop: 2 };
+const SMALL_MAX = { cafe: 40, shop: 10 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0; // 0: always room for one more
 const LOUD = { arcade: 9, bowling: 13, club: 20, ballroom: 9 }; // what homes and hotel rooms next door, above or below lose
+const wants = t => t || quiet ? DEMAND[t] : DEMAND[0] + .17 * clamp((G.fame - 30) / 70, 0, 1); // the better known the tower, the more people pay the high price
 const isFun = t => !!(VENUE[t] || SMALL_FAME[t]);
 const openAt = (t, h) => { const v = VENUE[t]; if (!v) return t === 'cafe' ? h >= 8 && h < 21 : t === 'shop' ? h >= 10 && h < 20 : true; return (h >= v.on[0] && h < v.on[1]) || h + 24 < v.on[1]; };
 const clock = () => (G.tick % TPD) / TPH;
@@ -44,7 +47,9 @@ const PARTIES = [() => `${pick(LAST)} wedding`, () => `${pick(LAST)} wedding`, (
 // ---------- the numbers behind it ----------
 const freshLife = () => ({ fame: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0, often: 2, halt: 0, dark: 0, nextEv: 0, lastEv: '', ev: null,
   // how far the tower may grow, and what it has made of itself: height limit, edges of the land, title, income since that title, goals met and in a row
-  top: 75, lotL: 0, lotR: COLS, rank: 0, made: 0, jobs: 0, streak: 0, goal: null, cups: [], town: null, sc: null });
+  top: 75, lotL: 0, lotR: COLS, rank: 0, made: 0, jobs: 0, streak: 0, goal: null, cups: [], town: null, sc: null,
+  // when the first tenant came, homes sold in week hw, the next offer, what the bank is still owed and the last star it lent at, prices the player set, the regulars
+  began: 0, hw: 0, hn: 0, nextOf: 0, owed: 0, loanAt: 0, hold: {}, cast: null });
 let vip = null; // whoever is visiting right now
 function cleanLife(o) { // from a save
   const b = freshLife(); if (!o || typeof o !== 'object') return b;
@@ -52,7 +57,8 @@ function cleanLife(o) { // from a save
   if (Array.isArray(o.found)) b.found = o.found.map(Number).filter(Number.isFinite).slice(0, 600); b.fame = clamp(b.fame, 0, 100); b.trash = clamp(b.trash, 0, 20);
   b.often = clamp(Math.round(b.often), 0, 3); if (typeof o.lastEv === 'string') b.lastEv = o.lastEv.slice(0, 12); b.ev = HOOK.cleanEv(o.ev);
   b.top = clamp(Math.round(b.top), 5, MAXF); b.lotL = clamp(Math.round(b.lotL), X0, 36); b.lotR = clamp(Math.round(b.lotR), 84, X1); if (b.icon) b.rank = Math.max(1, Math.round(b.rank));
-  for (const k of ['goal', 'cups', 'town', 'sc']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
+  b.owed = Math.max(0, b.owed); if (o.hold && typeof o.hold === 'object') for (const t in TYPES) if (o.hold[t] && priced(t)) b.hold[t] = 1;
+  for (const k of ['goal', 'cups', 'town', 'sc', 'cast']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
 }
 const reach = () => Math.round(G.pop + G.vis); // everyone who lives, works or stays here, plus a normal day's visitors
 const shut = u => !!(u && (u.fire || u.broke || u.hurt));
@@ -113,7 +119,7 @@ const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up
 
 // ---------- visitors ----------
 function sendVisitors(u, n, stay, pk) {
-  n = Math.round(n * DEMAND[u.tier] * (0.6 + rating(u) / 175)); const share = Math.min(0.5, 0.12 * pk.length);
+  n = Math.round(n * wants(u.tier) * (0.6 + rating(u) / 175)); const share = Math.min(0.5, 0.12 * pk.length);
   for (let i = 0; i < n; i++) {
     const p = makePerson('visitor', 0); p.stay = stay;
     if (pk.length && Math.random() < share) p.car = pick(pk).id;
@@ -143,6 +149,29 @@ function metroPoint(p, coming) {
   return p.sub ? { f: m.f, x: m.x + 2 + Math.random() * (m.w - 4) } : null;
 }
 
+// ---------- full houses, and what a price does to them ----------
+const noRoom = (p, u) => !quiet && u.who.length > maxOf(u.type) && !!maxOf(u.type) && !p.vip && !p.gala && p.home !== u.id; // they are counted among those inside already
+function noteGuest(p, u) { u.pk = Math.max(u.pk || 0, u.who.length); if (p.kind === 'visitor') u.vn = (u.vn || 0) + 1; }
+function turnAway(p, u) { // no room: on to another place, or home
+  u.aw = (u.aw || 0) + 1; if (p.kind === 'visitor') { if (!p.evU) G.visN++; p.evU = u.id; } recordTrip(p); p.n = (p.n || 0) + 1;
+  const o = p.kind === 'visitor' && p.n < 3 && Math.random() < .5 ? somewhere(clock(), u) : null; if (o) p.stay = [120, 240]; startTrip(p, o ? o.id : p.kind === 'visitor' ? 0 : p.home); if (p.st === IN && p.at === u.id) setOut(p), p.dead = p.kind === 'visitor';
+}
+function venueDay(u) { // each midnight: what the day was like, and which price would have earned the most
+  const n = u.last || 0, a = u.away = u.aw || 0, max = maxOf(u.type), v = (u.vn || 0) + a; u.peak = u.pk || 0; u.aw = u.vn = u.pk = 0; if (n + a < 4 || shut(u)) { u.sure = 0; return; }
+  const all = n + a, q = a / all, brim = max ? Math.max(1, max / Math.max(1, u.peak)) : 99; // q: the share that found no room
+  const take = t => { // the money at another price, next to n guests at this one: k times as many turn up, and the busier it is already, the fewer of those still fit in
+    const k = (all - v + v * wants(t) / wants(u.tier)) / all, R = k > 1 ? a ? 1 + (k - 1) * clamp(.9 - 5.5 * q, .1, 1) : Math.min(k, brim) + .6 * Math.max(0, k - brim) : k * (1 - q * Math.max(0, 1 - 2.1 * (1 - k))) / (1 - q); return PRICE_MULT[t] * R; };
+  let to = u.tier, b = take(to) * 1.08; for (const t of [0, 1, 2]) if (take(t) * (t > 1 ? .9 : 1) > b) { to = t; b = take(t) * 1.08; } // Low is for places nobody comes to
+  u.sure = to !== u.tier && u.want === to && u.wasT === u.tier ? (u.sure || 0) + 1 : to !== u.tier ? 1 : 0; u.want = to; u.wasT = u.tier;
+}
+const venueBest = u => u.wasT === u.tier && u.want != null && u.sure ? u.want : u.tier || 0; // the price that would earn the most, as far as yesterday tells
+function venueTip(u) { // one short sentence with what to do, or ''
+  if (quiet || !isFun(u.type) || u.wasT !== u.tier || !((u.last || 0) + (u.away || 0))) return ''; const to = venueBest(u), T = TYPES[u.type], a = u.away || 0, P = TIERS[to];
+  if (u.sure >= 2 && to > u.tier) return `Only ${u.last.toLocaleString()} came yesterday. A ${P} price would bring in more money.`;
+  if (u.sure >= 2 && to < u.tier) return a ? `Full at busy times, and ${a.toLocaleString()} turned away. A ${P} price would earn more.` : `People come here anyway. A ${P} price would earn more.`;
+  return a > (u.last || 0) * .12 ? `Full at busy times: ${a.toLocaleString()} turned away yesterday. There is room in town for another ${T.name}.` : '';
+}
+
 // ---------- staff ----------
 function staffUp(o) { const T = TYPES[o.type]; if (!T || !T.crew) return; for (let i = 0; i < T.crew; i++) { const p = makePerson(o.type === 'clean' ? 'cleaner' : 'guard', o.id); p.busy = 0; o.people.push(p); setIn(p, o.id); } }
 function checkedOut(u) { u.dirty = 1; u.by = null; rev++; sweep(); }
@@ -169,7 +198,7 @@ function crewArrive(p, u) {
     }); return;
   }
   const crook = u.who.find(q => q.kind === 'thief' && !q.dead);
-  if (crook) { const r = 1500 * G.stars; killPerson(crook); G.caught++; earn(r, u, true); toast(`Security caught a thief on ${flName(u.f)}. Reward: ${fmt(r)}`); HOOK.event({ k: 'caught', id: u.id }); }
+  if (crook) { const r = 1500 * G.stars; killPerson(crook); G.caught++; earn(r, u, true); toast(`Security caught a thief on ${flName(u.f)}. Reward: ${fmt(r)}`, '', { k: 'shield', id: u.id }); HOOK.event({ k: 'caught', id: u.id }); }
   if (u.fire) { later(randInt(30, 60), () => { if (!p.dead && u.fire && G.objs[u.id] === u) putOut(u, 'Security'); goHome(p); }); return; }
   goHome(p);
 }
@@ -193,7 +222,7 @@ function ignite(u, from) { // from: the rooms this same fire has already reached
   const guards = callGuards(u, from ? 2 : 4);
   if (!from) {
     later(740, () => { const L = burning().filter(o => all.has(o)); if (L.length) { for (const o of L) putOut(o); toast('The city fire crew put out the last of it', 'warn'); } });
-    toast(`Fire on ${flName(u.f)}! ${guards ? 'Security is on the way' : 'There is no security to send'}`, 'warn'); HOOK.event({ k: 'fire', id: u.id, guards }); if (G.auto && !guards) callEngine();
+    toast(`Fire on ${flName(u.f)}! ${guards ? 'Security is on the way' : 'There is no security to send'}`, 'warn', { k: 'flame', id: u.id, big: 1 }); HOOK.event({ k: 'fire', id: u.id, guards }); if (G.auto && !guards) callEngine();
   }
 }
 function beside(u) { const s = new Set(); for (const f of [u.f - 1, u.f, u.f + 1]) for (let x = u.x - 1; x <= u.x + u.w; x++) { if (f !== u.f && (x < u.x || x >= u.x + u.w)) continue; const c = cell(f, x); if (c > 0 && c !== u.id && TYPES[G.objs[c].type] && G.objs[c].type !== 'lobby') s.add(c); } return [...s].map(i => G.objs[i]); }
@@ -202,8 +231,8 @@ function callEngine() {
   if (engine || !burning().length || G.money < engineCost()) return false; engine = true; spend(engineCost()); toast(`Fire crew called: ${fmt(engineCost())}`, 'warn');
   later(150, () => { engine = false; const L = burning(); if (L.length) { for (const o of L) putOut(o); toast('The fire crew has everything under control'); } }); return true;
 }
-function putOut(u, who) { u.fire = 0; u.ev -= 6; rev++; if (who && !burning().length) toast(`${who} put out the fire on ${flName(u.f)} in time`); HOOK.event({ k: 'out', id: u.id }); }
-function burnOut(u) { u.fire = 0; u.broke = 1; rev++; for (const p of [...u.who]) if (!isCrew(p)) startTrip(p, 0); if (u.occ) vacate(u, 'fire damage'); else toast(`${TYPES[u.type].name} on ${flName(u.f)} is badly burned and has to be repaired`, 'warn'); HOOK.event({ k: 'out', id: u.id }); }
+function putOut(u, who) { u.fire = 0; u.ev -= 6; rev++; if (who && !burning().length) toast(`${who} put out the fire on ${flName(u.f)} in time`, '', { k: 'flame', id: u.id, big: 1 }); HOOK.event({ k: 'out', id: u.id }); }
+function burnOut(u) { u.fire = 0; u.broke = 1; rev++; for (const p of [...u.who]) if (!isCrew(p)) startTrip(p, 0); if (u.occ) vacate(u, 'fire damage'); else toast(`${TYPES[u.type].name} on ${flName(u.f)} is badly burned and has to be repaired`, 'warn', { k: 'flame', id: u.id }); HOOK.event({ k: 'out', id: u.id }); }
 const repairCost = u => Math.max(1, Math.round(TYPES[u.type].cost * (u.broke ? .35 : u.how === 'w' ? .1 : .18) / 1000)) * 1000;
 const tidyUp = o => { // a room from a file
   for (const k of ['dirty', 'pests', 'broke', 'fire', 'hurt', 'seen', 'last']) if (o[k] != null) o[k] = clamp(Math.round(+o[k]) || 0, 0, 1e9); if (o.show) o.show = SHOWS[o.type] && typeof o.show === 'object' ? { t: String(o.show.t).slice(0, 60), f: clamp(+o.show.f || 0, 0, 1), big: o.show.big ? 1 : 0 } : undefined;
@@ -215,31 +244,31 @@ function repair(u) { if (!u.broke && !u.hurt) return false; if (G.money < repair
 function sneakIn() { const L = allObjs().filter(o => (o.occ && (isCat(o, 'office') || isCat(o, 'condo'))) || o.type === 'shop' || o.type === 'restaurant'); if (L.length) sched(G.tick + randInt(1, 300), makePerson('thief', 0), pick(L).id); }
 function steal(p, u) {
   p.loot = Math.round(randInt(15, 40) * G.stars) * 100; p.from = u.id; later(randInt(110, 190), () => { if (!p.dead) startTrip(p, 0); });
-  if (count('guard') && Math.random() < Math.min(.92, .55 + .15 * count('guard')) && callGuards(u, 2)) { toast(`Someone suspicious on ${flName(u.f)}. Security is checking`); HOOK.event({ k: 'thief', id: u.id }); }
+  if (count('guard') && Math.random() < Math.min(.92, .55 + .15 * count('guard')) && callGuards(u, 2)) { toast(`Someone suspicious on ${flName(u.f)}. Security is checking`, '', { k: 'shield', id: u.id }); HOOK.event({ k: 'thief', id: u.id }); }
 }
-function thiefGone(p) { p.dead = true; if (!p.loot) return; spend(p.loot); toast(`A thief slipped out with ${fmt(p.loot)}${count('guard') ? '' : '. A Security Office would help'}`, 'warn'); }
+function thiefGone(p) { p.dead = true; if (!p.loot) return; spend(p.loot); toast(`A thief slipped out with ${fmt(p.loot)}${count('guard') ? '' : '. A Security Office would help'}`, 'warn', { k: 'shield' }); }
 
 // ---------- important visitors ----------
 const VIP_JOBS = ['travel writer', 'food critic', 'film star', 'city inspector', 'architecture critic', 'retired champion', 'pop singer'];
 function inviteVip() {
   const o = somewhere(clock() + 1); if (!o) return; const p = makePerson('visitor', 0); p.vip = pick(VIP_JOBS); p.vs = []; p.stay = [150, 260]; vip = p; G.vipAt = today() + randInt(9, 14); sched(G.tick + 40, p, o.id);
-  toast(`${p.name}, ${/^[aeiou]/.test(p.vip) ? 'an' : 'a'} ${p.vip}, is here to look around`); HOOK.event({ k: 'vip', p });
+  toast(`${p.name}, ${/^[aeiou]/.test(p.vip) ? 'an' : 'a'} ${p.vip}, is here to look around`, '', { k: 'crown' }); HOOK.event({ k: 'vip', p });
 }
 function verdict(p) {
   vip = null; if (!p.vs.length) return; const dirty = catObjs('hotel').some(u => u.dirty > 1), s = p.vs.reduce((a, b) => a + b, 0) / p.vs.length + 3 * p.vs.length - G.trash - (dirty ? 8 : 0);
-  if (s >= 72) { G.fame = Math.min(100, G.fame + 8); G.press = today() + 6; G.rave = true; toast(`${p.name} loved the tower! Expect bigger crowds all week`, 'big'); HOOK.event({ k: 'rave', p }); }
-  else if (s < 45) { G.fame = Math.max(0, G.fame - 6); toast(`${p.name} wasn't impressed: ${G.trash > 4 ? 'the trash was hard to miss' : dirty ? 'the hotel rooms looked neglected' : 'too much waiting around'}`, 'warn'); }
-  else toast(`${p.name} had a decent visit, and said so politely`);
+  if (s >= 72) { G.fame = Math.min(100, G.fame + 8); G.press = today() + 6; G.rave = true; toast(`${p.name} loved the tower! Expect bigger crowds all week`, 'big', { k: 'crown', big: 1 }); HOOK.event({ k: 'rave', p }); }
+  else if (s < 45) { G.fame = Math.max(0, G.fame - 6); toast(`${p.name} wasn't impressed: ${G.trash > 4 ? 'the trash was hard to miss' : dirty ? 'the hotel rooms looked neglected' : 'too much waiting around'}`, 'warn', { k: 'crown' }); }
+  else toast(`${p.name} had a decent visit, and said so politely`, '', { k: 'crown' });
 }
 
 // ---------- the last goal, after five stars ----------
 const ICON_REQS = [['People', () => reach(), 6000, 'hq'], ['Observatory', () => count('observatory'), 1, 'observatory'], ['A rave review from a VIP', () => G.rave ? 1 : 0, 1, 'theatre']];
-function checkIcon() { if (G.icon || G.stars < 5 || !ICON_REQS.every(r => r[1](G) >= r[2])) return; G.icon = true; G.rank = Math.max(1, G.rank); toast('Skyward is a skyline icon. Postcards are being printed.', 'big'); HOOK.icon(); HOOK.title(1); }
+function checkIcon() { if (G.icon || G.stars < 5 || !ICON_REQS.every(r => r[1](G) >= r[2])) return; G.icon = true; G.rank = Math.max(1, G.rank); toast('Skyward is a skyline icon. Postcards are being printed.', 'big', { k: 'crown', big: 1 }); HOOK.icon(); HOOK.title(1); }
 
 // ---------- digging ----------
 function dig(f, xs) { // the deeper, the better the finds
   if (f >= 0) return; for (const x of xs) { const k = -f * 1000 + x; if (hash(G.seed + k * 7) < .004 - f * .001 && !G.found.includes(k)) { G.found.push(k); if (!G.gift) later(3, payGift); G.gift += 1000 * Math.round(20 + hash(G.seed + k * 13) * 80 * (.6 - f * .12)); } } }
-function payGift() { if (!G.gift) return; const n = G.gift; G.gift = 0; earn(n); toast(`The diggers found something old and valuable: ${fmt(n)}`, 'big'); HOOK.event({ k: 'find' }); }
+function payGift() { if (!G.gift) return; const n = G.gift; G.gift = 0; earn(n); toast(`The diggers found something old and valuable: ${fmt(n)}`, 'big', { k: 'dig', big: 1 }); HOOK.event({ k: 'find' }); }
 
 const trashRoom = () => Math.round((1500 + 1800 * objsOf('recycle').filter(u => !shut(u)).length) * HOOK.bins()); // people whose trash gets taken care of
 
@@ -259,14 +288,14 @@ function lifeHour(h) {
   }
   if (vip && vip.dead) vip = null;
   if (h >= 11 && h <= 17 && G.stars >= 3 && d >= G.vipAt && !vip) inviteVip();
-  if (h === 18 && festive(d)) { toast('Lantern Night: the whole city is out tonight', 'big'); HOOK.event({ k: 'lanterns' }); }
+  if (h === 18 && festive(d)) { toast('Lantern Night: the whole city is out tonight', 'big', { k: 'spark' }); HOOK.event({ k: 'lanterns' }); }
   checkIcon(); HOOK.surprise(h);
 }
 function lifeDay(d, wd) {
   G.vis = Math.round(G.vis ? G.vis * .5 + G.visN * .5 : G.visN); G.visN = 0;
   const t = fameTarget(); G.fame = clamp(G.fame + (t - G.fame) * (t > G.fame ? .22 : .1), 0, 100);
   for (const u of allObjs()) if (TYPES[u.type]) {
-    if (u.seen != null || u.last) { u.last = u.seen || 0; u.seen = 0; } if (u.show) u.show.f = Math.max(.05, u.show.f * .955);
+    if (u.seen != null || u.last) { u.last = u.seen || 0; u.seen = 0; } if (!quiet && isFun(u.type)) venueDay(u); if (u.show) u.show.f = Math.max(.05, u.show.f * .955);
     if (u.type === 'ballroom') { u.party = []; if (Math.random() < .5 + G.fame / 150) u.party.push(18); if (wd >= 5 && Math.random() < .5 + G.fame / 200) u.party.push(13); u.book = u.party.length ? pick(PARTIES)() : ''; }
     if (u.broke && u.occ) u.occ = false;
   }

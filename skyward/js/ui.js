@@ -225,7 +225,7 @@ function chooseCat(id) {
   if (openCat !== 'look') showGround();
 }
 function showGround() { // the tray would cover the street, or the basement for rooms that belong there: lift the view so there is something to build on
-  const low = TYPES[tool] && TYPES[tool].maxF ? TYPES[tool].maxF - 1 : 0, lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + (cam.y - low * 3) * cam.z; if (g > lim && (low || g < innerHeight + 60)) flyTo(cam.x, cam.y - (g - lim) / cam.z, cam.z, 380);
+  const low = TYPES[tool] && TYPES[tool].maxF ? TYPES[tool].maxF - 1 : 0, lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + (cam.y - low * 3) * cam.z; if (g > lim && (low || g < innerHeight + 60)) { const z = Math.max(cam.z, (innerHeight - lim) / (low * 3 + 156)); flyTo(cam.x, low * 3 + (lim - innerHeight / 2) / z, z, 380); } // the ground is 160 deep, so from far away come a little closer
 }
 function chooseTool(t) {
   const I = toolInfo(t); if (G.stars < I.star) { reading = t; return buildTray(); }

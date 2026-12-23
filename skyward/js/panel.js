@@ -30,6 +30,7 @@ function showFrame(html) {
   const was = panelOpen(); P.innerHTML = html; P.classList.remove('hidden'); document.body.classList.add('panel-open'); if (!was) { P.classList.remove('tall'); P.style.animation = 'none'; void P.offsetWidth; P.style.animation = ''; } P.scrollTop = 0; frameMarks();
 }
 function openPanel(hero) { // the picture on top stays put while the details refresh
+  if (P.classList.contains('page')) P.classList.remove('tall'); // from a full-height page to a room: leave space to see it
   desk = ''; showFrame(`<div class="stick"><div class="grab" aria-hidden="true"></div><button class="x back" data-a="back" aria-label="Back">${icon('left')}</button><button class="x" data-a="close" aria-label="Close">${icon('x')}</button></div>${hero ? `<div class="hero" data-pic="${hero}"></div>` : ''}<div id="pBody"></div>`);
   P.classList.toggle('bare', !hero); const pic = P.querySelector('.hero'); if (pic && !sheet()) fillPic(pic); refreshPanel(true);
 }
@@ -194,7 +195,11 @@ function roomClick(d) {
   if (selPerson) { if (d.a === 'follow') { if (follow === selPerson) follow = null; else { const p = selPerson, q = View.personPos(p, 1), [sx, sy] = viewShift(), z = Math.max(cam.z, 46); if (q) flyTo(q.x - sx / z, q.y + 1.2 + sy / z, z); else showToast(`${p.name} is out right now. The view will follow when they return.`); follow = p; } } if (d.a === 'home') return selectObj(selPerson.home, true); return refreshPanel(true); }
   if (!o) return; if (d.p != null) { o.tier = +d.p; takePrice(o.type); save(); return refreshPanel(true); }
   if (d.a === 'more') { const c = CATS.find(q => q && q.tools && q.tools.includes(o.type)), ty = o.type; lastTool[c.id] = ty; openCat = ''; return chooseCat(c.id); }
-  if (d.a === 'del') return askRemove(o, () => closePanel());
+  if (d.a === 'del') {
+    const back = typeof buyOut === 'function' && buyOut(o); if (!back) return askRemove(o, () => closePanel());
+    if (back > G.money) return showToast(`The owners want ${fmt(back)} to move out`, 'bad');
+    return ask('Buy this home back?', `The owners want ${fmt(back)} to move out. This can't be undone.`, `Pay ${fmt(back)}`, () => { byHand = true; removeRoom(o.id); byHand = false; save(); updateHud(); closePanel(); });
+  }
   if (d.a === 'crew') { callEngine(); save(); updateHud(); return refreshPanel(true); }
   if (d.a === 'fix') { if (repair(o)) { Sound.play('build'); save(); updateHud(); } return refreshPanel(true); }
   if (d.a === 'show' || d.a === 'show+') { if (newShow(o, d.a === 'show+')) { Sound.play('ooh'); showToast(`${o.show.t} opens at ${objName(o)}`); save(); updateHud(); } return refreshPanel(true); }

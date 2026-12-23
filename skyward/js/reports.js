@@ -62,11 +62,11 @@ function tapPage(name) { // the buttons around the tower: a second tap puts the 
   const at = (OLD[name] || name).split('#')[0]; if (panelOpen() && askedFor === name && (deskKey() === at || desk === at)) return closePanel(); showReports(name); askedFor = name;
 }
 function openDesk(p, spot) {
-  askedFor = '';
+  askedFor = ''; const pulled = P.classList.contains('tall') && desk !== 'find';
   if (!desk && panelOpen()) stepIn(); if (desk) pageY[deskKey()] = P.scrollTop; if (desk === 'find' && p !== 'find') findText = ''; if (BUILDING()) chooseCat('look');
   desk = p; selected = 0; selPerson = null; follow = null; View.highlight = 0; const find = p === 'find';
   showFrame(`<div class="dk"><div class="grab" aria-hidden="true"></div><button class="x back" data-a="back" aria-label="Back">${icon('left')}</button>${find ? `<input class="name" id="find" placeholder="A name, a place, or a floor" aria-label="Find" autocomplete="off" autocorrect="off" enterkeyhint="search" value="${esc(findText)}">` : `<nav class="pages" role="tablist" aria-label="Pages">${PAGES.map(([k, n, i]) => `<button role="tab" data-page="${k}" class="${k === p ? 'on' : ''}" aria-selected="${k === p}">${icon(i)}<span>${n}</span></button>`).join('')}</nav>`}<button class="x" data-a="close" aria-label="Close">${icon('x')}</button></div><div id="pBody"></div>`);
-  P.classList.remove('bare'); P.classList.toggle('tall', find || P.classList.contains('tall')); drawDesk(); const el = spot && P.querySelector('#at-' + spot); P.scrollTop = el ? el.offsetTop - 62 : 0;
+  P.classList.remove('bare'); P.classList.toggle('tall', find || pulled); drawDesk(); const el = spot && P.querySelector('#at-' + spot); P.scrollTop = el ? el.offsetTop - 62 : 0;
   if (find) { const f = $('find'); f.oninput = () => { findText = f.value; drawDesk(); P.scrollTop = 0; }; f.onblur = () => setTimeout(() => scrollTo(0, 0), 60); if (!matchMedia('(pointer: coarse)').matches) f.focus({ preventScroll: true }); }
 }
 function drawDesk() {

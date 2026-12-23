@@ -30,6 +30,7 @@ function showFrame(html) {
   const was = panelOpen(); P.innerHTML = html; P.classList.remove('hidden'); document.body.classList.add('panel-open'); if (!was) { P.classList.remove('tall'); P.style.animation = 'none'; void P.offsetWidth; P.style.animation = ''; } P.scrollTop = 0; frameMarks();
 }
 function openPanel(hero) { // the picture on top stays put while the details refresh
+  if (P.classList.contains('page')) P.classList.remove('tall'); // from a full-height page to a room: leave space to see it
   desk = ''; showFrame(`<div class="stick"><div class="grab" aria-hidden="true"></div><button class="x back" data-a="back" aria-label="Back">${icon('left')}</button><button class="x" data-a="close" aria-label="Close">${icon('x')}</button></div>${hero ? `<div class="hero" data-pic="${hero}"></div>` : ''}<div id="pBody"></div>`);
   P.classList.toggle('bare', !hero); const pic = P.querySelector('.hero'); if (pic && !sheet()) fillPic(pic); refreshPanel(true);
 }

@@ -19,12 +19,12 @@ function niceTicks(lo, hi, n = 3) {
   if (hi - lo < 1e-9) hi = lo + 1; const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(m => m * p).find(v => v >= raw), out = [];
   for (let v = Math.floor(lo / st) * st; v < hi + st * .999; v += st) out.push(+v.toPrecision(12)); return out;
 }
-function chart(el, { days, series, bars, value }) { // one axis; a crosshair reads out every series for a day
+function chart(el, { days, series, bars, value, unit = 'Day ' }) { // one axis; a crosshair reads out every series for a day
   const W = Math.max(280, el.clientWidth), H = 176, L = 46, R = bars ? 8 : 66, T = 10, B = 24, n = days.length; let lo = 0, hi = 0;
   for (const s of series) for (const v of s.data) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const ticks = niceTicks(lo, hi), a = ticks[0], b = ticks[ticks.length - 1], Y = v => T + (b - v) / (b - a) * (H - T - B), step = (W - L - R) / (bars ? n : Math.max(1, n - 1)), X = i => bars ? L + (i + .5) * step : L + i * step;
   let g = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="rgba(255,255,255,${t === 0 ? .28 : .09})"/><text x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${axisFmt(t)}</text>`).join('');
-  const every = Math.max(1, Math.ceil(n / 6)); for (let i = n - 1; i >= 0; i -= every) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${i === n - 1 ? 'Day ' : ''}${days[i]}</text>`;
+  const every = Math.max(1, Math.ceil(n / 6)); for (let i = n - 1; i >= 0; i -= every) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${i === n - 1 ? unit : ''}${days[i]}</text>`;
   if (bars) {
     const bw = clamp((step - 8) / series.length - 2, 2, 22), z = Y(0);
     series.forEach((s, k) => s.data.forEach((v, i) => { const h = Math.max(0, z - Y(v)), x = X(i) + (k - series.length / 2) * (bw + 2) + 1, r = Math.min(4, bw / 2, h); if (h > .5) g += `<path d="M${x} ${z}V${z - h + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${z}z" fill="${SER[k]}"/>`; }));
@@ -36,7 +36,7 @@ function chart(el, { days, series, bars, value }) { // one axis; a crosshair rea
   const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh'); let at = n - 1;
   const show = i => {
     at = clamp(i, 0, n - 1); const x = X(at); xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible'); tip.classList.remove('hidden');
-    tip.innerHTML = `<small>Day ${days[at]}</small>` + series.map((s, k) => `<div><i class="key" style="background:${SER[k]}"></i><b>${value(s.data[at])}</b><small>${s.name}</small></div>`).join(''); const w = tip.offsetWidth / 2; tip.style.left = clamp(x, w, W - w) + 'px';
+    tip.innerHTML = `<small>${unit}${days[at]}</small>` + series.map((s, k) => `<div><i class="key" style="background:${SER[k]}"></i><b>${value(s.data[at])}</b><small>${s.name}</small></div>`).join(''); const w = tip.offsetWidth / 2; tip.style.left = clamp(x, w, W - w) + 'px';
   };
   const hide = () => { tip.classList.add('hidden'); xh.setAttribute('visibility', 'hidden'); }, from = e => { const r = svg.getBoundingClientRect(); show(Math.round(((e.clientX - r.left) / r.width * W - L) / step - (bars ? .5 : 0))); };
   svg.addEventListener('pointermove', from); svg.addEventListener('pointerdown', from); svg.addEventListener('pointerleave', hide); svg.addEventListener('focus', () => show(at)); svg.addEventListener('blur', hide);
@@ -100,6 +100,7 @@ function showReports(t = tab, keep) {
   if (tab === 'money' && D.length > 1) chart($('c2'), { days: D.map(r => r.day), bars: true, series: [{ name: 'Income', data: D.map(r => r.inc) }, { name: 'Spending', data: D.map(r => r.exp) }], value: fmt });
   if (tab === 'tower' && H.length > 1) chart($('c3'), { days, series: [{ name: 'Tenants', data: H.map(r => r[2]) }], value: v => v.toLocaleString() });
   if (tab === 'tenants') { $('find').oninput = e => { findText = e.target.value; findPeople(); }; findPeople(); }
+  if (tab === 'pilot') drawCurve();
   if (tab === 'goals') coachCheck('goals');
 }
 let foundList = [];

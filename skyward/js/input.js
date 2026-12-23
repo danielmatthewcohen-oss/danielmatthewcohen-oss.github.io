@@ -200,16 +200,21 @@ function drawOverlay(dt) {
 
 // ---------- floor map: tap or drag to jump to a level ----------
 const mini = $('mini'), mc = mini.getContext('2d'); let miniRev = -1, miniPic = null, miniKey = '';
-const MINI_COL = { office: '#6f9fd8', condo: '#e0a868', hotel: '#ab8fe0', cafe: '#e8845a', shop: '#4fc0b0', cinema: '#d8606a', parking: '#8d95a1', garden: '#62b86c', lobby: '#ecdfc2', elev: '#f4f6fa', express: '#ffd27a', stairs: '#c3cad6' };
 function drawMini() {
   const r = mini.getBoundingClientRect(); if (!r.width) return; const k = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * k), H = Math.round(r.height * k); if (mini.width !== W || mini.height !== H) { mini.width = W; mini.height = H; miniKey = ''; }
   const key = [rev, rateView, rateView ? Math.floor(performance.now() / 1500) : 0, cam.x.toFixed(1), cam.y.toFixed(1), cam.z.toFixed(2)].join(); if (key === miniKey) return; miniKey = key;
-  const pad = 7 * k, X = x => pad + x / COLS * (W - pad * 2), Y = f => H - pad - (f - MINF) / NF * (H - pad * 2), cw = (W - pad * 2) / COLS, fh = (H - pad * 2) / NF; mc.clearRect(0, 0, W, H);
-  mc.fillStyle = 'rgba(150,110,70,.35)'; mc.fillRect(pad, Y(0), W - pad * 2, H - pad - Y(0));
-  for (const o of allObjs()) { const S = SHAFTS[o.type]; mc.fillStyle = rateView && o.occ && o.ev != null ? moodCol(rating(o)) : (MINI_COL[catOf(o.type)] || '#aaa'); mc.globalAlpha = TYPES[o.type] && TYPES[o.type].cat && !o.occ ? .4 : 1; if (S) mc.fillRect(X(o.x), Y(o.top + 1), cw * 3, (o.top - o.bot + 1) * fh); else mc.fillRect(X(o.x), Y(o.f + 1), cw * o.w, Math.max(1, fh * .86)); }
-  mc.globalAlpha = 1; const a = View.toWorld(0, innerHeight), b = View.toWorld(innerWidth, 0), x0 = Math.max(2 * k, X(a.x)), x1 = Math.min(W - 2 * k, X(b.x)), y0 = Math.max(2 * k, Y(b.y / 3)), y1 = Math.min(H - 2 * k, Y(a.y / 3));
-  mc.strokeStyle = '#fff'; mc.lineWidth = 1.6 * k; mc.beginPath(); mc.roundRect(x0, y0, Math.max(4, x1 - x0), Math.max(6, y1 - y0), 3 * k); mc.stroke();
+  fitMini(); const { x: mx, w: mw, n: mn } = miniBox, pad = 7 * k, L = (W > 60 * k ? 23 : 7) * k, X = x => L + (x - mx) / mw * (W - pad - L), Y = f => H - pad - (f - MINF) / mn * (H - pad * 2), cw = (W - pad - L) / mw, fh = (H - pad * 2) / mn; mc.clearRect(0, 0, W, H);
+  mc.font = `650 ${9.5 * k}px ${FONT}`; mc.textAlign = 'right'; mc.textBaseline = 'middle'; if (L > pad) for (let f = 10; f < MINF + mn - 1; f += mn > 45 ? 20 : 10) { mc.fillStyle = 'rgba(255,255,255,.16)'; mc.fillRect(L, Y(f), W - pad - L, k); mc.fillStyle = '#cfd8e6'; mc.fillText(f, L - 4 * k, Y(f)); }
+  mc.fillStyle = '#4a3a2c'; mc.fillRect(L, Y(0), W - pad - L, H - pad - Y(0));
+  for (const o of allObjs()) { const S = SHAFTS[o.type]; mc.fillStyle = rateView && o.occ && o.ev != null ? moodCol(rating(o)) : kindCss(o.type); mc.globalAlpha = TYPES[o.type] && TYPES[o.type].cat && !o.occ ? .4 : 1; if (S) mc.fillRect(X(o.x), Y(o.top + 1), cw * 3, (o.top - o.bot + 1) * fh); else mc.fillRect(X(o.x), Y(o.f + 1), cw * o.w, Math.max(1, fh * .86)); }
+  mc.globalAlpha = 1; const a = View.toWorld(0, innerHeight), b = View.toWorld(innerWidth, 0), x0 = Math.max(L - 3 * k, X(a.x)), x1 = Math.min(W - 2 * k, X(b.x)), y0 = Math.max(2 * k, Y(b.y / 3)), y1 = Math.min(H - 2 * k, Y(a.y / 3));
+  mc.strokeStyle = '#ffd27a'; mc.lineWidth = 1.8 * k; mc.beginPath(); mc.roundRect(x0, y0, Math.max(4, x1 - x0), Math.max(6, y1 - y0), 3 * k); mc.stroke();
 }
-function miniGo(e) { const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (MINF + t * NF) * 3; const x = clamp((e.clientX - r.left - 7) / (r.width - 14), 0, 1) * COLS; if (innerWidth / cam.z < COLS * .8) cam.x += (x - cam.x) * .35; clampCam(); }
+const miniBox = { x: 0, w: COLS, n: NF, rev: -1 };
+function fitMini() { // zoom the map to what has been built, with room to grow
+  if (miniBox.rev === rev) return; miniBox.rev = rev; let a = COLS, b = 0, t = 0; for (const o of allObjs()) { a = Math.min(a, o.x); b = Math.max(b, o.x + (SHAFTS[o.type] ? 3 : o.w)); t = Math.max(t, o.top != null ? o.top : o.f); }
+  const w = clamp(b - a + 8, 34, COLS), n = clamp(t + 12 - MINF, 34, NF); Object.assign(miniBox, { w, n, x: clamp((a + b) / 2 - w / 2, 0, COLS - w) });
+}
+function miniGo(e) { fitMini(); const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (MINF + t * miniBox.n) * 3; const x = miniBox.x + clamp((e.clientX - r.left - (r.width > 60 ? 23 : 7)) / (r.width - (r.width > 60 ? 30 : 14)), 0, 1) * miniBox.w; if (innerWidth / cam.z < COLS * .8) cam.x += (x - cam.x) * .35; clampCam(); }
 mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); mini._d = true; miniGo(e); }); mini.addEventListener('pointermove', e => { if (mini._d) miniGo(e); });
 for (const n of ['pointerup', 'pointercancel']) mini.addEventListener(n, () => { mini._d = false; });

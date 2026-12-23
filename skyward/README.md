@@ -28,7 +28,9 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 
 ## Autopilot and people
 
-- **Autopilot:** the computer builds and runs the tower. It works from the lowest unfinished floor up, fitting rooms around whatever you have built, and adds a floor whenever fewer than 20% of offices and homes are empty. It uses any elevator that can do the job and builds one where none can. Past floor 29 it adds an express elevator and local elevators that start at sky lobbies on floors 30 and 60. It adds cars when queues grow, builds the café, shops, cinema, parking and Sky Garden that each star needs, and reviews prices daily. It keeps $250k in reserve. You can build alongside it, or tap the robot again to take over.
+- **Autopilot:** tap the robot and the computer builds and runs the tower. It works from the lowest unfinished floor up, fitting rooms around whatever you have built, and puts in elevators, cafés, shops and the rest as each star needs them. You can build alongside it, or tap the robot again to take over. A small drone flies to whatever it is building, and a card says what it is thinking.
+- **Strategies:** autopilot knows seven (Balanced, Homes first, Twin towers, Wide and low, Straight up, Grand hotel, Full house). Pick one under Goals → Autopilot, or let it decide.
+- **Learning:** while autopilot is on, it also builds practice towers out of sight. It makes small changes to a strategy, plays 60 days, and keeps a change only if it does better on average over three towers. Results choose which strategy it uses next. The Autopilot page shows the scores, what it has learned and the latest towers. What it learns stays on the device, and practice can be turned off there.
 - **Names:** everyone has a name, and so does every business. Tap a person to see where they live or work, what they're doing and their mood, or follow them around. Tenants keep their names across saves.
 
 ## How it works
@@ -47,12 +49,6 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 | 4★ | Population 2,200, a cinema and 2 parking garages |
 | 5★ | Population 3,500, a Sky Garden (floor 50+) and an express elevator |
 
-## Files
-
-- `index.html`, `css/style.css`: page and interface
-- `js/game.js`: the whole game (simulation, elevators, rendering, input, saves)
-- `manifest.webmanifest`, `icons/`: home-screen install
-
 ## Code
 
 No build step. Plain scripts in `js/`, loaded in this order and sharing one scope, so top-level names must be unique across files:
@@ -60,13 +56,18 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | File | Holds |
 |---|---|
 | `sim.js` | The rules: rooms, people, elevators, money, stars, autopilot, saves. Runs without a page. |
+| `pilot.js`, `start.js` | How autopilot learns: strategies, scoring, practice, and what it knows when first played. Runs without a page. |
 | `models.js` | Rooms, furniture, people, cars and trees, built from code |
 | `shaders.js`, `gl.js` | Materials, light, weather, and the renderer |
 | `audio.js` | Sound effects, city sounds and music |
 | `ui.js`, `input.js` | Top bar, build tray, camera, touch, building, minimap |
 | `panel.js`, `reports.js`, `menu.js` | Room and person details, charts and goals, menu, photo mode, first steps |
+| `brain.js` | Autopilot's memory on this device, background practice, its card and its report |
+| `practice.js` | The background worker that plays practice towers (not loaded by the page itself) |
 | `main.js` | Startup, the frame loop, and picture quality that adapts to the device |
 
 - `node test/sim.js 160 2` plays 160 days on autopilot and checks the rules. Add `a`, `b`, `c` or `d` to start from a tower built by hand.
+- To train autopilot, serve the site, open `test/train.html`, run `train(6)` in the console and leave it going. `JSON.stringify(book)` then goes into `js/start.js`. `node test/train.js` does the same without a browser.
+- Each kind of room has one color, set in `KIND` in `gl.js` and used in the tower, the build menu and the floor map. They were checked for color blindness, so test any change.
 - `test/view.html` draws one view of an old saved tower. `test/touch.js` has helpers for checking the page by touch.
 - To publish: raise the `?v=` number in `index.html`, keep the file list in the site's `sw.js` current, then push to `main`.

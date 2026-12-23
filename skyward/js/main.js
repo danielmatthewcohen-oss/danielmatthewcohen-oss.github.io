@@ -1,10 +1,9 @@
 'use strict';
 /* Start-up, the main loop, and keeping the frame rate smooth. */
-HOOK.toast = showToast;
 HOOK.money = (u, n) => { if (u.f == null) return; floater(u.x + u.w / 2, u.f * 3 + 2.6, '+' + fmt(n)); if (speed < 4) Sound.play('coin'); };
 HOOK.stars = n => { Sound.play('star'); fireworks(12); buildDock(); updateHud(); };
 HOOK.win = () => setTimeout(showWin, 1800);
-HOOK.built = o => { o._t0 = performance.now(); };
+HOOK.built = o => { o._t0 = performance.now(); if (byHand && G.auto) handsOn(); if (G.auto && !byHand) View.visit(o); };
 HOOK.removed = o => { dust(o); if (byHand) Sound.play('crash'); if (o.id === selected) closePanel(); };
 
 // ---------- picture quality ----------
@@ -31,9 +30,10 @@ function tick(now) {
   moveCam(dt, frac); if (thumbQueue.length) makeThumb();
   View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? undefined : photoHour }); if (wantShot) takeShot();
   if (!document.body.classList.contains('shoot')) drawOverlay(dt); tunePicture(dt, busy);
-  if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); }
+  if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); runPractice(); }
 }
 function afterLoad(fly) {
+  G.pilot = tidyPilot(G.pilot); if (G.auto && !G.pilot) takeOff();
   acc = 0; floats = []; sparks = []; rateView = false; openCat = tool = 'look'; View.ghost = null; ghostLabel = null; stopCam(); follow = null; buildDock(); updateHud(); const v = homeView();
   if (fly && !calm()) { Object.assign(cam, { x: v.x - 26, y: v.y + 34, z: Math.max(minZoom(), v.z * .42) }); clampCam(); flyTo(v.x, v.y, v.z, 2300); } else Object.assign(cam, v); startCoach();
 }
@@ -50,6 +50,6 @@ function boot() {
 }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); });
 cv.addEventListener('webglcontextrestored', () => { View.init(cv); applyQuality(); miniKey = ''; });
-document.addEventListener('visibilitychange', () => { if (!started) return; if (document.hidden) { if (!save()) showToast('This device is out of space, so the tower could not be saved', 'bad'); Sound.sleep(true); } else { last = performance.now(); Sound.sleep(false); } });
+document.addEventListener('visibilitychange', () => { if (!started) return; runPractice(); if (document.hidden) { if (!save()) showToast('This device is out of space, so the tower could not be saved', 'bad'); Sound.sleep(true); } else { last = performance.now(); Sound.sleep(false); } });
 window.addEventListener('pagehide', () => { if (started) save(); });
 requestAnimationFrame(tick); setTimeout(() => { try { boot(); } catch (e) { console.error(e); fail('Something went wrong while starting. Please reload the page.'); } }, 40);

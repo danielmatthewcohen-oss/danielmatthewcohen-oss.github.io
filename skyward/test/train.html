@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Skyward training</title>
+<!-- Trains autopilot with every core: open this page, call train(workers), and copy JSON.stringify(book) into js/start.js -->
+<body style="font:14px system-ui;background:#111;color:#ddd;white-space:pre"><div id="o"></div>
+<script src="../js/sim.js"></script><script src="../js/pilot.js"></script>
+<script>
+let book = tidyBook(JSON.parse(localStorage.getItem('skyward-train') || 'null')), ws = [], running = false, seed = 1e6, v = Date.now(), t0 = 0, say = [];
+const show = () => { document.getElementById('o').textContent = `${book.tries} towers, ${Math.round((Date.now() - t0) / 1000)} s\n` + SIDS.map(s => s.padEnd(8) + ' ' + book.s[s].m.toFixed(1) + ' x' + book.s[s].runs + ' better ' + book.s[s].up + ' ' + JSON.stringify(book.s[s].at)).join('\n') + '\n\n' + say.slice(0, 20).join('\n'); };
+function give(w) { if (!running) return; w.job = (w.job = null, nextJob(book, ws.reduce((a, q) => (q.job && (a[q.job.s] = (a[q.job.s] || 0) + 1), a), {}))); w.t = Date.now(); w.postMessage({ rest: 0, job: { ...w.job, id: 1, seed: seed++ } }); }
+function train(n) { running = true; t0 = Date.now(); for (let i = 0; i < n; i++) { const w = new Worker('../js/practice.js?t=' + v); w.onmessage = e => { const m = e.data; if (m.error) { say.unshift('ERROR ' + m.error); return; } if (!m.res) { w.day = m.day; return; } const up = learn(book, w.job, m.res); say.unshift(`${book.tries} ${w.job.s} ${w.job.own ? 'as is' : 'tweak'} ${m.res.score}${m.res.cut ? ' stopped' : ''} ${JSON.stringify(m.res.at)} pop ${m.res.pop} top ${m.res.top} $${(m.res.money / 1e6).toFixed(1)}M ${Math.round((Date.now() - w.t) / 1000)}s${up ? ' BETTER' : ''}`); localStorage.setItem('skyward-train', JSON.stringify(book)); show(); give(w); }; w.onerror = e => say.unshift('ERROR ' + e.message); ws.push(w); give(w); } }
+const halt = () => { running = false; for (const w of ws) w.terminate(); ws = []; };
+</script>

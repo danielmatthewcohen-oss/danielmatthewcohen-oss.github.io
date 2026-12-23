@@ -109,12 +109,13 @@ void main(){
   else if(m==24){ vec2 q=floor(uv/.42); float k=mod(q.x+q.y,2.); col=mix(vec3(.80,.76,.68),vec3(.10,.20,.17),k)*(.92+.12*nz(uv*.5).r); rough=.16; F0=.05; }
   else if(m==25){ float a=nz(uv*3.3).r, st=smoothstep(.35,.65,fract(uv.y*3.1+.1*nz(uv*.8).g)); col=mix(col*.62,col*1.05,st)*(.75+.45*a); rough=1.; F0=.01; }
   else if(m==26){ float n=nz(vec2(L.x*1.3,L.y*.9-uTime*.55)).r; float f=smoothstep(.35,.75,n*1.25-(vL.y-.32)*1.3+.12); em=mix(vec3(1.2,.16,.01),vec3(2.6,1.3,.3),f)*f*2.; col=vec3(.01); }
+  else if(m==36){ em=col*(.55+uNight*1.5); col*=.6; }
   else if(m==27){ em=col*(.15+uNight*7.); } else if(m==28){ em=col*(.1+uNight*(col.g>.3?1.5-.8*uLate:3.)); }
   else if(m==29){ float r=floor(uv.y/.14), id=h21(vec2(r,floor(uv.x/2.4+h11(r)))); col*=(.7+.4*id)*(.8+.35*nz(vec2(uv.x*.15,uv.y*2.)+id).r)*(1.-.6*line(uv.y,.14,.012)); rough=.7; }
   else if(m==22){ // distant and neighbouring buildings
     float st=fract(seed*7.31), bay=mix(1.15,2.1,fract(st*3.7)), fh=3.4; vec2 q=vec2((abs(N.x)>.6?vW.z:vW.x)/bay+seed*50.,(vW.y+3.)/fh), id=floor(q), f=fract(q), fw=fwidth(q); float far=smoothstep(.3,1.2,max(fw.x,fw.y));
     float ribbon=step(.72,st), curt=step(.42,st)*(1.-ribbon); float gw=ribbon>.5?1.05:curt>.5?.9:.52, gh=ribbon>.5?.5:curt>.5?.86:.56; vec2 a=abs(f-.5)-vec2(gw,gh)*.5; vec2 e=1.-smoothstep(-fw,fw,a); float win=mix(e.x*e.y,gw*gh,far); if(abs(N.y)>.6) win=0.;
-    vec3 R=reflect(-V,N); vec3 gl=mix(vec3(.03,.045,.06),sky(vec3(R.x,abs(R.y)+.06,R.z)),.42)*(.93+.14*h21(id)); float grp=h21(vec2(floor(id.x/4.),id.y)+floor(seed*91.)), h=h21(id+floor(seed*91.)), keep=1.-.62*uLate, lit=step(1.-(.08+.50*grp*grp)*keep*uOut,h)*uNight; vec3 warm=mix(vec3(1.,.72,.42),vec3(.78,.88,1.),step(.72,h21(id*1.7)))*(.22+.55*h21(id*2.3))*(.75+.45*f.y); lit=mix(lit,.22*keep*uOut*uNight,far);
+    vec3 R=reflect(-V,N); vec3 gl=mix(vec3(.03,.045,.06),sky(vec3(R.x,abs(R.y)+.06,R.z)),.42)*(.93+.14*h21(id)); float grp=h21(vec2(floor(id.x/4.),id.y)+floor(seed*91.)), h=h21(id+floor(seed*91.)), keep=1.-.62*uLate, lit=step(1.-(.08+.50*grp*grp)*keep*uOut,h)*uNight; vec3 warm=mix(vec3(1.,.72,.42),vec3(.78,.88,1.),step(.72,h21(id*1.7)))*(.22+.55*h21(id*2.3))*(.75+.45*f.y)*mix(.8,.42,smoothstep(-20.,-120.,vW.z)); warm=mix(warm,vec3(dot(warm,vec3(.35)))*vec3(.8,.95,1.35),.55); lit=mix(lit,.22*keep*uOut*uNight,far);
     col*=.85+.25*nz(vW.xy*.02).r; col=mix(col,vec3(0.),win); em=win*mix(gl,warm,lit); col*=1.-.25*step(abs(f.y-.5),.5)*line(vW.y,fh*4.,.4); rough=.7; }
   else if(m==30){ // the ground behind the cut
     float z=vW.z,x=vW.x; float a=nz(vW.xz*.31).r,b=nz(vW.xz*1.9).g; rough=.85;
@@ -128,14 +129,14 @@ void main(){
     float d=-vW.y, w=nz(vec2(vW.x*.013,.2)).r*3.+nz(vec2(vW.x*.05,.6)).g; vec2 g1=vec2(vW.x*.8+vW.y*.6,vW.y*.8-vW.x*.6), g2=vec2(vW.x*.32-vW.y*.95,vW.y*.32+vW.x*.95); float a=nz(g1*.037).r*.55+nz(g2*.083).g*.45,b=nz(g2*.41).g*.5+nz(g1*.73).a*.5,c=nz(vW.xy*.031).b;
     col=mix(vec3(.105,.062,.036),vec3(.20,.125,.07),smoothstep(.6,2.,d+w*.3)); col=mix(col,vec3(.26,.175,.11),smoothstep(5.,6.5,d+w)); col=mix(col,vec3(.17,.155,.145),smoothstep(12.5,14.,d+w)); col=mix(col,vec3(.115,.115,.125),smoothstep(19.,20.5,d+w));
     col*=.62+.5*a+.35*b; float pb=smoothstep(.70,.76,nz(vW.xy*vec2(.21,.33)+3.1).r)*smoothstep(.35,.55,nz(vW.xy*.023).a); col=mix(col,vec3(.27,.235,.20)*(.55+.6*b),pb*smoothstep(1.,3.,d)*.7); float cr=smoothstep(.02,.0,abs(c-.5))*smoothstep(12.,15.,d); col*=1.-.4*cr;
-    if(d<.32+.1*b) col=mix(vec3(.1,.19,.045),vec3(.8,.84,.9),uSnow)*(.6+.6*b); col*=.55; ao=mix(1.,.45,smoothstep(0.,22.,d)); rough=1.; F0=.0; }
+    if(d<.32+.1*b) col=mix(vec3(.1,.19,.045),vec3(.8,.84,.9),uSnow)*(.6+.6*b); col*=.55; ao=mix(1.,.45,smoothstep(0.,22.,d)); em=col*vec3(.10,.12,.17)*uNight*ao*1.6; rough=1.; F0=.0; }
   else if(m==32){ // the river
     vec2 q=vW.xz*vec2(.035,.02); vec3 a=nz(q+vec2(uTime*.006,uTime*.004)).rgb+nz(q*3.1-vec2(uTime*.011,-uTime*.007)).gbr-1.; float dist=length(uEye-vW); float k=.16/(1.+dist*.002); N=normalize(vec3(a.x*k,1.,a.y*k)); vec3 R=reflect(-V,N); R.y=abs(R.y)+.01; vec3 s=sky(R);
     float el=R.y/max(length(R.xz),.05), hx=vW.x+R.x/max(-R.z,.05)*220.; float bh=(.10+.34*nz(vec2(floor(hx/26.)*.137,.4)).r); float city=smoothstep(bh+.03,bh-.03,el); float sk=nz(vec2(vW.x*.013+a.x*.02,.37)).g*nz(vec2(vW.x*.047+a.x*.03,.81)).r; float rip=.45+.75*nz(vec2(vW.x*.05,vW.z*.11-uTime*.02)).b; vec3 lights=mix(vec3(1.,.70,.38),vec3(.75,.85,1.),step(.62,nz(vec2(vW.x*.007,.1)).b))*uNight*uOut*(.02+.62*sk*sk*rip); vec3 cc=uFogC*.55+lights; s=mix(s,cc,city*.8);
     float fr=.03+.97*pow(1.-max(dot(N,V),0.),5.); em=mix(vec3(.012,.035,.045)*(.25+dot(uSkyZ,vec3(.6))),s,clamp(fr*1.1,0.,1.)); float gl=pow(max(dot(reflect(-V,N),uSunV),0.),180.); em+=uSunG*gl*2.; col=vec3(0.); F0=0.; rough=1.; }
   else if(m==33){ // the tower's glass skin, seen from far away
     vec3 R=reflect(-V,N); float fr=.05+.9*pow(1.-abs(dot(N,V)),4.); vec3 s=sky(vec3(R.x,abs(R.y)*.7+.05,-abs(R.z)));
-    float mu=max(line(vW.x,2.,.07),line(vW.y,3.,.12)); o=vec4(mix(s*1.05,vec3(.05,.06,.07)*(dot(uSkyH,vec3(.4))+.05),mu)*uExp,(mix(.10,.55,mu)+fr*.3)*uFar); return; }
+    float mu=max(line(vW.x,2.,.07),line(vW.y,3.,.12)); o=vec4(mix(s*1.05,vec3(.05,.06,.07)*(dot(uSkyH,vec3(.4))+.05),mu)*uExp,(mix(.03,.26,mu)+fr*.14)*uFar); return; }
   // --- light ---
   float ndv=max(dot(N,V),.02), lum=0.; vec3 R=reflect(-V,N), li=vec3(0.), sp=vec3(0.);
   float a2=max(rough*rough,.02); a2*=a2;
@@ -149,7 +150,7 @@ void main(){
     { vec3 D=vec3((ci+.5)*sx,2.6,-.58)-P; float d2=dot(D,D); D/=sqrt(d2); li+=lc*max(dot(N,D)*.9+.1,0.)*.6/(1.+d2*.5); }
     li+=lc*.34*ao; // bounce
     vec3 am=uSkyZ*.55+uSkyH*.75; am=mix(vec3(dot(am,vec3(.3,.5,.2)))*vec3(1.05,1.,.94),am,.4)*1.42; float open=clamp(1.+P.z/10.5,0.3,1.); li+=am*open*(.52+.48*N.z+.12*N.y)*ao*ou; if(uWin>.5) li+=am*.35*ao*(1.-open*.6)*(.7-.5*N.z)*ou;
-    li+=vec3(.012,.014,.02)*ao;
+    li+=(vec3(.012,.014,.02)+vec3(.030,.042,.075)*uNight)*ao;
     // what a polished surface sees: windows, ceiling lights, the open front
     if(rough<.6){ vec3 e=(lc*.16+am*.10*ou); if(R.z<-.02&&uWin>.5){ float t=(-5.2-P.z)/R.z, hy=P.y+R.y*t; e=mix(e,(uSkyH*.9+uSkyZ*.2)*ou,smoothstep(.5,.8,hy)*smoothstep(2.55,2.3,hy)*.8); } if(R.z>.02) e+=uSkyH*.45*ou*smoothstep(0.,.7,R.z)*smoothstep(-.2,.3,R.y); if(R.y>.03){ float t=(2.7-P.y)/R.y; vec3 h=P+R*t; float dx=abs(mod(h.x,sx)-sx*.5), dz=abs(h.z+2.7); e+=lc*2.2*smoothstep(.75,.45,dx)*smoothstep(.5,.2,dz)*step(h.z,0.)*step(-5.2,h.z); }
       sp+=e*(1.-rough)*1.3*ao; }
@@ -165,7 +166,7 @@ void main(){
   vec3 c=col*(1.-metal*.85)*li+sp*sc*(metal>.5?1.4:1.)+em;
   if(m==6){ vec3 s=sky(vec3(R.x,abs(R.y),abs(R.z))); float f2=.04+.5*pow(1.-ndv,4.); c=s*f2*.6*uOut+uLampC*on*.03; alpha=.08+f2*.5; }
   else if(uGlass>.5&&uGhost.a==0.){ float f2=.05+.6*pow(1.-ndv,4.); c=mix(c*.35,sp*1.5+uLampC*on*.05,.6); alpha=.10+f2*.5; }
-  if(ext){ float fz=max(0.,-vW.z-22.)+max(0.,abs(vW.x-60.)-90.)*.35; float fg=1.-exp(-fz*mix(.0011,.0032,uCloud)); if(m!=31) c=mix(c,uFogC,fg*.92); }
+  if(ext){ float fz=max(0.,-vW.z-22.)+max(0.,abs(vW.x-60.)-90.)*.35; float fg=1.-exp(-fz*mix(m==22?.0026:.0011,.0040,uCloud)); if(m==22) fg=max(fg,smoothstep(-20.,-125.,vW.z)*mix(.42,.30,uNight)); if(m!=31) c=mix(c,uFogC,fg*.92); }
   if(vOv.a>.004) c=mix(c,vOv.rgb*vOv.rgb*(.22+dot(c,vec3(.6))),vOv.a);
   if(uGhost.a>0.){ float sc2=.72+.28*sin(vW.y*26.-uTime*5.); c=mix(c,uGhost.rgb*(.35+dot(c,vec3(.45))),.62)+uGhost.rgb*.1*sc2; alpha=uGhost.a*(.75+.25*sc2); }
   if(uProbe.x>0.) { o=vec4(sqrt(clamp(c*uProbe.y,0.,1.)),alpha<1.?0.:1.); return; }
@@ -199,9 +200,13 @@ const FS_RAIN = GLSL_HEAD + `in float vA; in vec2 vQ; uniform float uSnow, uExp;
 // far-zoom room pictures: two baked images per room (daylight only, lamps only), mixed live
 const VS_CARD = GLSL_HEAD + `layout(location=0) in vec4 aR; layout(location=1) in vec4 aU; layout(location=2) in vec4 aK; layout(location=3) in vec4 aO; uniform mat4 uVP; out vec2 vUv; out vec2 vP; flat out vec4 vK, vO;
 void main(){ vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1); vUv=mix(aU.xy,aU.zw,q); vP=q; vK=aK; vO=aO; gl_Position=uVP*vec4(aR.x+aR.z*q.x,aR.y+aR.w*q.y,-.02,1.); }`;
-const FS_CARD = GLSL_HEAD + `in vec2 vUv, vP; flat in vec4 vK, vO; uniform sampler2D uDay, uLit; uniform vec3 uAmb, uSunC, uSun; uniform float uExp; out vec4 o;
+const FS_CARD = GLSL_HEAD + `in vec2 vUv, vP; flat in vec4 vK, vO; uniform sampler2D uDay, uLit; uniform vec3 uAmb, uSunC, uSun, uFill; uniform float uExp; out vec4 o;
 void main(){ vec4 a=texture(uDay,vUv), b=texture(uLit,vUv); if(a.a<.02&&b.a<.02) discard; vec3 lamp=mix(vec3(1.,.95,.88),vec3(1.,.80,.56),vK.y); a.rgb*=a.rgb*2.; b.rgb*=b.rgb*4.; float s=uSun.z>.02?smoothstep(uSun.y/uSun.z*.35+.12,0.,vP.y)*max(uSun.y,.1):0.;
-  vec3 c=a.rgb*uAmb+b.rgb*lamp*vK.x+a.rgb*uSunC*s*.32; if(vO.a>.004) c=mix(c,vO.rgb*vO.rgb*(.22+dot(c,vec3(.6))),vO.a); float al=max(a.a,b.a); o=vec4(c*uExp,al); }`;
+  vec3 c=a.rgb*(uAmb+uFill)+b.rgb*lamp*vK.x+a.rgb*uSunC*s*.32; if(vO.a>.004) c=mix(c,vO.rgb*vO.rgb*(.22+dot(c,vec3(.6))),vO.a); float al=max(a.a,b.a); o=vec4(c*uExp,al); }`;
+
+// flat shapes of light in the scene: the neon name on the roof, searchlights, the drone's beam
+const VS_GLOW = GLSL_HEAD + `uniform mat4 uVP; uniform vec3 uO, uU, uV; uniform vec2 uT; out vec2 vQ, vE; void main(){ vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1); vQ=q; vE=vec2(q.x-.5,1.)*mix(uT.x,uT.y,q.y); gl_Position=uVP*vec4(uO+uU*(q.x-.5)*mix(uT.x,uT.y,q.y)+uV*q.y,1.); }`;
+const FS_GLOW = GLSL_HEAD + `in vec2 vQ, vE; uniform sampler2D uTx; uniform float uText, uFade; uniform vec3 uCol; out vec4 o; void main(){ float a; if(uText>.5) a=texture(uTx,vec2(vQ.x,1.-vQ.y)).a; else { float e=max(0.,1.-2.*abs(vE.x/vE.y)); a=e*e*pow(clamp(1.-vQ.y,0.,1.),uFade); } o=vec4(uCol,a); }`;
 
 const FS_DOWN = GLSL_HEAD + `in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; out vec4 o;
 vec3 g(vec2 d){ vec3 c=texture(uT,vUv+d*uPx).rgb; c=min(c,vec3(20.)); if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.85,2.2,l); } return c; }

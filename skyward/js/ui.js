@@ -46,13 +46,17 @@ const ICON = {
   tag: '<path d="M4 4.5h7.5l8.5 8.5-7.5 7.5L4 12z"/><path d="M8 8.5v.01"/>',
   save: '<path d="M12 4v10.5M7.5 10.5l4.5 4.5 4.5-4.5M4.5 19.5h15"/>', load: '<path d="M12 15V4.5M7.5 9 12 4.5 16.5 9M4.5 19.5h15"/>',
   stairs: '<path d="M3.5 19.5h4.3v-4.3h4.3V11h4.3V6.7h4.1"/>',
+  tower: '<path d="M7 20V4.5h7V20M14 10h4.5v10M3.5 20h17M10 8h1M10 11.5h1M10 15h1"/>',
+  twins: '<path d="M4.5 20V6h5.5v14M14 20V3.8h5.5V20M10 12h4M2.8 20h18.4"/>',
+  bed: '<path d="M3.5 19V6.5M3.5 16h17M20.5 19v-5.5a3 3 0 0 0-3-3H10V16"/><circle cx="6.8" cy="12" r="1.7"/>',
+  users: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.4 2.6-5.2 5.5-5.2s5.1 1.8 5.5 5.2M15.5 5.7a3 3 0 0 1 0 5.6M17.2 14.2c1.9.7 3 2.3 3.3 4.8"/>',
   bolt: '<path d="M13 3 5.5 13.5H11L10 21l8.5-11.5h-6z"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
 
 // ---------- settings kept on this device ----------
 const PKEY = 'skyward-prefs';
-const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
+const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) {} };
 const calm = () => prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -90,7 +94,7 @@ function updateHud() {
   setHTML($('sPop'), `${icon('people')}<span><b>${G.pop.toLocaleString()}</b><small>tenants</small></span>`);
   const m = averageMood(); setHTML($('sMood'), `${icon('smile')}<span><b>${m ? Math.round(m) + '%' : '–'}</b><small>${m ? moodWord(m) : 'no tenants'}</small></span>`);
   [...$('speeds').children].forEach((b, i) => { const on = i === speed; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
-  $('bAuto').classList.toggle('on', !!G.auto); $('bView').classList.toggle('on', rateView); $('bUndo').disabled = !undoStack.length; $('rateKey').classList.toggle('hidden', !rateView);
+  document.body.classList.toggle('rating', rateView); $('bAuto').classList.toggle('on', !!G.auto); $('bView').classList.toggle('on', rateView); $('bUndo').disabled = !undoStack.length; $('rateKey').classList.toggle('hidden', !rateView);
   // prices turn red when there isn't enough money
   for (const c of document.querySelectorAll('.card[data-t]')) c.classList.toggle('poor', G.money < toolCost(c.dataset.t));
 }
@@ -108,9 +112,9 @@ function buildHud() {
 }
 function toggleAuto() {
   Sound.play('tap'); G.auto = !G.auto;
-  if (G.auto) { showToast('Autopilot is on. It builds, prices and runs the tower for you.', 'auto'); if (speed < 2) setSpeed(2); autopilot((G.tick % TPD) / TPH | 0); }
-  else showToast('Autopilot is off. The tower is yours again.', 'auto');
-  save(); updateHud();
+  if (G.auto) { takeOff(); if (!prefs.think) showToast('Autopilot is on. It builds, prices and runs the tower for you.', 'auto'); if (speed < 2) setSpeed(2); autopilot((G.tick % TPD) / TPH | 0); }
+  else { handsOn(); showToast('Autopilot is off. The tower is yours again.', 'auto'); }
+  save(); updateHud(); drawBrain();
 }
 function doUndo() { if (undoLast()) { Sound.play('undo'); save(); refreshPanel(); } updateHud(); }
 
@@ -134,6 +138,7 @@ const EXTRA = {
 const toolInfo = t => EXTRA[t] || TYPES[t];
 const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' ? STAIR_COST : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
 const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' ? fmt(STAIR_COST) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
+const KIND_UI = { floors: '#e3c070', travel: '#f4f6fa', office: '#5b9ef0', condo: '#ee9a45', hotel: '#ea78b4', fun: '#3cc3a4', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
 let tool = 'look', openCat = 'look'; const lastTool = {};
 const BUILDING = () => tool !== 'look';
 
@@ -153,7 +158,7 @@ function fillPic(el) { // copies the shared picture into a card or panel
 }
 
 function buildDock() {
-  $('cats').innerHTML = CATS.map(c => c ? `<button data-c="${c.id}" class="${c.id === 'demolish' ? 'del ' : ''}${openCat === c.id ? 'on' : ''}" aria-pressed="${openCat === c.id}">${icon(c.icon)}${c.name}</button>` : '<div class="sep"></div>').join('');
+  $('cats').innerHTML = CATS.map(c => c ? `<button data-c="${c.id}"${KIND_UI[c.id] ? ` style="--k:${KIND_UI[c.id]}"` : ''} class="${c.id === 'demolish' ? 'del ' : ''}${openCat === c.id ? 'on' : ''}" aria-pressed="${openCat === c.id}">${icon(c.icon)}${c.name}</button>` : '<div class="sep"></div>').join('');
   buildTray(); document.body.classList.toggle('building', openCat !== 'look'); moreCats();
 }
 function buildTray() {
@@ -163,7 +168,7 @@ function buildTray() {
   const info = toolInfo(tool);
   T.innerHTML = `<div class="cards">` + c.tools.map(t => {
     const I = toolInfo(t), lock = G.stars < I.star;
-    return `<button class="card${tool === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${tool === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
+    return `<button style="--k:${kindCss(t === 'floor' ? 'lobby' : t)}" class="card${tool === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${tool === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
   }).join('') + `</div>` + (info && c.tools.includes(tool) ? `<div class="about"><p>${info.desc}${TYPES[tool] && tool !== 'lobby' ? ' <b>Drag to fill a block.</b>' : ''}</p>${priced(tool) ? `<div class="seg" role="group" aria-label="Starting price">${priceSeg(tool, defTier(tool), 'data-d')}</div>` : ''}</div>` : '');
   T.classList.remove('hidden'); T.dataset.c = openCat;
   T.querySelectorAll('[data-pic]').forEach(el => { if (el.dataset.pic !== 'floor') fillPic(el); });

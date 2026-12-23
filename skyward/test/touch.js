@@ -13,8 +13,8 @@ window.T = {
   // anything on screen that spills over an edge, is too small to tap, or sits on top of something else
   fits() {
     const out = [], vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && +s.opacity > .1 ? r : null; };
-    for (const id of ['bGoals', 'stats', 'speeds', 'acts', 'cats', 'tray', 'mini', 'panel', 'coach', 'modalBox', 'askBox', 'rateKey']) { const e = document.getElementById(id), r = e && vis(e); if (r && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`${id} off screen ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`); }
-    const top = ['bGoals', 'stats', 'speeds', 'acts', 'dock', 'mini', 'panel', 'coach'].map(id => [id, document.getElementById(id)]).map(([id, e]) => [id, e && vis(e)]).filter(q => q[1]);
+    for (const id of ['bGoals', 'stats', 'speeds', 'acts', 'cats', 'tray', 'mini', 'panel', 'coach', 'brain', 'modalBox', 'askBox', 'rateKey']) { const e = document.getElementById(id), r = e && vis(e); if (r && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`${id} off screen ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`); }
+    const top = ['bGoals', 'stats', 'speeds', 'acts', 'dock', 'mini', 'panel', 'coach', 'brain', 'rateKey'].map(id => [id, document.getElementById(id)]).map(([id, e]) => [id, e && vis(e)]).filter(q => q[1]);
     for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) { const [a, A] = top[i], [b, B] = top[j], w = Math.min(A.right, B.right) - Math.max(A.left, B.left), h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (w > 2 && h > 2) out.push(`${a} over ${b} by ${Math.round(w)}x${Math.round(h)}`); }
     for (const b of document.querySelectorAll('button')) { const r = vis(b); if (r && r.top >= 0 && r.bottom <= innerHeight && (r.height < 32 || r.width < 32)) out.push(`small button "${(b.innerText || b.getAttribute('aria-label') || '').slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`); }
     return out;

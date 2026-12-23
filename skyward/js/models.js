@@ -5,7 +5,7 @@
    People walk the strip in front (z > -1.15), so furniture stays behind it. */
 
 const RH = 2.72, RD = 5.2, HALL = 1.15; // room height, depth, front walkway
-const M = { PAINT: 0, WOOD: 1, CARPET: 2, TILE: 3, STONE: 4, METAL: 5, WINDOW: 6, LAMP: 7, SCREEN: 8, FABRIC: 9, LEAF: 10, CONCRETE: 11, MOVIE: 12, ART: 13, GLOSS: 14, BRICK: 15, BOOKS: 16, GRASS: 17, WATER: 18, NEON: 19, SLATS: 20, ASPHALT: 21, FACADE: 22, CARPAINT: 23, CHECKER: 24, RUG: 25, FLAME: 26, HEAD: 27, TAIL: 28, DECK: 29, LEAVES: 35 };
+const M = { PAINT: 0, WOOD: 1, CARPET: 2, TILE: 3, STONE: 4, METAL: 5, WINDOW: 6, LAMP: 7, SCREEN: 8, FABRIC: 9, LEAF: 10, CONCRETE: 11, MOVIE: 12, ART: 13, GLOSS: 14, BRICK: 15, BOOKS: 16, GRASS: 17, WATER: 18, NEON: 19, SLATS: 20, ASPHALT: 21, FACADE: 22, CARPAINT: 23, CHECKER: 24, RUG: 25, FLAME: 26, HEAD: 27, TAIL: 28, DECK: 29, LEAVES: 35, EDGE: 36 };
 
 // ---------- geometry builder ----------
 class Builder {
@@ -384,6 +384,7 @@ const PROPS = {
   deck(b) { b.box(0, 0, 0, 1, 1, 1, 0xffffff, M.DECK, { t: 1 }); },
   metal(b) { b.box(0, 0, 0, 1, 1, 1, 0xffffff, M.METAL, { t: 1 }); },
   strip(b) { b.box(0, 0, 0, 1, 1, 1, 0xffd9a0, M.TAIL, { noShade: true }); },
+  edge(b) { b.box(0, 0, 0, 1, 1, 1, 0xffffff, M.EDGE, { t: 1, noShade: true }); },
   glow(b) { b.box(0, 0, 0, 1, 1, 1, 0xffffff, M.NEON, { t: 1 }); },
   pane(b) { b.box(0, 0, 0, 1, 1, 1, 0xdfeef4, 0, { glass: true }); },
   column(b) { b.box(-.22, 0, -.22, .22, RH, .22, 0xb1ada5, M.CONCRETE, { r: .03 }); },
@@ -418,6 +419,9 @@ const PROPS = {
   suv(b, hi) { carBody(b, hi, [[-2.32, .84], [-2.2, 1.12], [-1.75, 1.48], [-.9, 1.66], [.1, 1.64], [.75, 1.44], [1.3, 1.10], [1.85, .98], [2.25, .80], [2.36, .62]], .97, 1.0); },
   van(b, hi) { b.box(-2.7, .45, -1, 2.3, 2.5, 1, 0xf4f4f2, M.GLOSS, { r: .08 }); b.box(2.2, .45, -.98, 3.1, 1.5, .98, 0xf4f4f2, M.CARPAINT, { r: .12 }); b.box(1.6, 1.45, -.97, 2.75, 2.3, .97, 0x1d2730, M.GLOSS, { r: .12 }); b.box(-2.3, 1.1, -1.01, 1.1, 1.7, 1.01, 0xffffff, M.CARPAINT, { t: 1 }); wheels(b, 2.05, -1.75, .98, .42); lights(b, 3.08, -2.7, .85, .8); },
   bus(b) { b.box(-5.6, .4, -1.25, 5.6, 3, 1.25, 0xffffff, M.CARPAINT, { r: .15, t: 1 }); b.box(-5.3, 1.35, -1.27, 5.3, 2.5, 1.27, 0x222c35, M.GLOSS); b.box(5.55, 1.1, -1.1, 5.64, 2.6, 1.1, 0x222c35, M.GLOSS); for (let i = -4; i <= 4; i++) b.box(i * 1.15 - .05, 1.35, -1.29, i * 1.15 + .05, 2.5, 1.29, 0xffffff, M.CARPAINT, { t: 1, noShade: true }); wheels(b, 3.6, -3.4, 1.22, .5); lights(b, 5.62, -5.62, .9, 1); },
+  drone(b) { b.box(-.46, -.16, -.32, .46, .18, .32, 0xffb52e, M.GLOSS, { r: .13 }); b.box(-.47, -.03, -.33, .47, .04, .33, 0x1d232c, M.GLOSS); b.box(-.3, -.2, -.2, .3, -.12, .2, 0x2a3038, M.METAL, { r: .03 }); b.box(-.2, -.06, .28, .2, .07, .33, 0x4ce1c8, M.EDGE, { t: 1, noShade: true });
+    for (const i of [-1, 1]) for (const k of [-1, 1]) { b.rod(i * .3, .05, k * .2, i * .86, .16, k * .56, .035, 0x39424f); b.cyl(i * .86, k * .56, .12, .26, .07, .07, 0x2a3038, M.METAL, { seg: 10 }); b.cyl(i * .86, k * .56, .27, .285, .38, .38, 0x39424f, M.GLOSS, { seg: 20, noShade: true }); }
+    b.rod(-.12, -.2, 0, -.12, -.5, 0, .018, 0x39424f); b.rod(.12, -.2, 0, .12, -.5, 0, .018, 0x39424f); },
   boat(b) { b.box(-9, 0, -2.2, 9, 1.6, 2.2, 0xf4f4f2, M.GLOSS, { r: .6 }); b.box(-7, 1.6, -1.8, 6, 3.4, 1.8, 0xffffff, M.GLOSS, { r: .15 }); b.box(-6.8, 2, -1.85, 5.8, 3, 1.85, 0x6a4a26, M.HEAD); b.box(-4, 3.4, -1.5, 4, 4.8, 1.5, 0xffffff, M.GLOSS, { r: .12 }); b.box(-3.8, 3.7, -1.55, 3.8, 4.4, 1.55, 0x6a4a26, M.HEAD); b.box(-9, .3, -2.22, 9, .6, 2.22, 0x2a5fa0, M.GLOSS); b.cyl(-2, 0, 4.8, 6.2, .5, .45, 0x2a5fa0, M.GLOSS, { seg: 12 }); },
 };
 function wheels(b, xf, xr, z, r) { for (const x of [xf, xr]) for (const s of [-1, 1]) { b.rod(x, r, s * (z - .2), x, r, s * (z + .01), r, 0x17181a, M.FABRIC, 14); b.rod(x, r, s * z, x, r, s * (z + .03), r * .62, 0xb9bec4, M.METAL, 10); } }

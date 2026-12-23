@@ -206,7 +206,7 @@
   S.seasonStart = function (y) { var d = new Date(Date.UTC(y, 7, 17)); while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() + 1); return [y, d.getUTCMonth() + 1, d.getUTCDate()]; };
   var INTL = [5, 6, 12, 31], CLW = [2, 7, 8, 10, 13, 15, 21, 22], KOW = [[25, 26], [28, 29], [32, 33], [35, 36]], FINAL_DAY = 288;
   // Leagues leave room for their own cup rounds (see CUP below). skip = weekends off, mid = midweek league rounds.
-  var CAL = { ESP: { skip: [18, 35], mid: [4, 9, 17] }, ITA: { skip: [18], mid: [9, 19] }, GER: { skip: [0, 18, 19, 40], mid: [23] }, FRA: { skip: [18, 20, 39], mid: [] }, second: { skip: [19], mid: [] } };
+  var CAL = { ESP: { skip: [18, 35], mid: [4, 9, 17] }, ITA: { skip: [18], mid: [9, 19] }, GER: { skip: [0, 18, 19, 40], mid: [23] }, FRA: { skip: [18, 20, 39], mid: [] }, second: { skip: [19], mid: [] }, GER2: { skip: [19, 40], mid: [23] } };
   // The three European competitions. The Champions League plays on Tuesdays and Wednesdays, the other two on Thursdays.
   // stat = suffix of the player stat bucket, base and sid = where knockout match and tie ids start, bonus = ranking points per round reached.
   var EU = {
@@ -292,7 +292,7 @@
       var ids = clubs(1, c).map(function (t) { return t.id; }), rr = roundRobin(ids);
       place(rr, roundDays(CAL[c] || CAL.ESP, rr.length), CC[c].league, c);
       var id2 = clubs(2, c).map(function (t) { return t.id; }), r2 = roundRobin(id2).concat(roundRobin(id2));
-      place(r2, roundDays(CAL.second, r2.length), CC[c].second, c);
+      place(r2, roundDays(CAL[c + '2'] || CAL.second, r2.length), CC[c].second, c);
     });
     // League phases: every opponent is different and home and away matches are even
     ECS.forEach(function (id) {

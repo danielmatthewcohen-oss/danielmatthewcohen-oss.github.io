@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v13';
+const CACHE = 'games-v14';
 const PRECACHE = [
   "./",
   "chess/",

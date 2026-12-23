@@ -656,14 +656,14 @@ const View = (() => {
     scene(tg, cam, W, H, { shadow, rate: opt.rate }); post(tg, cvs.width, cvs.height, 0);
   }
   // a small product shot of a room or part, for the build menu
-  function thumb(kind, name, w, cw, ch) {
-    const keep = [...batches.values()].map(b => [b, b.n]), kc = { ...cam }, ke = { ...env }, kh = highlight, kg = ghost; for (const b of batches.values()) b.n = 0; highlight = 0; ghost = null; cards.n = 0;
-    setEnv(0, 99, { hour: 10.5, weather: false }); const t = makeTarget(cw * 2, ch * 2, Q.msaa), tn = (TINTS[name] || TINTS.office)[1], used = [];
+  function thumb(kind, name, w, cw, ch) { // drawn on the screen's own canvas, so never wider than a small phone
+    const k2 = Math.min(2, cvs.width / cw, cvs.height / ch), W2 = Math.floor(cw * k2), H2 = Math.floor(ch * k2), keep = [...batches.values()].map(b => [b, b.n]), kc = { ...cam }, ke = { ...env }, kh = highlight, kg = ghost; for (const b of batches.values()) b.n = 0; highlight = 0; ghost = null; cards.n = 0;
+    setEnv(0, 99, { hour: 10.5, weather: false }); const t = makeTarget(W2, H2, Q.msaa), tn = (TINTS[name] || TINTS.office)[1], used = [];
     const put = (key, m, o, ...a) => { const b = new Batch(m, o); b.add(...a); b.send(); batches.set('thumb' + key, b); used.push('thumb' + key); };
     put('0', kind === 'room' ? roomM(name, w, true, true) : propM(name), { mode: 1, roomW: kind === 'room' ? w : 3, win: 1, warm: WARM[name] == null ? .5 : WARM[name] }, 0, 0, 0, 0, 1, 1, 1, .33, rgba(tn[0], .9), rgba(tn[1], 0));
     if (name === 'door') { put('1', propM('car'), { mode: 1, warm: .7 }, 0, .02, 0, 0, 1, 1, 1, .4, rgba(0xffffff, 1)); put('2', propM('shaftBack'), { mode: 1 }, 0, 0, -5.2, 0, 3, 2.8, 1, .3, rgba(0xffffff, .3)); }
-    Object.assign(cam, { x: w / 2, y: 1.36, z: cw / w }); scene(t, cam, cw, ch, { noRain: true }); post(t, cw * 2, ch * 2, 0);
-    const out = document.createElement('canvas'); out.width = cw * 2; out.height = ch * 2; out.getContext('2d').drawImage(cvs, 0, cvs.height - ch * 2, cw * 2, ch * 2, 0, 0, cw * 2, ch * 2);
+    Object.assign(cam, { x: w / 2, y: 1.36, z: cw / w }); scene(t, cam, cw, ch, { noRain: true }); post(t, W2, H2, 0);
+    const out = document.createElement('canvas'); out.width = W2; out.height = H2; out.getContext('2d').drawImage(cvs, 0, cvs.height - H2, W2, H2, 0, 0, W2, H2);
     freeTarget(t); for (const k of used) { const b = batches.get(k); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vs); if (b.vg) gl.deleteVertexArray(b.vg); batches.delete(k); }
     for (const [q, n] of keep) { q.n = n; q.dirty = true; } Object.assign(cam, kc); Object.assign(env, ke); highlight = kh; ghost = kg; return out;
   }

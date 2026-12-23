@@ -56,7 +56,7 @@ function roomWhy(o) { // what is costing this room its happiness, the biggest fi
     else if (legs > 2) add('wait', lost, `It takes ${legs} elevators to get here, and every change means another wait`, { label: 'Build an Express Elevator', do: 'tool', type: 'express', id: o.id });
     else if (o.tw > 12 || o.ev < 70) add('wait', lost, o.tw > 6 ? `People spend about ${waitWord(o.tw)} waiting or on the stairs` : 'Trips were slow over the last day or two');
   }
-  const r = RATE_ADJ[o.tier || 0]; if (r < 0) add('price', -r, 'A High price makes people pickier', cheaper(o));
+  const r = RATE_ADJ[o.tier || 0]; const sold = T.cat === 'condo' && o.occ; if (r < 0) add('price', -r, sold ? 'They paid a High price, so they expect more' : 'A High price makes people pickier', sold ? null : cheaper(o));
   const n = noisePenalty(o); if (n) { const q = noisyOne(o); add('noise', n, q ? `${nameOf(q)} is loud` : 'The neighbors are loud', null, q && q.id); }
   if (o.pests) add('pests', 30, 'Pests, because it was not cleaned in time', { label: 'Build Housekeeping', do: 'tool', type: 'clean' });
   if (G.trash) add('trash', G.trash, trashRoom() >= reach() ? 'Trash is piled up, and is being cleared' : 'Trash is piling up in the tower', trashRoom() >= reach() ? null : { label: 'Build a Recycling Center', do: 'tool', type: 'recycle' });
@@ -81,7 +81,7 @@ function troubles() { // up to eight things worth looking at, the worst first; r
   // unhappy tenants, grouped by what bothers them most
   const by = {}; for (const o of rooms) {
     if (o.ev == null || !o.occ || !['office', 'condo'].includes(catOf(o.type)) || strandedNow(o)) continue; const r = rating(o); if (!o.strikes && r >= Math.min(45, leavesAt(o))) continue;
-    const W = roomWhy(o), w = W.find(q => q.fix) || W[0]; if (!w) continue; const better = r >= leavesAt(o) || (W[0].k === 'wait' && o.tb), k = better ? 'better' : w.k + (w.k === 'wait' ? w.id || '' : '');
+    const W = roomWhy(o), w = W[0] && (W[0].fix ? W[0] : W.find(q => q.fix && q.lost >= W[0].lost * .6) || W[0]); if (!w) continue; const better = r >= leavesAt(o) || (W[0].k === 'wait' && o.tb), k = better ? 'better' : w.k + (w.k === 'wait' ? w.id || '' : '');
     (by[k] = by[k] || { L: [], w, better }).L.push(o);
   }
   for (const k in by) {

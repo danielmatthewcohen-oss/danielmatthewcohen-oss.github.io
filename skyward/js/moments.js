@@ -16,6 +16,8 @@ MO.addEventListener('click', e => {
 });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && momentUp()) { endMoment(); e.stopImmediatePropagation(); } }, true);
 
+$('cats').addEventListener('click', endMoment); // hands are busy now
+
 // ---------- the first tenant ----------
 function firstMoment(o) {
   if (!o || !o.people || slot > 3) return; const names = o.people.slice(0, 4).map(p => p.name.split(' ')[0]), home = isCat(o, 'condo'), who = home ? names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] : nameOf(o);
@@ -48,8 +50,11 @@ const agoText = ms => ms >= 36e5 * 36 ? plural(Math.round(ms / 864e5), 'day') : 
 const STORY = { family: 'family', birth: 'family', school: 'info', cup: 'ball', title: 'trophy', election: 'info', fire: 'flame', rescue: 'shield', cast: 'smile', goal: 'check', movein: 'home' };
 const storyIcon = k => icon(ICON[STORY[k]] ? STORY[k] : ICON[k] ? k : 'bell');
 function stories(since) { // the biggest news since then, newest first
-  const i = since ? G.log.indexOf(since) : 0, L = (i < 0 ? G.log : G.log.slice(0, since ? i : 12)).filter(e => !/^Autopilot:/.test(e.text)), big = L.filter(e => e.big); return (big.length >= 3 ? big : [...big, ...L.filter(e => !e.big && !/rent collected|Data centers/.test(e.text))]).slice(0, 5);
+  const i = since ? G.log.indexOf(since) : 0, L = (i < 0 ? G.log : G.log.slice(0, since ? i : 12)).filter(e => !/^Autopilot:/.test(e.text)), big = L.filter(e => e.big), out = [], seen = {};
+  for (const e of [...big, ...(big.length >= 4 ? [] : L.filter(e => !e.big && !/rent collected|Data centers|^A new goal/.test(e.text)))]) { const like = e.big ? e.text : e.k || e.text.replace(/^.*? on \S+ /, '').replace(/[\d$.,]+/g, '#'), had = seen[like]; if (had) { had.more++; continue; } out.push(seen[like] = { ...e, more: 0 }); } // the same news twice is one line
+  return out.slice(0, 5);
 }
+const tale = e => esc(e.text) + (e.more ? ` <small>And ${e.more} more like it.</small>` : '');
 function whatNext() { // one thing worth doing now
   nextFix = null; const q = troubles().find(t => t.who === 'you'); if (q) { nextFix = q.fix || null; return [q.title, q.detail, q.fix ? `<button class="btn pri" data-mo="fix">${esc(q.fix.label)}${q.fix.cost ? ', ' + fmt(q.fix.cost) : ''}</button>` : q.ids[0] ? `<button class="btn pri" data-go="${q.ids[0]}">Show me</button>` : '']; }
   const M = mainGoal(), r = M && M.req.map(r => [r[1](G) / r[2], r]).filter(q => q[0] < 1).sort((a, b) => a[0] - b[0])[0]; return M ? [`Next: ${goalName(M)}`, r ? `${r[1][0]}: ${amount(r[1], r[1][1](G))} of ${amount(r[1], r[1][2])}` : 'Almost there', '<button class="btn pri" data-mo="goals">See my goals</button>'] : null;
@@ -57,5 +62,5 @@ function whatNext() { // one thing worth doing now
 function awayCard(ms, pay) {
   const m = mark || standing(), d = Math.round((G.tick - m.tick) / TPD), S = stories(d ? m.log : null), N = whatNext(), up = (label, now, was, show) => { const n = now - was; return Math.abs(n) < (label === 'Money' ? 1000 : 1) ? '' : `<div class="${n > 0 ? 'up' : 'dn'}"><b>${n > 0 ? '+' : '−'}${show(Math.abs(n))}</b>${label}</div>`; };
   const tiles = d ? up('Money', G.money, m.money, fmt) + up('People', reach(), m.people, n => n.toLocaleString()) + up('Floors', towerTop() + 1, m.floors, n => n) + up('Happiness', Math.round(averageMood()), Math.round(m.mood), n => n) : '';
-  moment(`<h3>${ms ? 'Welcome back' : 'While you were watching'}</h3><p>${ms ? `You were away for ${agoText(ms)}. ${pay ? `Autopilot kept the lights on and put <b>${fmt(pay)}</b> in the bank.` : 'The tower waited for you.'}` : `Autopilot ran the tower for ${plural(d, 'day')}, up to day ${today() + 1}.`}</p>${tiles ? `<div class="chg">${tiles}</div>` : ''}${S.length ? `<h4>${d ? 'What happened' : 'Lately'}</h4><div class="tales">${S.map(e => e.id && G.objs[e.id] ? `<button data-go="${e.id}">${storyIcon(e.k)}<span>${esc(e.text)}</span>${icon('eye')}</button>` : `<div>${storyIcon(e.k)}<span>${esc(e.text)}</span></div>`).join('')}</div>` : ''}${N ? `<h4>What next</h4><div class="nx"><span><b>${esc(N[0])}</b>${esc(N[1])}</span>${N[2]}</div>` : ''}`, G.auto ? 40 : 0, 'away');
+  moment(`<h3>${ms ? 'Welcome back' : 'While you were watching'}</h3><p>${ms ? `You were away for ${agoText(ms)}. ${pay ? `Autopilot kept the lights on and put <b>${fmt(pay)}</b> in the bank.` : 'The tower waited for you.'}` : `Autopilot ran the tower for ${plural(d, 'day')}, up to day ${today() + 1}.`}</p>${tiles ? `<div class="chg">${tiles}</div>` : ''}${S.length ? `<h4>${d ? 'What happened' : 'Lately'}</h4><div class="tales">${S.map(e => e.id && G.objs[e.id] ? `<button data-go="${e.id}">${storyIcon(e.k)}<span>${tale(e)}</span>${icon('eye')}</button>` : `<div>${storyIcon(e.k)}<span>${tale(e)}</span></div>`).join('')}</div>` : ''}${N ? `<h4>What next</h4><div class="nx"><span><b>${esc(N[0])}</b>${esc(N[1])}</span>${N[2]}</div>` : ''}`, G.auto ? 40 : 0, 'away');
 }

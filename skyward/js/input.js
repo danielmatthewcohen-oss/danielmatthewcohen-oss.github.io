@@ -20,6 +20,7 @@ function zoomAt(f, sx, sy) { flight = null; const z = clamp((zoomTo ? zoomTo.z :
 function applyZoom(z, sx, sy) { const a = View.toWorld(sx, sy); cam.z = clamp(z, minZoom(), MAXZ); const b = View.toWorld(sx, sy); cam.x += a.x - b.x; cam.y += a.y - b.y; }
 const keys = new Set();
 function moveCam(dt, frac) {
+  if (touring) return tourCam(dt, frac);
   if (flight) {
     flight.t += dt * 1000; const t = Math.min(1, flight.t / flight.ms), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, { a, b } = flight;
     cam.z = a.z * Math.pow(b.z / a.z, e); const k = Math.abs(b.z / a.z - 1) < .02 ? e : (1 / cam.z - 1 / a.z) / (1 / b.z - 1 / a.z); // pan at the same rate the view shrinks
@@ -110,7 +111,7 @@ function tapLook(sx, sy, t) {
   if (twice) { const w = View.toWorld(sx, sy); if (cam.z < 30) flyTo(w.x, w.y, clamp(cam.z * 2.6, 22, 58), 480); else { const v = homeView(); flyTo(v.x, v.y, v.z); } return; }
   const p = personAt(sx, sy); if (p) { Sound.play('tap'); return selectPerson(p); }
   const c = toCell(sx, sy), id = cell(c.f, c.cx); if (c.f >= 0 && c.f < 3 && lotsForSale().some(q => Math.abs(c.wx - q.x) < 6)) { Sound.play('tap'); return showReports('goals'); }
-  if (id > 0) { Sound.play('tap'); selectObj(id); } else closePanel();
+  if (id > 0) { Sound.play('tap'); selectObj(id, cam.z < 9); } else closePanel(); // from far away a tap also takes you there
 }
 
 // ---------- building by hand ----------
@@ -218,8 +219,8 @@ function drawOverlay(dt) {
     const d = today() + 1, S = new Set(); for (const e of G.log) { if (e.d < d - 1) break; if (e.big && e.id && G.objs[e.id] && G.objs[e.id].f != null) S.add(e.id); if (S.size > 5) break; } const R = typeof castList === 'function' ? castList() : [], mark = (o, text) => { if (!o || o.f == null || !seen(o)) return; const p = v.project(o.x + .5, o.f * 3 + 2.3, 0), r = clamp(cam.z * .42, 6, 11); if (text && cam.z >= 13) return void pill(p.x + 30, p.y - r, text, { size: clamp(cam.z * .5, 10, 13), bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.arc(p.x, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#2a1e05'; oc.font = `800 ${r * 1.3}px ${FONT}`; oc.fillText('★', p.x, p.y + .5); };
     for (const c of R) if (c.room) { mark(G.objs[c.room], c.name); S.delete(c.room); } for (const id of S) mark(G.objs[id]);
   }
-  if (vip && !vip.dead && vip !== selPerson && cam.z >= 5) { const q = v.personPos(vip, 1); if (q) { const p = v.project(q.x, q.y + 2.3, q.z); pill(p.x, p.y - 14, 'VIP', { size: 11, bg: '#ffd27a', fg: '#2a1e05' }); } }
-  if (selPerson && !selPerson.dead) { const q = v.personPos(selPerson, 1); if (q) { const p = v.project(q.x, q.y + (q.sit ? 1.55 : 2.05), q.z), y = p.y - 13 - (calm() ? 0 : Math.sin(v.time * 4) * 2); pill(p.x, y - 6, selPerson.name, { size: 13, bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.moveTo(p.x - 5, y + 5); oc.lineTo(p.x + 5, y + 5); oc.lineTo(p.x, y + 11); oc.fill(); } }
+  if (vip && !vip.dead && vip !== selPerson && !(touring && tShot && tShot.p === vip) && cam.z >= 5) { const q = v.personPos(vip, 1); if (q) { const p = v.project(q.x, q.y + 2.3, q.z); pill(p.x, p.y - 14, 'VIP', { size: 11, bg: '#ffd27a', fg: '#2a1e05' }); } }
+  const who = selPerson || (touring && tShot && tShot.said && tShot.p); if (who && !who.dead) { const q = v.personPos(who, 1); if (q) { const p = v.project(q.x, q.y + (q.sit ? 1.55 : 2.05), q.z), y = p.y - 13 - (calm() ? 0 : Math.sin(v.time * 4) * 2); pill(p.x, y - 6, who.name, { size: 13, bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.moveTo(p.x - 5, y + 5); oc.lineTo(p.x + 5, y + 5); oc.lineTo(p.x, y + 11); oc.fill(); } }
   if (ghostLabel) { const p = v.project(ghostLabel.x, ghostLabel.y, 0), y = Math.max(96, p.y - 20 - (gesture && gesture.touch ? 22 : 0)); pill(p.x, y, `${ghostLabel.f} · ${ghostLabel.text}`, { size: 14, bg: ghostLabel.ok ? 'rgba(14,19,29,.9)' : '#ff6b64', fg: ghostLabel.ok ? '#fff' : '#2a0503' }); }
   oc.font = `750 15px ${FONT}`;
   for (const f of floats) { f.t += dt; const p = v.project(f.x, f.y), t = f.t / 1.5; if (t >= 1) continue; oc.globalAlpha = Math.min(1, (1 - t) * 2.2); oc.lineWidth = 3.5; oc.strokeStyle = 'rgba(8,14,12,.7)'; const y = p.y - 8 - (1 - Math.pow(1 - t, 2)) * 34; oc.strokeText(f.text, p.x, y); oc.fillStyle = f.col; oc.fillText(f.text, p.x, y); }

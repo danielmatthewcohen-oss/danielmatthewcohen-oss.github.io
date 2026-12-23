@@ -3,24 +3,6 @@
 HOOK.money = (u, n) => { if (u.f == null) return; floater(u.x + u.w / 2, u.f * 3 + 2.6, '+' + fmt(n)); if (speed < 4) Sound.play('coin'); };
 HOOK.stars = n => { Sound.play('star'); fireworks(12); buildDock(); updateHud(); };
 HOOK.icon = () => { Sound.play('star'); fireworks(30); setTimeout(showIcon, 1500); };
-HOOK.event = e => {
-  if (e.k === 'fire') { if (!G.auto) { Sound.play('alarm'); if (speed > 2) { speedWas = speed; setSpeed(2); } } } // slow down enough to react
-  else if (e.k === 'out') { if (speedWas && !burning().length) { if (speed === 2) setSpeed(speedWas); speedWas = 0; } }
-  else if (e.k === 'vip') { if (!G.auto || speed < 3) { vipUntil = performance.now() + 14000; Sound.play('ooh'); } }
-  else if (e.k === 'rave') { fireworks(8); Sound.play('ooh'); } else if (e.k === 'lanterns') { if (speed < 4) Sound.play('ooh'); } else if (e.k === 'caught' || e.k === 'find') Sound.play('coin');
-  drawAlert();
-};
-let speedWas = 0, vipUntil = 0;
-function drawAlert() { // a card with something to do about it
-  const el = $('alert'), L = started ? burning() : [], hot = L.length && !G.auto, star = !hot && vip && !vip.dead && performance.now() < vipUntil; el.classList.toggle('hidden', !(hot || star)); el.classList.toggle('vip', !!star); if (!hot && !star) return;
-  if (star) return setHTML(el, `${icon('crown')}<span><b>${esc(vip.name)} is here</b><small>${esc(vip.vip.replace(/^./, c => c.toUpperCase()))}, looking around</small></span><button class="btn pri" data-al="vip">Follow</button><button class="btn" data-al="ok">OK</button>`);
-  const n = L.reduce((a, u) => a + objsOf('guard').reduce((b, o) => b + o.people.filter(p => p.busy === u.id).length, 0), 0), F = [...new Set(L.map(u => flName(u.f)))];
-  setHTML(el, `${icon('flame')}<span><b>Fire on ${F.slice(0, 3).join(', ')}${F.length > 3 ? ' and more' : ''}</b><small>${engine ? 'The city fire crew is on its way' : n ? `${plural(n, 'guard')} on it` : count('guard') ? 'No free guards nearby' : 'You have no Security Office'}</small></span><button class="btn" data-al="see">Show me</button>${engine ? '' : `<button class="btn pri" data-al="crew" ${G.money < engineCost() ? 'disabled' : ''}>Fire crew, ${fmt(engineCost())}</button>`}`);
-}
-$('alert').addEventListener('click', e => {
-  const b = e.target.closest('[data-al]'); if (!b) return; Sound.play('tap'); const k = b.dataset.al, F = burning()[0];
-  if (k === 'see' && F) selectObj(F.id, true); if (k === 'crew') { callEngine(); updateHud(); } if (k === 'vip' && vip) { vipUntil = 0; selectPerson(vip, true); } if (k === 'ok') vipUntil = 0; drawAlert();
-});
 HOOK.win = () => setTimeout(showWin, 1800);
 HOOK.built = o => { o._t0 = performance.now(); if (byHand && TYPES[o.type]) o.mine = 1; if (byHand && G.auto) handsOn(); if (G.auto && !byHand) View.visit(o); };
 HOOK.removed = o => { dust(o); if (byHand) Sound.play('crash'); if (o.id === selected) closePanel(); };
@@ -46,14 +28,14 @@ function tick(now) {
   const dt = Math.min(.25, Math.max(0, (now - last) / 1000)); last = now; const t0 = performance.now(), size = innerWidth + 'x' + innerHeight + '@' + devicePixelRatio; if (size !== sized) { sized = size; View.resize(); miniKey = ''; }
   if (speed && !modalOpen()) { acc += dt * SPEEDS[speed]; let n = 0; while (acc >= 1) { step(); acc -= 1; if (++n % 4 === 0 && performance.now() - t0 > 11) { acc = Math.min(acc, .99); break; } } }
   const busy = performance.now() - t0, frac = speed ? Math.min(1, acc) : 1;
-  moveCam(dt, frac); if (thumbQueue.length) makeThumb();
+  moveCam(dt, frac); if (thumbQueue.length) makeThumb(); const jolt = shakeCam(dt); if (jolt) { cam.x += jolt[0]; cam.y += jolt[1]; }
   View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? undefined : photoHour }); if (wantShot) takeShot();
-  if (!document.body.classList.contains('shoot')) drawOverlay(dt); tunePicture(dt, busy);
+  if (!document.body.classList.contains('shoot')) drawOverlay(dt); if (jolt) { cam.x -= jolt[0]; cam.y -= jolt[1]; } tunePicture(dt, busy);
   if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAlert(); runPractice(); }
 }
 function afterLoad(fly) {
   G.pilot = tidyPilot(G.pilot); if (G.auto && !G.pilot) takeOff();
-  acc = 0; floats = []; sparks = []; rateView = false; openCat = tool = 'look'; View.ghost = null; ghostLabel = null; stopCam(); follow = null; speedWas = vipUntil = 0; stopsOpen = false; buildDock(); updateHud(); const v = homeView();
+  acc = 0; floats = []; sparks = []; rateView = false; openCat = tool = 'look'; View.ghost = null; ghostLabel = null; stopCam(); follow = null; resetAlerts(); stopsOpen = false; buildDock(); updateHud(); const v = homeView();
   if (fly && !calm()) { Object.assign(cam, { x: v.x - 26, y: v.y + 34, z: Math.max(minZoom(), v.z * .42) }); clampCam(); flyTo(v.x, v.y, v.z, 2300); } else Object.assign(cam, v); startCoach();
 }
 function fail(msg) { $('bootMsg').textContent = msg; document.querySelector('.mark').style.display = 'none'; }
@@ -62,7 +44,7 @@ function boot() {
   document.body.classList.toggle('calm', prefs.calm); for (const k in Sound.on) Sound.on[k] = !!prefs[k];
   if (!View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
   slot = isInt(prefs.slot, 0, 2) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }
-  if (!ok) newGame(); buildHud(); applyQuality(); started = true; last = performance.now(); afterLoad(true);
+  if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); started = true; last = performance.now(); afterLoad(true);
   for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb);
   setTimeout(() => { $('boot').classList.add('gone'); setTimeout(() => $('boot').remove(), 800); }, 350);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

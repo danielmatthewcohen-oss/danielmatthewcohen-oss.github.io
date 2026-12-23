@@ -3,7 +3,7 @@
    Simulation only: no drawing and no page access, so it also runs in Node for tests.
    One tick = 10 game seconds. The interface plugs into HOOK. */
 
-const HOOK = { toast() {}, money() {}, stars() {}, win() {}, built() {}, removed() {}, sound() {}, speed() {}, changed() {}, pilotDay() {}, event() {}, icon() {} };
+const HOOK = { toast() {}, money() {}, stars() {}, win() {}, built() {}, removed() {}, sound() {}, speed() {}, changed() {}, pilotDay() {}, event() {}, icon() {}, surprise() {}, pull: () => 1, cleanEv: () => null };
 const toast = (text, kind) => {
   if (G && G.log && kind !== 'bad') { G.log.unshift({ d: Math.floor(G.tick / TPD) + 1, text }); G.log.length = Math.min(G.log.length, 60); }
   HOOK.toast(text, kind);
@@ -347,7 +347,7 @@ function arrive(p) {
     if (isCrew(p) || p.kind === 'thief') { crewArrive(p, u); return; }
     if (T.price && p.home !== u.id) { earn(isFun(u.type) ? Math.round(priceOf(u) * stocked()) : priceOf(u), u, Math.random() < 0.3); if (isFun(u.type)) u.seen = (u.seen || 0) + 1; }
     if (isCat(u, 'hotel') && p.home === u.id && !u.paid) { u.paid = true; earn(priceOf(u), u, true); }
-    if (p.kind === 'visitor') { if (!p.evU) G.visN++; p.evU = u.id; const V = VENUE[u.type], s = V ? V.stay : p.stay, t = G.tick + randInt(s[0], s[1]); sched(t, p, nextStop(p, u, t)); }
+    if (p.kind === 'visitor') { if (!p.evU) G.visN++; p.evU = u.id; const V = VENUE[u.type], s = V ? V.stay : p.stay, t = G.tick + (p.gala ? randInt(...p.stay) : randInt(s[0], s[1])); sched(t, p, nextStop(p, u, t)); }
     recordTrip(p);
   } else { recordTrip(p); finishOut(p); }
 }
@@ -396,7 +396,7 @@ function shouldStop(s, c, f) {
   return false;
 }
 function carTick(s, c) {
-  c.prev = c.pos;
+  c.prev = c.pos; if (G.halt > G.tick) return; // no power, or a safety check
   if (c.dwell > 0) { c.dwell--; return; }
   if (!s.nq && !c.pass.length) { c.dir = 0; c.target = null; if (s.rest) { const to = s.rest > 0 ? s.top : Math.max(0, s.bot), d = to - c.pos, k = SHAFTS[s.type].speed; if (d) c.pos += clamp(d, -k, k); } return; }
   const S = SHAFTS[s.type];
@@ -465,6 +465,7 @@ function toggleStop(s, f) { // an elevator can pass by floors it isn't needed on
   return true;
 }
 function giveUpSweep() {
+  if (G.halt > G.tick) return;
   for (const s of shafts()) if (s.nq) for (const k in s.q) {
     const q = s.q[k];
     for (const list of [q.u, q.d]) {
@@ -581,7 +582,7 @@ function hourly(h) {
       if (u.occ || u.dirty || shut(u)) continue;
       if (!accessible(u)) { u.noAccess = G.tick; continue; }
       const pr = clamp((0.3 + 0.1 * G.stars + G.fame / 400 + (rating(u) - 60) / 150) * DEMAND[u.tier] * (TYPES[u.type].demand || 1), 0.05, 0.95);
-      if (Math.random() >= pr) continue;
+      if (Math.random() >= (G.ev && G.ev.k === 'convention' ? .98 : pr)) continue;
       u.occ = true; u.paid = false; u.people = []; u.names = null;
       const gn = roomNames(u, TYPES[u.type].cap);
       for (let i = 0; i < TYPES[u.type].cap; i++) {
@@ -1064,6 +1065,7 @@ function apAmenities() {
   if (G.stars >= 5 && !count('observatory') && spare() > TYPES.observatory.cost + 300000 && towerTop() >= 68) { const f = clearWing(65, 18); if (f && checkUnit('observatory', f, ra).ok) { opening(placeUnit('observatory', f, ra)); apLog(`Opened the observatory on ${flName(f)}`); } }
   // keep things running
   for (const u of allObjs()) if (u.broke && spare() > repairCost(u)) { repair(u); apLog(`Repaired the fire damage on ${flName(u.f)}`); }
+  { let n = 0; for (const u of allObjs()) if (u.hurt && G.money * .7 > repairCost(u)) { repair(u); n++; } if (n) apLog(`Repaired ${n === 1 ? 'the damaged room' : n + ' damaged rooms'}`); }
   for (const u of venues()) if (u.show && u.show.f < plan().show && !shut(u)) { const big = spare() > 25 * SHOWS[u.type].cost[1]; if (spare() > 6 * SHOWS[u.type].cost[0] && newShow(u, big)) apLog(`Booked a new ${SHOWS[u.type].word}: ${u.show.t}`); }
   // big amenities on a full tower: use the reserved wing, or clear a high one
   const top = towerTop();
@@ -1202,6 +1204,7 @@ function moreLifts(sh) {
   for (let i = 0; s && i < 2; i++) { spend(S.car); s.cars.push(newCar(s)); } liftFund = null; apLog(`Added a second ${S.name.toLowerCase()} for ${flName(sh.bot)}–${flName(sh.top)}, where the queues were longest`);
 }
 function apElevators() {
+  if (G.halt && G.tick < G.halt + 200) return; // queues after a power cut say nothing about the elevators
   for (const sh of shafts()) {
     let n = 0, worst = 0;
     for (const k in sh.q) for (const p of sh.q[k].u.concat(sh.q[k].d)) { n++; worst = Math.max(worst, G.tick - p.qT); }
@@ -1258,7 +1261,7 @@ function snapshot() {
     const objs = allObjs().map(o => {
       if (SHAFTS[o.type]) return { id: o.id, type: o.type, x: o.x, w: 3, f: o.bot, bot: o.bot, top: o.top, cars: o.cars.length, rest: o.rest || undefined, skip: o.skip && o.skip.length ? o.skip : undefined };
       const r = { id: o.id, type: o.type, f: o.f, x: o.x, w: o.w };
-      if (TYPES[o.type]) { r.occ = o.occ; r.ev = Math.round(o.ev); r.strikes = o.strikes; r.earned = o.earned || 0; r.paid = !!o.paid; r.tier = o.tier; if (o.soldFor) r.soldFor = o.soldFor; if (o.occ && o.names) r.names = o.names; if (o.biz) r.biz = o.biz; if (o.nth) r.nth = o.nth; for (const k of ['mine', 'dirty', 'pests', 'broke', 'show', 'party', 'book', 'seen', 'last']) if (o[k]) r[k] = o[k]; if (o.fire) r.fire = 1; }
+      if (TYPES[o.type]) { r.occ = o.occ; r.ev = Math.round(o.ev); r.strikes = o.strikes; r.earned = o.earned || 0; r.paid = !!o.paid; r.tier = o.tier; if (o.soldFor) r.soldFor = o.soldFor; if (o.occ && o.names) r.names = o.names; if (o.biz) r.biz = o.biz; if (o.nth) r.nth = o.nth; for (const k of ['mine', 'hurt', 'how', 'dirty', 'pests', 'broke', 'show', 'party', 'book', 'seen', 'last']) if (o[k]) r[k] = o[k]; if (o.fire) r.fire = 1; }
       return r;
     });
     const data = { v: 1, auto: !!G.auto, pilot: G.pilot || undefined, defTier: G.defTier, money: G.money, tick: G.tick, stars: G.stars, nextId: G.nextId, won: G.won, ledger: G.ledger, log: G.log.slice(0, 60), hist: G.hist, slabs, objs, speed, sv: 3, pop: G.pop, name: G.name || '', saved: Date.now(), life: Object.fromEntries(Object.keys(freshLife()).map(k => [k, G[k]])) };

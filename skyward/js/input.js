@@ -183,7 +183,7 @@ function drawOverlay(dt) {
     const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05); if (biz) pill(p.x, p.y, o.biz, { size: clamp(cam.z * .3, 10, 15), bg: c === 'office' ? 'rgba(14,19,29,.6)' : 'rgba(74,38,10,.86)', fg: c === 'office' ? '#e6edf8' : '#ffe2a8' }); else pill(p.x, p.y, c === 'office' ? 'For lease' : 'For sale', { size: clamp(cam.z * .28, 10, 14), bg: 'rgba(255,255,255,.88)', fg: '#1c2432' });
   }
   if (cam.z >= 5) for (const o of allObjs()) { // rooms that need help
-    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.pests || o.dirty > 1; if (!(o.strikes || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
+    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.hurt || o.pests || o.dirty > 1; if (!(o.strikes || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
     oc.fillStyle = hot || (o.strikes && !cut) || o.broke ? '#ff6b64' : '#ffc046'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
   }
   if (!rateView && prefs.names && cam.z >= 30) for (const o of venues()) if (seen(o) && (o.show || o.book) && !shut(o)) { const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05), s = clamp(cam.z * .26, 10, 13); pill(p.x, p.y + clamp(cam.z * .3, 10, 15) * 1.95, o.show ? (o.show.big ? '★ ' : '') + o.show.t : o.book, { size: s, bg: 'rgba(14,19,29,.72)', fg: '#ffd27a' }); }

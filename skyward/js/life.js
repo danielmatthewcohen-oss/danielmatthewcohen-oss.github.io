@@ -40,15 +40,16 @@ const fresh = u => u.show ? (.35 + .65 * u.show.f) * (u.show.big ? 1.35 : 1) : 1
 const PARTIES = [() => `${pick(LAST)} wedding`, () => `${pick(LAST)} wedding`, () => `${pick(BIZ.office.a)} staff party`, () => `${pick(FIRST)}'s 50th birthday`, () => 'Charity gala', () => 'School reunion', () => 'Swing dance night'];
 
 // ---------- the numbers behind it ----------
-const freshLife = () => ({ fame: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0 });
+const freshLife = () => ({ fame: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0, often: 2, halt: 0, dark: 0, nextEv: 0, lastEv: '', ev: null });
 let vip = null; // whoever is visiting right now
 function cleanLife(o) { // from a save
   const b = freshLife(); if (!o || typeof o !== 'object') return b;
   for (const k in b) if (typeof b[k] === 'number' && Number.isFinite(+o[k])) b[k] = +o[k]; else if (typeof b[k] === 'boolean') b[k] = !!o[k];
-  if (Array.isArray(o.found)) b.found = o.found.map(Number).filter(Number.isFinite).slice(0, 600); b.fame = clamp(b.fame, 0, 100); b.trash = clamp(b.trash, 0, 20); return b;
+  if (Array.isArray(o.found)) b.found = o.found.map(Number).filter(Number.isFinite).slice(0, 600); b.fame = clamp(b.fame, 0, 100); b.trash = clamp(b.trash, 0, 20);
+  b.often = clamp(Math.round(b.often), 0, 3); if (typeof o.lastEv === 'string') b.lastEv = o.lastEv.slice(0, 12); b.ev = HOOK.cleanEv(o.ev); return b;
 }
 const reach = () => Math.round(G.pop + G.vis); // everyone who lives, works or stays here, plus a normal day's visitors
-const shut = u => !!(u && (u.fire || u.broke));
+const shut = u => !!(u && (u.fire || u.broke || u.hurt));
 const isCrew = p => p.kind === 'cleaner' || p.kind === 'guard';
 const later = (n, run) => hpush({ t: G.tick + Math.max(1, Math.round(n)), run });
 const festive = d => d % 28 === 26; // Lantern Night, one Saturday in four (the Visitors page counts down to it)
@@ -66,7 +67,7 @@ function fameTarget() {
 const FAME_WORD = [[0, 'Unknown'], [12, 'Neighborhood spot'], [28, 'Local favorite'], [48, 'Talk of the town'], [70, 'City hot spot'], [88, 'World famous']];
 const fameWord = v => FAME_WORD.reduce((a, [n, w]) => v >= n ? w : a, '');
 function crowd() { // how many people are up for a visit; 1 is an ordinary mid-size tower
-  const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (objsOf('metro').some(m => !shut(m)) ? 1.33 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1);
+  const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (objsOf('metro').some(m => !shut(m)) ? 1.33 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * HOOK.pull();
 }
 function guests(u, h, we) { // people turning up in this hour, before crowds and prices
   switch (u.type) {
@@ -108,6 +109,7 @@ function sendVisitors(u, n, stay, pk) {
   }
 }
 function visitors(h, wd) {
+  if (G.dark > G.tick) return; // nobody comes to a dark tower
   const pk = objsOf('parking').filter(u => !shut(u)), c = crowd(), we = wd >= 5, w = we ? 1.35 : 1;
   if (h >= 10 && h <= 19) for (const u of objsOf('shop')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.4 * c) * (we ? 1.5 : 1)), [120, 240], pk);
   if (h >= 8 && h <= 20) for (const u of objsOf('cafe')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.8 * c)), [120, 240], pk);
@@ -118,7 +120,7 @@ function somewhere(h, near) { // an open place, the closer of two picked at rand
   const a = pick(L), b = pick(L); return near && Math.abs(b.f - near.f) < Math.abs(a.f - near.f) ? b : a;
 }
 function nextStop(p, u, t) { // make an evening of it, or head home
-  p.n = (p.n || 0) + 1; const h = (t % TPD) / TPH;
+  p.n = (p.n || 0) + 1; const h = (t % TPD) / TPH; if (p.gala) { gala.push(p.waitT || 0); return 0; }
   if (p.vip) { p.vs.push(rating(u) - Math.min(40, (p.waitT || 0) * .5)); if (p.n >= 4) return 0; }
   else if (p.n >= 3 || Math.random() > .1 + (VENUE[u.type] ? .12 : 0) + G.fame / 400) return 0;
   const o = somewhere(h, u); if (!o || (h > 22 && o.type !== 'club')) return 0; p.stay = [120, 240]; return o.id;
@@ -190,12 +192,12 @@ function callEngine() {
 }
 function putOut(u, who) { u.fire = 0; u.ev -= 6; rev++; if (who && !burning().length) toast(`${who} put out the fire on ${flName(u.f)} in time`); HOOK.event({ k: 'out', id: u.id }); }
 function burnOut(u) { u.fire = 0; u.broke = 1; rev++; for (const p of [...u.who]) if (!isCrew(p)) startTrip(p, 0); if (u.occ) vacate(u, 'fire damage'); else toast(`${TYPES[u.type].name} on ${flName(u.f)} is badly burned and has to be repaired`, 'warn'); HOOK.event({ k: 'out', id: u.id }); }
-const repairCost = u => Math.round(TYPES[u.type].cost * .35 / 1000) * 1000;
+const repairCost = u => Math.max(1, Math.round(TYPES[u.type].cost * (u.broke ? .35 : u.how === 'w' ? .1 : .18) / 1000)) * 1000;
 const tidyUp = o => { // a room from a file
-  for (const k of ['dirty', 'pests', 'broke', 'fire', 'seen', 'last']) if (o[k] != null) o[k] = clamp(Math.round(+o[k]) || 0, 0, 1e9); if (o.show) o.show = SHOWS[o.type] && typeof o.show === 'object' ? { t: String(o.show.t).slice(0, 60), f: clamp(+o.show.f || 0, 0, 1), big: o.show.big ? 1 : 0 } : undefined;
-  if (o.mine) o.mine = 1; if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60);
+  for (const k of ['dirty', 'pests', 'broke', 'fire', 'hurt', 'seen', 'last']) if (o[k] != null) o[k] = clamp(Math.round(+o[k]) || 0, 0, 1e9); if (o.show) o.show = SHOWS[o.type] && typeof o.show === 'object' ? { t: String(o.show.t).slice(0, 60), f: clamp(+o.show.f || 0, 0, 1), big: o.show.big ? 1 : 0 } : undefined;
+  if (o.hurt) o.how = o.how === 'w' ? 'w' : 'q'; else delete o.how; if (o.mine) o.mine = 1; if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60);
 };
-function repair(u) { if (!u.broke) return false; if (G.money < repairCost(u)) { toast('Not enough money', 'bad'); return false; } spend(repairCost(u)); u.broke = 0; u.ev = 70; u.dirty = 0; u.pests = 0; rev++; return true; }
+function repair(u) { if (!u.broke && !u.hurt) return false; if (G.money < repairCost(u)) { toast('Not enough money', 'bad'); return false; } spend(repairCost(u)); if (u.broke) u.ev = 70; u.broke = u.hurt = 0; u.dirty = 0; u.pests = 0; rev++; return true; }
 
 // ---------- thieves ----------
 function sneakIn() { const L = allObjs().filter(o => (o.occ && (isCat(o, 'office') || isCat(o, 'condo'))) || o.type === 'shop' || o.type === 'restaurant'); if (L.length) sched(G.tick + randInt(1, 300), makePerson('thief', 0), pick(L).id); }
@@ -237,14 +239,14 @@ function lifeHour(h) {
     for (const u of L.slice(0, n)) { u.dirty = 0; u.pests = 0; } if (L.length) { spend(300 * Math.min(n, L.length)); rev++; }
     if (L.length > n) toast(`${L.length - n} hotel rooms are still dirty. Housekeeping would keep up`, 'warn');
   }
-  if (!G.calm && G.stars >= 2 && d > G.grace) {
-    if (h >= 8 && h <= 23 && Math.random() < .005 && !burning().length) { const L = allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby' && o.type !== 'guard' && o.f >= -1 && !shut(o)), k = L.filter(o => o.type === 'cafe' || o.type === 'restaurant'); const u = pick(k.length && Math.random() < .4 ? k : L); if (u) ignite(u); }
-    if (h >= 9 && h <= 20 && Math.random() < .008) sneakIn();
+  const odds = [0, .4, 1, 2][G.often]; if (!G.calm && odds && G.stars >= 2 && d > G.grace) {
+    if (h >= 8 && h <= 23 && Math.random() < .005 * odds && !burning().length) { const L = allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby' && o.type !== 'guard' && o.f >= -1 && !shut(o)), k = L.filter(o => o.type === 'cafe' || o.type === 'restaurant'); const u = pick(k.length && Math.random() < .4 ? k : L); if (u) ignite(u); }
+    if (h >= 9 && h <= 20 && Math.random() < .008 * odds) sneakIn();
   }
   if (vip && vip.dead) vip = null;
   if (h >= 11 && h <= 17 && G.stars >= 3 && d >= G.vipAt && !vip) inviteVip();
   if (h === 18 && festive(d)) { toast('Lantern Night: the whole city is out tonight', 'big'); HOOK.event({ k: 'lanterns' }); }
-  checkIcon();
+  checkIcon(); HOOK.surprise(h);
 }
 function lifeDay(d, wd) {
   G.vis = Math.round(G.vis ? G.vis * .5 + G.visN * .5 : G.visN); G.visN = 0;

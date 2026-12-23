@@ -10,7 +10,7 @@ Serve the site folder (for example `python -m http.server`) and open `skyward/`.
 
 ### On an iPad
 
-Open the GitHub Pages address in Safari, then tap **Share → Add to Home Screen**. It opens full screen with its own icon, works offline after the first visit, and keeps your towers on the device. Menu → Save a copy makes a file you can open on another device.
+Open the GitHub Pages address in Safari, then tap **Share → Add to Home Screen**. It opens full screen with its own icon, works offline after the first visit (Menu → Play offline shows whether everything is saved), and keeps your towers on the device. Menu → Save a copy makes a file you can open on another device.
 
 ## Controls
 
@@ -44,7 +44,7 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 - **Going out:** arcades, bowling, cinemas, theaters, clubs, ballrooms, the pool, the aquarium, the Sky Garden and the observatory bring visitors from the city. Variety makes the tower famous, and fame brings bigger crowds. Films, plays, DJs and bands get old, so change them. Loud places bother homes and hotel rooms next to them.
 - **Staff:** Housekeeping cleans hotel rooms, Security catches thieves and puts out fires, the Clinic looks after the sick, and Recycling keeps the trash down. A room left dirty for days gets pests.
 - **Basement:** ten levels. Clubs, bowling and other loud places draw 20% more guests down there, the Food Hall feeds the offices, the Pool & Spa lifts hotel ratings, Loading Docks add up to 25% to sales, Data Centers (B3 or lower) pay more the deeper they are, and a Geothermal Plant (B6 or lower) cuts running costs. Digging sometimes turns something up.
-- **Events:** fires, thieves, VIP visits, and Lantern Night every 28 days. Fires and thieves can be turned off per tower in the menu.
+- **Surprises:** banquets, film crews, street festivals, conventions, places that go viral and windfalls; and earthquakes, storms, power cuts, burst pipes, fires and thieves. Menu → Surprises sets how often (Off, Rare, Sometimes, Often), and disasters and crime can be turned off on their own. VIP visits and Lantern Night (every 28 days) always happen.
 - Every trip's waiting time feeds the room's rating. Offices and condos that stay unhappy three days in a row move out.
 
 | Star | Needs |
@@ -73,6 +73,9 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | `panel.js`, `reports.js`, `menu.js` | Room and person details, charts and goals, menu, photo mode, first steps |
 | `brain.js` | Autopilot's memory on this device, background practice, its card and its report |
 | `practice.js` | The background worker that plays practice towers (not loaded by the page itself) |
+| `events.js` | Surprises: which ones, how often, and what they do. Runs without a page. Practice towers skip it, so training stays comparable. |
+| `alerts.js` | The card at the top for offers, damage and news, and the Surprises setting |
+| `offline.js` | Checks that the whole game is saved on the device, fetches what is missing, and offers to install it |
 | `main.js` | Startup, the frame loop, and picture quality that adapts to the device |
 
 - `node test/sim.js 160 2` plays 160 days on autopilot and checks the rules. Add `a`, `b`, `c` or `d` to start from a tower built by hand.

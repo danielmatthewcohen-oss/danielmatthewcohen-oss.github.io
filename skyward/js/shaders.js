@@ -204,12 +204,12 @@ void main(){
   o=vec4(c*uExp,1.);
 }`;
 
-const VS_RAIN = GLSL_HEAD + `uniform mat4 uVP; uniform vec4 uBox; uniform float uTime, uSnow; uniform vec3 uEye; out float vA; out vec2 vQ;
+const VS_RAIN = GLSL_HEAD + `uniform mat4 uVP; uniform vec4 uBox; uniform float uTime, uSnow, uWild; uniform vec3 uEye; out float vA; out vec2 vQ;
 float h(float n){ return fract(sin(n*91.7+1.3)*43758.5453); }
-void main(){ float id=float(gl_InstanceID); vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1); float z=-5.7-h(id)*42.; float k=1.+max(0.,-z)*.01; vec2 sz=uBox.zw*k*1.3; float sp=mix(15.,1.7,uSnow)*(.8+.4*h(id+.3));
-  vec2 p=vec2(h(id+.1)*sz.x+uTime*mix(-1.5,.6,uSnow)+uSnow*sin(uTime+id)*.4,h(id+.2)*sz.y-uTime*sp); p=mod(p-uBox.xy,sz)-sz*.5+uBox.xy; if(p.y<0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  vec2 s=mix(vec2(.016,.75),vec2(.10,.10),uSnow)*(.6+.8*h(id+.6)); s=max(s,vec2(uBox.w*.0009)); p+=(q-.5)*s+vec2(q.y*mix(.07,0.,uSnow),0.); vA=.75; vQ=q*2.-1.; gl_Position=uVP*vec4(p,z,1.); }`;
-const FS_RAIN = GLSL_HEAD + `in float vA; in vec2 vQ; uniform float uSnow, uExp; uniform vec3 uFogC; out vec4 o; void main(){ float a=mix(.28*(1.-abs(vQ.x)),smoothstep(1.,.2,length(vQ)),uSnow); o=vec4((uFogC*1.25+.05)*uExp,a*vA); }`;
+void main(){ float id=float(gl_InstanceID); vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1); float z=h(id+.7)<uWild*.3?1.+h(id)*7.:-5.7-h(id)*42.; float k=1.+max(0.,-z)*.01; vec2 sz=uBox.zw*k*1.3; float sp=mix(15.,1.7,uSnow)*(.8+.4*h(id+.3));
+  vec2 p=vec2(h(id+.1)*sz.x+uTime*mix(-1.5,.6,uSnow)*(1.+3.*uWild)+uSnow*sin(uTime+id)*.4,h(id+.2)*sz.y-uTime*sp); p=mod(p-uBox.xy,sz)-sz*.5+uBox.xy; if(p.y<0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  vec2 s=mix(vec2(.016,.75),vec2(.10,.10),uSnow)*(.6+.8*h(id+.6)); s=max(s,vec2(uBox.w*.0009*(1.+.7*uWild))); s.y*=1.+uWild; p+=(q-.5)*s+vec2(q.y*mix(.07+.16*uWild,0.,uSnow),0.); vA=.75+.55*uWild; vQ=q*2.-1.; gl_Position=uVP*vec4(p,z,1.); }`;
+const FS_RAIN = GLSL_HEAD + `in float vA; in vec2 vQ; uniform float uSnow, uExp, uWild; uniform vec3 uFogC; out vec4 o; void main(){ float a=mix((.28+.14*uWild)*(1.-abs(vQ.x)),smoothstep(1.,.2,length(vQ)),uSnow); o=vec4((uFogC*(1.25+1.3*uWild)+.05+.12*uWild)*uExp,a*vA); }`;
 
 // far-zoom room pictures: two baked images per room (daylight only, lamps only), mixed live
 const VS_CARD = GLSL_HEAD + `layout(location=0) in vec4 aR; layout(location=1) in vec4 aU; layout(location=2) in vec4 aK; layout(location=3) in vec4 aO; uniform mat4 uVP; out vec2 vUv; out vec2 vP; flat out vec4 vK, vO;

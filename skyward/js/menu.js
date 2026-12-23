@@ -9,10 +9,11 @@ function showMenu() {
       return `<button class="slot${i === slot ? ' on' : ''}" data-slot="${i}"><b>${d ? esc(d.name || 'Tower ' + (i + 1)) : 'Empty lot'}</b><small>${d ? `Day ${Math.floor(d.tick / TPD) + 1}, ${plural(+d.stars, 'star')}` : 'Tap to start a new tower'}</small>${d && d.pop != null ? `<small>${plural(+d.pop, 'tenant')}</small>` : ''}${i === slot ? '<small>Playing now</small>' : ''}</button>`;
     }).join('')}</div>
     <div class="btns"><button class="btn" data-m="export">${icon('save')}Save a copy</button><button class="btn" data-m="import">${icon('load')}Open a copy</button><button class="btn red" data-m="restart">Start over</button></div><p class="sub" style="margin-top:9px">Towers are kept on this device only. Save a copy to move one to another device.</p>
+    ${eventsHTML()}
+    ${offlineHTML()}
     <h4>Sound and display</h4>${SW.map(([k, n, s]) => `<button class="set" data-sw="${k}" role="switch" aria-checked="${!!prefs[k]}"><span>${n}${s ? `<small>${s}</small>` : ''}</span><i class="sw${prefs[k] ? ' on' : ''}"></i></button>`).join('')}
-    <button class="set" data-life role="switch" aria-checked="${!G.calm}"><span>Fires and thieves<small>Turn off for a peaceful life in this tower</small></span><i class="sw${G.calm ? '' : ' on'}"></i></button>
     <div class="set"><span>Picture quality<small>Auto keeps things smooth</small></span><div class="seg">${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, n]) => `<button data-q="${k}" class="${prefs.quality === k ? 'on' : ''}"><b>${n}</b></button>`).join('')}</div></div>`);
-  $('tName').oninput = e => { G.name = e.target.value.trim(); }; $('tName').onchange = save;
+  $('tName').oninput = e => { G.name = e.target.value.trim(); }; $('tName').onchange = save; if (OFF.s !== 'ready') checkOffline();
 }
 const HOW = [
   ['floors', 'Build up', 'Pick a room, then tap a floor. Drag to fill a whole block at once. Every floor needs something under it.'],
@@ -23,7 +24,7 @@ const HOW = [
   ['ticket', 'Give people a night out', 'Clubs, theaters, bowling and more bring visitors from the whole city. Variety makes the tower famous, and fame brings bigger crowds. Change films, plays and DJs before they get old.'],
   ['shield', 'Hire staff', 'Housekeeping cleans hotel rooms, guards catch thieves and put out fires, a clinic looks after the sick, and recycling keeps the trash down.'],
   ['dig', 'Go underground', 'Ten basement levels are waiting. Loud places draw a bigger crowd down there, servers earn more the deeper they sit, and diggers sometimes find treasure.'],
-  ['flame', 'Watch for trouble', 'If a room catches fire, send guards or call the city fire crew. You can turn fires and thieves off in the menu.'],
+  ['cheers', 'Expect surprises', 'Now and then someone wants to hold a banquet, shoot a film or throw a street festival. There are bad days too: fires, earthquakes, storms, power cuts and burst pipes. Choose how often in the menu, or turn them off.'],
   ['star', 'Earn stars', 'Each star unlocks new rooms. Tap the stars at the top to see what comes next.'],
   ['auto', 'Let it run', 'Autopilot builds and manages the tower for you. Turn it on or off whenever you like.'],
   ['look', 'Get around', 'Drag to move, pinch to zoom, double-tap to jump in close. While building, use two fingers to move. Tap anyone to see who they are, and follow them through their day.'],
@@ -38,15 +39,15 @@ function showWin() {
 function showIcon() {
   modal(`<h2>A skyline icon</h2><p style="margin-top:10px">${esc(G.name || 'Skyward')} is on every postcard of the city now. Nobody builds higher, or throws a better party.</p><div class="tiles" style="margin-top:16px">${tile('Days', Math.floor(G.tick / TPD) + 1)}${tile('People', reach().toLocaleString())}${tile('Fame', Math.round(G.fame), fameWord(G.fame))}</div><div class="btns"><button class="btn pri gr" data-m="close">Keep building</button><button class="btn gr" data-m="photo">${icon('camera')}Take a picture</button></div>`);
 }
-function useTower(i) { save(); closePanel(); slot = i; prefs.slot = i; savePrefs(); if (!load()) { newGame(); speed = 1; save(); } afterLoad(true); }
+function useTower(i) { save(); closePanel(); slot = i; prefs.slot = i; savePrefs(); if (!load()) { newGame(); likeLastTime(); speed = 1; save(); } afterLoad(true); }
 const pickTool = t => { const c = CATS.find(q => q && q.tools && q.tools.includes(t)); lastTool[c.id] = t; openCat = ''; chooseCat(c.id); };
 
 MB.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset; Sound.play('tap');
   switch (d.m) {
-    case 'close': return closeModal(); case 'help': return showHelp(); case 'export': return exportTower(); case 'import': return $('file').click();
+    case 'close': return closeModal(); case 'help': return showHelp(); case 'offline': return checkOffline(true); case 'install': return installApp(); case 'export': return exportTower(); case 'import': return $('file').click();
     case 'photo': closeModal(); return startPhoto(); case 'home': { closeModal(); closePanel(); const v = homeView(); return flyTo(v.x, v.y, v.z); }
-    case 'restart': return ask('Start over?', 'This tower will be erased and replaced with an empty lot. Your other towers are not affected.', 'Erase and start over', () => { closeModal(); closePanel(); newGame(); speed = 1; save(); afterLoad(true); });
+    case 'restart': return ask('Start over?', 'This tower will be erased and replaced with an empty lot. Your other towers are not affected.', 'Erase and start over', () => { closeModal(); closePanel(); newGame(); likeLastTime(); speed = 1; save(); afterLoad(true); });
   }
   if (d.tab) return showReports(d.tab);
   if (d.go) { closeModal(); return selectObj(+d.go, true); }
@@ -56,7 +57,7 @@ MB.addEventListener('click', e => {
   if (d.all) { const tier = defTier(d.all); let n = 0; for (const o of objsOf(d.all)) if (o.tier !== tier && !(isCat(o, 'condo') && o.occ)) { o.tier = tier; n++; } save(); showToast(`${TIERS[tier]} price set on ${plural(n, 'room')}`); return showReports('prices', true); }
   if (d.slot != null) { if (+d.slot === slot) return; closeModal(); return useTower(+d.slot); }
   if (d.sw) { const v = prefs[d.sw] = !prefs[d.sw]; savePrefs(); if (d.sw in Sound.on) { Sound.start(); Sound.set(d.sw, v); } t.setAttribute('aria-checked', v); t.querySelector('.sw').classList.toggle('on', v); document.body.classList.toggle('calm', prefs.calm); return; }
-  if (d.life != null) { G.calm = !G.calm; if (G.calm) for (const u of burning()) putOut(u); save(); t.setAttribute('aria-checked', !G.calm); t.querySelector('.sw').classList.toggle('on', !G.calm); return; }
+  if (eventsClick(d)) { const y = MB.scrollTop; showMenu(); MB.scrollTop = y; return; }
   if (d.q) { prefs.quality = d.q; savePrefs(); applyQuality(); t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); }
 });
 

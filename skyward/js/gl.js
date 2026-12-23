@@ -153,9 +153,9 @@ const View = (() => {
   function setEnv(tick, dt, opt) {
     const day = Math.floor(tick / TPD), h = opt.hour != null ? opt.hour : (tick % TPD) / TPH; env.hour = h;
     const season = opt.season != null ? opt.season : Math.floor((day % 28) / 7); env.season = season; // spring, summer, autumn, winter: a week each
-    const r = opt.sky != null ? opt.sky : hash(day * 13 + 5), r2 = hash(day * 29 + 11), wet = r > .76, c0 = opt.weather === false ? .12 : wet ? .95 : r > .52 ? .5 : .1 + r * .3;
-    const span = opt.sky != null || (h > 3 + r2 * 9 && h < 13 + r2 * 9), precip = opt.weather !== false && wet && span ? 1 : 0, k = Math.min(1, dt * .8);
-    env.cloud += (mix(c0, .97, precip) - env.cloud) * k; env.rain += (precip - env.rain) * k; env.snowing = season === 3 ? 1 : 0;
+    const wild = opt.weather !== false && opt.hour == null && evOn('storm'), r = wild ? .95 : opt.sky != null ? opt.sky : hash(day * 13 + 5), r2 = hash(day * 29 + 11), wet = r > .76, c0 = opt.weather === false ? .12 : wet ? .95 : r > .52 ? .5 : .1 + r * .3;
+    const span = wild || opt.sky != null || (h > 3 + r2 * 9 && h < 13 + r2 * 9), precip = opt.weather !== false && wet && span ? 1 : 0, k = Math.min(1, dt * .8);
+    env.cloud += (mix(c0, .97, precip) - env.cloud) * k; env.rain += (precip - env.rain) * k; env.snowing = season === 3 ? 1 : 0; env.wild = (env.wild || 0) + ((wild ? 1 : 0) - (env.wild || 0)) * k;
     env.wet += ((precip && season !== 3 ? 1 : 0) - env.wet) * Math.min(1, k * .6); env.snow += ((season === 3 && opt.weather !== false ? .85 : 0) - env.snow) * k;
     const t = (h - DAWN) / (DUSK - DAWN) * Math.PI, near = h > DAWN - 1.5 && h < DUSK + 1.5, e = near ? Math.sin(t) : -1;
     const tm = (h < 12 ? h + 24 - DUSK : h - DUSK) / (24 - DUSK + DAWN) * Math.PI, em = Math.sin(tm);
@@ -170,7 +170,7 @@ const View = (() => {
     const g = smooth(-.16, .06, e) * (1 - c * .75) * mix(1.1, .45, dayK); env.sunG = [1.25, .62, .28].map((v, i) => mix(v, [1, .92, .78][i], smooth(.1, .6, e)) * g);
     env.moonV = norm3([Math.cos(tm) * .3, em * .24 + .015, -1]); env.moon = env.night * smooth(0, .2, em);
     if (up < .02) { env.sun = norm3([Math.cos(tm) * .6, Math.max(.3, em), .7]); sc = [.045, .062, .11].map(v => v * env.night * (1 - c * .7)); }
-    env.sunC = sc; env.exp = mix(1.55, .92, dayK) * mix(1, 1.12, c * dayK);
+    env.sunC = sc; env.exp = mix(1.55, .92, dayK) * mix(1, 1.12, c * dayK) * (1 - .34 * (env.wild || 0) * dayK) * (1 + zap() * (calm() ? .25 : 1.1));
     env.leaf = [[0x7fa65a, 0xd9a0b4], [0x5e8c46, 0x6d9a4e], [0xc97a35, 0xb4552f], [0x8a8f86, 0x7d827a]][season];
   }
 
@@ -234,6 +234,7 @@ const View = (() => {
     }
     for (let x = -189; x < 312; x += 14) { zoned('lamp', st, x).add(x, 0, -8.5, Math.PI, 1, 1, 1, .5); zoned('lamp', st, x).add(x + 7, 0, -18.1, 0, 1, 1, 1, .5); zoned('bench', st, x).add(x + 5, 0, -23.4, Math.PI, 1, 1, 1, .5); }
     const free = (x, r) => { for (let i = -r; i <= r; i++) if (cell(0, Math.round(x) + i)) return false; return true; };
+    spots = []; for (let x = -10; x < 131; x += 4.2) if (free(x, 2)) spots.push(x);
     for (let x = -120, i = 0; x < 240; x += 6.5, i++) {
       if (!free(x, 3) || (x > -96 && x < -12) || (x > 133 && x < 224)) continue;
       if (i % 3 === 0) T('treeB', x, -3.4, .8, i + 700); else if (i % 3 === 1) { zoned('bench', st, x).add(x, 0, -4.4, 0, 1, 1, 1, .5); blob(x, -4.4, 1, .7); } else zoned('planter', stL, x).add(x, 0, -2.6, 0, 1, 1, 1, .4, leaf(i));
@@ -261,7 +262,7 @@ const View = (() => {
     let h = 7; for (const c of p.name) h = Math.imul(h, 31) + c.charCodeAt(0) | 0;
     const r = i => hash(h + i * 101), pk = (a, i) => a[Math.floor(r(i) * a.length)];
     const fl = (r(1) < .46 ? 1 : 0) | (r(1) < .46 && r(2) < .4 ? 2 : 0) | (p.kind === 'guest' ? 4 : 0) | (p.kind === 'visitor' && r(3) < .4 ? 8 : 0) | (p.kind === 'worker' && r(11) < .6 ? 16 : 0);
-    const U = { cleaner: [0x2f9d8f, 0x3b5a66, 0], guard: [0x22335c, 0x1b2230, 16], thief: [0x17181c, 0x1f2126, 0] }[p.kind] || (p.vip && [0xf2d58a, 0xf4efe4, 0]); if (U) return p._k = { top: U[0], leg: U[1], skin: pk(SKIN, 6), hair: p.kind === 'thief' ? 0x111114 : pk(HAIR, 7), fl: U[2] | (r(1) < .4 ? 1 : 0), s: .95 + r(8) * .12, seed: r(9), lane: r(10) };
+    const U = { cleaner: [0x2f9d8f, 0x3b5a66, 0], guard: [0x22335c, 0x1b2230, 16], thief: [0x17181c, 0x1f2126, 0] }[p.kind] || (p.vip && [0xf2d58a, 0xf4efe4, 0]) || (p.gala && [pk([0x15181f, 0x1f2536, 0xb3202e, 0x7a1f4a, 0x0f6b5c, 0xd9b45a, 0x3a2a6a], 4), pk([0x15181f, 0x1f2536], 5), 0]); if (U) return p._k = { top: U[0], leg: U[1], skin: pk(SKIN, 6), hair: p.kind === 'thief' ? 0x111114 : pk(HAIR, 7), fl: U[2] | (r(1) < .4 ? 1 : 0), s: .95 + r(8) * .12, seed: r(9), lane: r(10) };
     return p._k = { top: pk(p.kind === 'worker' ? SUIT : CASUAL, 4), leg: pk(LEGS, 5), skin: pk(SKIN, 6), hair: pk(HAIR, 7), fl, s: .93 + r(8) * .14, seed: r(9), lane: r(10) };
   }
   const POSE = { stand: 0, sit: 2, type: 3, bed: 4, dance: 7 };
@@ -300,7 +301,9 @@ const View = (() => {
 
   // ---------- per-frame gathering ----------
   const cards = { f: new Float32Array(16 * 256), n: 0 };
+  const zap = () => bolt.t > .55 ? 0 : bolt.k * (bolt.t < .12 ? 1 : bolt.t < .2 ? .25 : Math.max(0, 1 - (bolt.t - .2) / .35) * .8); // how bright the lightning is right now
   function lampFor(o, h) {
+    if (inDark() || o.broke || o.hurt) return 0;
     const n = o.who ? o.who.length : 0, c = catOf(o.type);
     if (c === 'office') return o.occ ? (n ? 1 : (h > 17.5 || h < 1) && hash(o.id * 3 + Math.floor(G.tick / TPD)) < .16 ? .75 : 0) : 0;
     if (c === 'condo' || c === 'hotel') return o.occ && n && ((h > 16.2 && h < 22.6 + hash(o.id) * 2) || (h > 5.8 + hash(o.id) && h < 8.6)) ? .92 : o.occ && n && h > 8 && h < 17 ? .35 : 0;
@@ -346,7 +349,7 @@ const View = (() => {
       if (c.x > x1 || c.x + c.w < x0 || y > y1 || y + 3 < y0) continue;
       const lamp = o ? o._l : 0, tn = (TINTS[c.type] || TINTS.office)[c.v], warm = WARM[c.type] || 0; let ov = 0, dy = 0;
       if (opt.rate) ov = o && o.ev != null && c.type !== 'lobby' && (o.occ || !TYPES[o.type].cat) ? rgba(evalCol(rating(o)), .74) : rgba(0x3a4350, .8);
-      if (o && o.broke) ov = rgba(0x0d0b0a, .84); else if (o && o.fire && !opt.rate) ov = rgba(0xff6a1e, .16 + .1 * Math.sin(time * 9 + o.id));
+      if (o && o.broke) ov = rgba(0x0d0b0a, .84); else if (o && o.hurt && !opt.rate) ov = o.how === 'w' ? rgba(0x1f7fa6, .34) : rgba(0x4a4038, card ? .62 : .3); else if (o && o.fire && !opt.rate) ov = rgba(0xff6a1e, .16 + .1 * Math.sin(time * 9 + o.id));
       if (o && highlight === o.id && !ov) ov = rgba(0xffffff, .10 + .06 * Math.sin(time * 4));
       if (o && o._t0) { const a = (now - o._t0) / 420; if (a < 1) { const q = 1 - Math.pow(1 - Math.max(0, a), 3); dy = (1 - q) * 1.6; ov = rgba(blendHex(kindOf(c.type), 0xffffff, .15), (1 - q) * .85); } else o._t0 = 0; }
       if (card && !dy) { const uv = cardFor(c); if (uv) { if (!ov && c.type !== 'bare' && !opt.rate) ov = rgba(kindOf(c.type), smooth(17, 4, z) * (c.filled ? .62 : .26)); addCard(c, y, uv, lamp, warm, ov); continue; } }
@@ -362,19 +365,24 @@ const View = (() => {
     }
     // stairs, elevators and the people using them
     for (const o of allObjs()) if (o.fire && o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) for (let i = 0, n = Math.max(2, Math.round(o.w / 1.6)); i < n; i++) { const s = .75 + .35 * hash(i + o.id); prop('blaze', { leaf: true }).add(o.x + (i + .5) * o.w / n, o.f * 3, -1.6 - 1.5 * hash(i * 5 + o.id), 0, s, s, s, hash(i * 3), 0xffffffff); }
-    for (const o of flights()) if (o.x < x1 && o.x + 3 > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) prop(o.type, { mode: 1, win: 1, cast: true }).add(o.x, o.f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, .55), rgba(0xffffff, 0), highlight === o.id ? rgba(0xffffff, .16) : 0);
+    for (const o of hurtRooms()) if (o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) {
+      if (o.how === 'w') prop('flood', { mode: 0 }).add(o.x + .02, o.f * 3 + .52 + .03 * Math.sin(time * 1.4 + o.id), -.02, 0, o.w - .04, 1, 1, .5, rgba(0xffffff, 0));
+      else { prop('tape', { mode: 0 }).add(o.x, o.f * 3, 0, 0, o.w, 1, 1, .5, rgba(0xffffff, 0)); for (let i = 0, n = Math.max(1, Math.round(o.w / 5)); i < n; i++) prop('rubble', { mode: 0 }).add(o.x + (i + .3 + .4 * hash(i + o.id)) * o.w / n, o.f * 3, -1.7 - hash(o.id * 3 + i), hash(o.id + i) * 6, .9, .9, .9, .5, rgba(0xffffff, 0)); }
+    }
+    const lit = k => inDark() ? k * .07 : k;
+    for (const o of flights()) if (o.x < x1 && o.x + 3 > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) prop(o.type, { mode: 1, win: 1, cast: true }).add(o.x, o.f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), highlight === o.id ? rgba(0xffffff, .16) : 0);
     const door = prop('door', { mode: 1, warm: .4, cast: true }), pass = prop('pass', { mode: 1, warm: .4 }), back = prop('shaftBack', { mode: 1, warm: .2 }), car = prop('car', { mode: 1, warm: .7, cast: true }), rope = prop('metal', { mode: 0 }, 'd'), dot = prop('dot', {});
     for (const s of shafts()) {
       if (s.x > x1 || s.x + 3 < x0 || s.bot * 3 > y1 || (s.top + 1) * 3 < y0) continue;
       const at = new Set(), hl = highlight === s.id ? rgba(0xffffff, .16) : 0, ex = s.type === 'express';
-      back.add(s.x, s.bot * 3, -5.2, 0, 3, (s.top - s.bot + 1) * 3 - .3, 1, .3, rgba(0xffffff, .55), rgba(0xffffff, 0), hl);
+      back.add(s.x, s.bot * 3, -5.2, 0, 3, (s.top - s.bot + 1) * 3 - .3, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), hl);
       for (const c of s.cars) {
         const y = mix(c.prev != null ? c.prev : c.pos, c.pos, frac) * 3; at.add(c.pos); if (y > y1 || y + 3 < y0) continue;
-        car.add(s.x, y + .02, 0, 0, 1, 1, 1, .4, rgba(0xffffff, 1), rgba(0xffffff, 0)); rope.add(s.x + 1.47, y + 2.6, -2.3, 0, .05, Math.max(.1, (s.top + 1) * 3 - .4 - y - 2.6), .05, .3, rgba(0x4a4f55, 0));
+        car.add(s.x, y + .02, 0, 0, 1, 1, 1, .4, rgba(0xffffff, lit(1)), rgba(0xffffff, 0)); rope.add(s.x + 1.47, y + 2.6, -2.3, 0, .05, Math.max(.1, (s.top + 1) * 3 - .4 - y - 2.6), .05, .3, rgba(0x4a4f55, 0));
         for (let i = 0; i < Math.min(c.pass.length, 15); i++) { const k = look(c.pass[i]), a = riderSpot(s, i); person(k, a.x, y + .06, a.z, .2 - k.seed * .4, i % 4 === 1 ? 5 : 0, 0, 1, 1, z > 20); }
       }
       for (let f = Math.max(s.bot, Math.floor(y0 / 3)); f <= Math.min(s.top, Math.ceil(y1 / 3)); f++) {
-        if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, .8), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, .8), rgba(0xffffff, 0), hl);
+        if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, lit(.8)), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl);
       }
       for (const k in s.q) {
         const y = +k * 3; if (y > y1 || y + 3 < y0) continue; let i = 0;
@@ -390,7 +398,7 @@ const View = (() => {
       person(k, q.x, q.y, q.z, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, climb ? 6 : p.st === STAIRS ? 0 : 1, climb ? time * 9 : q.x * 2.7 * q.dir + k.seed * 6, .9, 1, !climb);
     }
     // street life
-    const busy = h < 5.5 ? .18 : h < 7 ? .5 : h < 20 ? 1 : h < 23 ? .65 : .3, near = y0 < 7;
+    street(h, z, y0, y1, dt); const party = evOn('festival'), busy = party && h > 8 && h < 23 ? 1.1 : h < 5.5 ? .18 : h < 7 ? .5 : h < 20 ? 1 : h < 23 ? .65 : .3, near = y0 < 7;
     for (const c of traffic) {
       const [cz, dir, v] = LANES[c.li]; c.x += v * dir * dt * (1 - env.wet * .25); if (c.x > 290) c.x -= 440; if (c.x < -150) c.x += 440;
       if (!near || c.r > busy || c.x < x0 - 12 * pad || c.x > x1 + 12 * pad) continue;
@@ -399,8 +407,20 @@ const View = (() => {
     for (const w of walkers) { w.x += w.v * w.d * dt; if (w.x > 200) w.x -= 270; if (w.x < -80) w.x += 270; if (near && w.r < busy * .95 && z > 6) person(look(w.p), w.x, 0, w.z, w.d > 0 ? Math.PI / 2 : -Math.PI / 2, 1, w.x * 2.7 * w.d, 0, 0); }
     if (near || z < 8) { prop('boat', {}).add((time * 3.2 + 370) % 620 - 250, -1.75, -72, 0, 1, 1, 1, .5); prop('boat', {}).add(340 - (time * 2.1 + 300) % 640, -1.75, -101, Math.PI, .8, .8, .8, .2); }
     if (festive(Math.floor(G.tick / TPD)) && h > 18 && y1 > 6) { const k = smooth(18, 19, h) * smooth(23.9, 23, h), L = prop('lantern', {}); for (let i = 0; i < 90 * k; i++) { const r = hash(i * 17 + 5), u = (time * (.012 + .01 * r) + hash(i * 3)) % 1, a = .8 + r * .7; L.add(-10 + hash(i * 7) * 140 + Math.sin(time * .3 + i) * 1.5, 2 + u * 150, -6.5 - 34 * hash(i * 11), 0, a, a, a, r, 0xffffffff); } }
+    if (party && h > 9 && h < 23 && y1 > 4) { const L = prop('balloon', {}), C = [0xe0533a, 0xffb52e, 0x2f9d8f, 0x5fa8ff, 0xd977c8, 0xffffff]; for (let i = 0; i < 64; i++) { const u = (time * (.016 + .01 * hash(i * 5)) + hash(i * 3 + 1)) % 1, a = Math.max(1.5 + hash(i * 9) * .9, 14 / z); L.add(-12 + hash(i * 7 + 2) * 146 + Math.sin(time * .5 + i) * 1.2, 1.5 + u * 130, -6.2 - 26 * hash(i * 11 + 4), 0, a, a, a, .5, rgba(C[i % 6], 0)); } }
     flyDrone(dt, z);
     for (const b of batches.values()) if (!b.stat) b.send();
+  }
+
+  // ---------- what a festival, a film crew or a storm leaves on the street ----------
+  const setAt = () => { const m = roof ? (roof.a + roof.b) / 2 : 60, L = [...spots].sort((a, b) => Math.abs(a - m) - Math.abs(b - m)), left = L[0] < m; return L.filter(x => x < m === left).slice(0, 4); }; // the four free places closest to the tower
+  let spots = []; const bolt = { t: 9, k: 0, x: 60, seed: 1 };
+  function street(h, z, y0, y1, dt) {
+    bolt.t += dt; if (evOn('storm') && !G.ev.snow && speed && bolt.t > 5 && Math.random() < dt / 9) { bolt.t = 0; bolt.k = .4; bolt.x = null; } // far-off flashes in between
+    if (y0 > 7 || !G.ev || G.ev.ask) return; const lamp = env.night > .3 ? .9 : .4;
+    if (G.ev.k === 'festival') spots.forEach((x, i) => { if (i > 23) return; if (z > 6) for (let j = 0; j < 3; j++) { const w = walkers[(i * 3 + j) % walkers.length]; person(look(w.p), x - .9 + j * .85, 0, j ? -1.3 + .3 * hash(i * 3 + j) : -3.6, j ? Math.PI + .4 * (j - 1) : 0, 0, 0, 0, 0); } prop('stall', {}).add(x, 0, -2.4 - .5 * hash(i), 0, 1, 1, 1, .5, rgba(0xffffff, lamp)); blobB.add(x, .012, -2.4, 0, 1.6, 1, 1.1, 1); });
+    else if (G.ev.k === 'film' && spots.length) { const m = roof ? (roof.a + roof.b) / 2 : 60, L = setAt(); if (z > 6) for (let j = 0; j < 5; j++) { const w = walkers[j * 2 + 1]; person(look(w.p), L[1] + (j - 2) * 1.1 + (j > 2 ? 3 : 0), 0, -3 - .5 * hash(j), j < 2 ? 1.4 : j < 4 ? -1.4 : 0, 0, 0, 0, 0); } L.forEach((x, i) => { if (i === 3) prop('van', { lo: z < 20 }, z < 20 ? 'l' : '').add(x, 0, -4.2, 0, 1, 1, 1, .3, rgba(0x2a5fa0, 0)); else prop(i === 1 ? 'camera' : 'filmlamp', {}).add(x, 0, -2.2, x < m ? -Math.PI / 2 : Math.PI / 2, 1, 1, 1, .5, rgba(0xffffff, 1)); blobB.add(x, .012, i === 3 ? -4.2 : -2.2, 0, i === 3 ? 3 : .7, 1, i === 3 ? 1.7 : .6, 1); }); }
+    else if (G.ev.k === 'blackout' && G.ev.paid && spots.length) prop('van', { lo: z < 20 }, z < 20 ? 'l' : '').add(spots[Math.floor(spots.length / 2)], 0, -4.2, 0, 1, 1, 1, .3, rgba(0xe0a52e, 1));
   }
 
   // ---------- the builder drone, the neon sign and the searchlights ----------
@@ -421,14 +441,19 @@ const View = (() => {
     const q = P.glow, r = roof; gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.uVP, false, vp); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); i1(q, 'uTx', 0);
     const quad = (o, u, v, t, c, text, fade = 1.4) => { f3(q, 'uO', o); f3(q, 'uU', u); f3(q, 'uV', v); gl.uniform2f(q.u.uT, t[0], t[1]); f3(q, 'uCol', c); f1(q, 'uText', text ? 1 : 0); f1(q, 'uFade', fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     if (r && r.f >= 2) { // the tower's name: dark letters by day, neon at night
-      const text = (G.name || 'Skyward').toUpperCase(); if (sign.text !== text) makeSign(text); const w = Math.min(r.b - r.a - 1.5, 4.6 * sign.a), h = w / sign.a, n = env.night, col = mix3([.022, .035, .065], G.stars >= 5 ? [3.6, 2.3, .8] : [.5, 2.9, 2.5], n);
+      const text = (G.name || 'Skyward').toUpperCase(); if (sign.text !== text) makeSign(text); const w = Math.min(r.b - r.a - 1.5, 4.6 * sign.a), h = w / sign.a, n = inDark() ? 0 : env.night, col = mix3([.022, .035, .065], G.stars >= 5 ? [3.6, 2.3, .8] : [.5, 2.9, 2.5], n);
       gl.bindTexture(gl.TEXTURE_2D, sign.t); quad([(r.a + r.b) / 2, r.y + .5, .1], [w, 0, 0], [0, h, 0], [1, 1], col, true);
     }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.bindTexture(gl.TEXTURE_2D, noise);
-    if (r && G.stars >= 4 && env.night > .05) for (let i = 0; i < (G.stars >= 5 ? 4 : 2); i++) { // searchlights for a tower worth looking at
+    const ball = evOn('banquet') && env.hour > 17 && env.hour < 23; if (r && !inDark() && (G.stars >= 4 || ball) && env.night > .05) for (let i = 0; i < (G.stars >= 5 || ball ? 4 : 2); i++) { // searchlights for a tower worth looking at
       const a = Math.sin(time * (.11 + i * .023) + i * 1.9) * .55 + (i % 2 ? .16 : -.16), L = 130, x = i % 2 ? r.b - 1 : r.a + 1; quad([x, r.y + .6, -3 - i], [Math.cos(a), -Math.sin(a), 0], [Math.sin(a) * L, Math.cos(a) * L, 0], [1.4, 20], [.75, .9, 1.2].map(v => v * .30 * env.night), false, 1.7);
     }
     for (const o of venues()) if (o.type === 'club' && o._l > .3 && o.x < vis.x1 && o.x + 12 > vis.x0 && o.f * 3 < vis.y1 && o.f * 3 + 3 > vis.y0) [[3.6, [2.2, .3, .9]], [4.7, [.2, 1.3, 2.2]], [6.9, [1, .5, 2.3]], [8, [2.2, 1.4, .2]]].forEach(([x, c], i) => { const a = Math.sin(time * (1.1 + i * .23) + i * 2) * .7; quad([o.x + x, o.f * 3 + 2.48, -3.1], [1, 0, 0], [Math.sin(a) * 2.6, -2.4, 0], [.06, .7], c.map(v => v * .5), false, .8); });
+    if (ball) { const o = G.objs[G.ev.hall]; if (o && o.x < vis.x1 && o.x + o.w > vis.x0) quad([o.x + o.w / 2, o.f * 3 - .6, .2], [o.w * .8, 0, 0], [0, 4.6, 0], [1, 1], [.5, .34, .1].map(v => v * (.8 + .2 * Math.sin(time * 2))), false); }
+    if (bolt.x != null && zap() > .05) { // lightning, forked, from the clouds to the roof
+      let x = bolt.x + 14, y = (r ? r.y : 8) + 62, seed = bolt.seed; const x1 = bolt.x, y1 = r ? r.y + 1 : 2, n = 13, w = Math.max(.16, 2.2 / cam.z), c = [5, 6.4, 9].map(v => v * zap());
+      for (let i = 1; i <= n; i++) { const u = i / n, nx = i === n ? x1 : bolt.x + 14 * (1 - u) + (hash(seed + i * 7) - .5) * 9 * (1 - u * .6), ny = (r ? r.y : 8) + 62 + (y1 - (r ? r.y : 8) - 62) * u, dx = nx - x, dy = ny - y, l = Math.hypot(dx, dy); quad([x, y, -3], [-dy / l * w, dx / l * w, 0], [dx * 1.04, dy * 1.04, 0], [1, 1], c, false, .01); if (i % 4 === 0) quad([x, y, -3], [-dy / l * w * .6, dx / l * w * .6, 0], [dx * 2.4 + 5 * (hash(seed + i) - .5), dy * 1.5, 0], [1, 1], c.map(v => v * .4), false, .6); x = nx; y = ny; }
+    }
     for (const o of allObjs()) if (o.fire && o.x < vis.x1 && o.x + o.w > vis.x0) { const k = .7 + .3 * Math.sin(time * 11 + o.id) * Math.sin(time * 7.3), hgt = Math.max(3.4, 26 / cam.z); quad([o.x + o.w / 2, o.f * 3, .2], [1, 0, 0], [0, hgt, 0], [o.w * .5, o.w * .3], [2.1 * k, .62 * k, .08], false, .9); }
     if (dr.job && dr.on > .5) { const j = dr.job, f = Math.min(1, dr.t * 3) * Math.min(1, (3.2 - dr.t) * 1.2), c = [16, 8, 0].map(s => Math.pow((j.c >> s & 255) / 255, 2.2)), y = dr.y - .25 * dr.k; quad([dr.x, y, .5], [1, 0, 0], [j.x - dr.x, Math.min(-1, j.y - 1.4 - y), 0], [.5 * dr.k, j.w * 1.15], c.map(v => (v * 2.4 + .25) * f), false, .7); }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -556,7 +581,7 @@ const View = (() => {
     if (all.some(b => b.leaf)) { q = surface(e, vp, { shadow: o.shadow, far, leaf: true }); for (const b of all) if (b.leaf) drawB(q, b); }
     drawSky(e, c, w, h); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     q = surface(e, vp, { shadow: o.shadow, far }); for (const b of all) if (b.blob) drawB(q, b);
-    if (env.rain > .02 && !o.noRain) { const r = P.rain; common(r, e, vp); f4(r, 'uBox', [c.x, c.y, w / c.z, h / c.z]); f1(r, 'uSnow', env.snowing); f3(r, 'uFogC', env.F.map(v => v + .02)); gl.bindVertexArray(null); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(1500 * env.rain)); }
+    if (env.rain > .02 && !o.noRain) { const r = P.rain; common(r, e, vp); f4(r, 'uBox', [c.x, c.y, w / c.z, h / c.z]); f1(r, 'uSnow', env.snowing); f1(r, 'uWild', env.wild || 0); f3(r, 'uFogC', env.F.map(v => v + .02)); gl.bindVertexArray(null); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round(1500 * env.rain * (1 + .9 * (env.wild || 0)))); }
     gl.depthMask(true); drawCards(vp); gl.depthMask(false);
     q = surface(e, vp, { shadow: o.shadow, far }); f1(q, 'uGlass', 1); for (const b of all) if (b.vg) drawB(q, b, true); f1(q, 'uGlass', 0);
     if (far > .01 && !o.rate) for (const b of all) if (b.skin) drawB(q, b);
@@ -617,5 +642,5 @@ const View = (() => {
     Object.assign(Q, { level: l }, l === 'high' ? { shadows: true, bloom: 1, hi: 34, card: 16, pHi: 42, pLo: 22, maxDpr: 2 } : l === 'medium' ? { shadows: true, bloom: 1, hi: 46, card: 19, pHi: 60, pLo: 30, maxDpr: 1.5 } : { shadows: false, bloom: 0, hi: 90, card: 24, pHi: 120, pLo: 46, maxDpr: 1 });
     if (ok) resize();
   }
-  return { init, resize, look, visit, list: () => [...batches].filter(([, b]) => b.n).map(([k, b]) => [k, b.n, b.m.solid.n / 3, Math.round(b.n * b.m.solid.n / 3), b.cast ? 1 : 0]).sort((a, b) => b[3] - a[3]), frame, thumb, quality, project, toWorld, personPos, env, stats, Q, get scale() { return scale; }, set scale(v) { scale = v; if (ok) resize(); }, get ghost() { return ghost; }, set ghost(g) { ghost = g; }, set highlight(i) { highlight = i || 0; }, get W() { return W; }, get H() { return H; }, get lost() { return !gl || gl.isContextLost(); }, get time() { return time; } };
+  return { init, resize, look, visit, plaza: () => spots.length ? setAt()[Math.min(1, spots.length - 1)] : null, bolt() { bolt.t = 0; bolt.k = 1; bolt.seed = Math.random() * 99; bolt.x = roof ? roof.a + (roof.b - roof.a) * (roof.f >= 12 ? .82 : Math.random()) : 60; }, list: () => [...batches].filter(([, b]) => b.n).map(([k, b]) => [k, b.n, b.m.solid.n / 3, Math.round(b.n * b.m.solid.n / 3), b.cast ? 1 : 0]).sort((a, b) => b[3] - a[3]), frame, thumb, quality, project, toWorld, personPos, env, stats, Q, get scale() { return scale; }, set scale(v) { scale = v; if (ok) resize(); }, get ghost() { return ghost; }, set ghost(g) { ghost = g; }, set highlight(i) { highlight = i || 0; }, get W() { return W; }, get H() { return H; }, get lost() { return !gl || gl.isContextLost(); }, get time() { return time; } };
 })();

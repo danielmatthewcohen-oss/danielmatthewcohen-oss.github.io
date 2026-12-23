@@ -13,8 +13,8 @@
 <ul>
 <li><b>Infant mortality.</b> High at age 0 and falling fast: deaths linked to birth and congenital conditions, concentrated in the first weeks.</li>
 <li><b>Minimum around ages 10–12.</b> Children past infancy are the healthiest lives in the population.</li>
-<li><b>Accident hump (late teens, 20s, mostly males).</b> Accidents and violence, not ageing. It is a behaviour effect, so it differs a lot by sex and country.</li>
-<li><b>Exponential growth from about 30.</b> Ageing: the force of mortality grows by a roughly constant <em>percentage</em> each year. That is Gompertz, \(\mu_x = Bc^x\), so \(\log \mu_x\) is close to a straight line. Makeham adds a constant \(A\) for causes unrelated to age: \(\mu_x = A + Bc^x\). The SULT is Makeham with \(A=0.00022,\ B=2.7\times10^{-6},\ c=1.124\).</li>
+<li><b>Accident hump (late teens, 20s, mostly males).</b> Accidents and violence, not aging. It is a behavior effect, so it differs a lot by sex and country.</li>
+<li><b>Exponential growth from about 30.</b> Aging: the force of mortality grows by a roughly constant <em>percentage</em> each year. That is Gompertz, \(\mu_x = Bc^x\), so \(\log \mu_x\) is close to a straight line. Makeham adds a constant \(A\) for causes unrelated to age: \(\mu_x = A + Bc^x\). The SULT is Makeham with \(A=0.00022,\ B=2.7\times10^{-6},\ c=1.124\).</li>
 <li><b>Deceleration at very old ages.</b> The observed curve for a population grows <em>slower</em> than exponential past about 90. A big part of the reason is heterogeneity, below.</li>
 </ul>
 
@@ -274,7 +274,7 @@ If \(j\) is absorbing (death), this equals \({}_{k+1}p_x^{ij} - {}_kp_x^{ij}\): 
 \[ \bar a^{01}_x \approx \ddot a^{01}_x + \tfrac1{12}\mu^{01}_x,\qquad \ddot a^{(m)01}_x \approx \ddot a^{01}_x + \tfrac{m^2-1}{12m^2}\,\mu^{01}_x. \]</li>
 </ul>
 <p>The two-term versions drop the \(\tfrac1{12}\) pieces: \(\bar a^{00}\approx\ddot a^{00}-\tfrac12\) and \(\bar a^{01}\approx\ddot a^{01}\). The reason the \(\tfrac12\) vanishes for \(01\): an annuity-due pays at time 0, but nobody is in state 1 at time 0, so there is no over-payment at the start to correct.</p>
-<p>The formula sheet has the Woolhouse formulas. Know where they are and practise using them; in 2026 the examiners pointed out that many candidates seemed unfamiliar with them.</p>
+<p>The formula sheet has the Woolhouse formulas. Know where they are and practice using them; in 2026 the examiners pointed out that many candidates seemed unfamiliar with them.</p>
 `,
     traps: [
       L`Dropping the \({}_np^{01}\ddot a^{10}_{x+n}\) term in a term annuity from a state you can return to.`,
@@ -426,12 +426,12 @@ If \(j\) is absorbing (death), this equals \({}_{k+1}p_x^{ij} - {}_kp_x^{ij}\): 
 
 <h3>Three sources of dependence</h3>
 <ol>
-<li><b>Common shock</b>: an accident or disaster kills both. Modelled by \(\lambda>0\).</li>
-<li><b>Broken heart</b>: bereavement raises the survivor's mortality. Modelled by \(\mu^{13}_{x+t} > \mu^{02}_{x+t:y+t}\) (and similarly for \(y\)). Duration since bereavement matters in reality, which is a non-Markov feature.</li>
+<li><b>Common shock</b>: an accident or disaster kills both. Modeled by \(\lambda>0\).</li>
+<li><b>Broken heart</b>: bereavement raises the survivor's mortality. Modeled by \(\mu^{13}_{x+t} > \mu^{02}_{x+t:y+t}\) (and similarly for \(y\)). Duration since bereavement matters in reality, which is a non-Markov feature.</li>
 <li><b>Common lifestyle</b>: couples share income, diet, habits and environment, and tend to be similar to begin with. In the model this shows up as both lives' intensities being correlated in level.</li>
 </ol>
 
-<h3>Marginal versus joint behaviour</h3>
+<h3>Marginal versus joint behavior</h3>
 <p>While both are alive, \(x\) dies through \(0\to2\) or \(0\to3\), so \(x\)'s force of mortality in state 0 is \(\mu^{02}_{x+t:y+t}+\lambda\). After \(y\) dies it is \(\mu^{13}_{x+t}\). If these are equal for all \(t\), \(x\)'s future lifetime has the same distribution whatever happens to \(y\). The classic model: \(\mu^{02}=\mu^*_{x+t}-\lambda\) and \(\mu^{13}=\mu^*_{x+t}\).</p>
 <p>That model has <b>no broken-heart effect</b> (x's mortality doesn't change when y dies), yet the lives are <b>still dependent</b>: knowing \(x\) survived \(t\) years tells you no common shock happened, which makes \(y\) more likely to have survived too. Mixing these two ideas up cost most candidates points in 2025.</p>
 \[ {}_tp^{00}_{xy} = \exp\Big(-\int_0^t\big(\mu^{01}+\mu^{02}+\lambda\big)\,dr\Big) = {}_tp^*_x\;{}_tp^*_y\;e^{\lambda t}\quad\text{(for that model)}. \]

@@ -227,7 +227,7 @@
   /* ---------------------------------------------------------------- 6a */
   {
     id: 'ul-mechanics', topic: 6, title: 'Universal life: account values, Type A and Type B', mins: 40, explorer: 'ul',
-    idea: L`A UL policy is a savings account with a life insurance bolted on. Each year: add premium, take off charges, take off the cost of insuring the part of the death benefit the account doesn't cover, credit interest. Build it from that sentence, not from a memorised formula.`,
+    idea: L`A UL policy is a savings account with a life insurance bolted on. Each year: add premium, take off charges, take off the cost of insuring the part of the death benefit the account doesn't cover, credit interest. Build it from that sentence, not from a memorized formula.`,
     body: L`
 <h3>The account value recursion</h3>
 \[ AV_t = \big(AV_{t-1} + P_t - EC_t - CoI_t\big)\,(1+i^c_t) \]
@@ -260,7 +260,7 @@
 `,
     traps: [
       L`Charging COI on the face amount for a Type A policy instead of on \(FA-AV_t\).`,
-      L`Plugging into a memorised formula instead of writing the start-of-year cash flows and accumulating them.`,
+      L`Plugging into a memorized formula instead of writing the start-of-year cash flows and accumulating them.`,
       L`Missing interest within the year on an AV graph, or forgetting the jump at a premium date.`,
     ],
     checks: [
@@ -291,7 +291,7 @@
 <h3>Why insurers offer NLGs, and the risks</h3>
 <ul>
 <li>Advantages: competitive selling point; premium conditions encourage policyholders to keep paying, which improves persistency and profit.</li>
-<li>Risks: if investment returns or interest rates are low, many guarantees end up "in the money" at the same time (not diversifiable); reserves must be held, often late in the policy; policyholders may optimise (pay the minimum and rely on the guarantee).</li>
+<li>Risks: if investment returns or interest rates are low, many guarantees end up "in the money" at the same time (not diversifiable); reserves must be held, often late in the policy; policyholders may optimize (pay the minimum and rely on the guarantee).</li>
 </ul>
 
 <h3>Profit testing a UL policy</h3>

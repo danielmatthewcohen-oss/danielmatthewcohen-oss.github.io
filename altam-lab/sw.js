@@ -34,6 +34,13 @@ async function saveAll() {
       await Promise.all(fonts.map(f => keep(f).catch(() => { missing++; })));
     } catch (e) { missing++; }
   }));
+  // the videos' pictures, listed in js/videos-data.js; their address changes when the picture does
+  try {
+    const data = await (await cache.match(new URL('js/videos-data.js', BASE).href)).text();
+    const pics = Array.from(data.matchAll(/"id":"([\w-]+)"[^\n]*?"v":"(\w+)"/g), m => new URL(`videos/${m[1]}.jpg?v=${m[2]}`, BASE).href);
+    await Promise.all(pics.map(u => keep(u).catch(() => { missing++; })));
+    for (const r of await cache.keys()) if (r.url.startsWith(BASE + 'videos/') && !pics.includes(r.url)) await cache.delete(r);
+  } catch (e) { /* no video list */ }
   return missing;
 }
 
@@ -70,7 +77,8 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => { const hit = await fromCache(req, req.url); if (hit) return hit; const res = await fetch(req); if (res.ok) (await caches.open(CACHE)).put(req.url, res.clone()); return res; })());
     return;
   }
-  if (!mine(url)) return;
+  if (!mine(url) || url.pathname.endsWith('.mp4')) return; // videos go straight to the server, which can send them in pieces; js/videos.js keeps the saved ones
+  if (url.href.startsWith(BASE + 'videos/')) { e.respondWith((async () => (await fromCache(req)) || fetch(req))()); return; }
   e.respondWith((async () => {
     if (offlineClients.has(e.clientId)) { const hit = await fromCache(req); if (hit) return hit; }
     const net = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });

@@ -362,7 +362,7 @@ ${lifeRows(v.lives, l => [age(l.a) + ' – ' + age(l.b), age(l.inside), l.ci ? '
         sol: v => { const P = v.p; return L`\[ (${M(P.V0)} + ${M(P.P)} - ${nat(P.E)})(${nat(1 + P.i)}) - ${nat(P.q)}(${M(P.S)}) - ${nat(1 - P.q)}(${M(P.V1)}) = ${n(v.exp1, 2)}\ \text{per policy} \]
 \[ \text{Block: } ${M(P.N)}\times${n(v.exp1, 2)} = ${n(v.expected, 0)} \]`; },
         rubric: v => [[1, L`Expected profit formula with reserve at both ends`], [1, L`${n(v.expected, 0)}`]], lose: '' },
-      { id: 'b', pts: 3, q: v => L`Calculate the gains from ${v.p.first === 'i' ? 'interest, expenses' : 'expenses, interest'} and mortality, analysed in that order.`,
+      { id: 'b', pts: 3, q: v => L`Calculate the gains from ${v.p.first === 'i' ? 'interest, expenses' : 'expenses, interest'} and mortality, analyzed in that order.`,
         sol: v => { const P = v.p, iF = P.first === 'i', N = M(P.N);
           const I = L`\[ \text{Interest: } ${N}(${M(P.V0)}+${M(P.P)}-${nat(iF ? P.E : P.Ea)})(${nat(P.ia)}-${nat(P.i)}) = ${n(v.gi, 0)} \]`, X = L`\[ \text{Expenses: } ${N}(${nat(P.E)}-${nat(P.Ea)})(${nat(1 + (iF ? P.ia : P.i))}) = ${n(v.ge, 0)} \]`;
           return L`${iF ? I : X}
@@ -375,7 +375,7 @@ ${iF ? X : I}
 \[ ${n(v.actual, 0)} - ${v.expected < 0 ? '(' + n(v.expected, 0) + ')' : n(v.expected, 0)} = ${n(v.actual - v.expected, 0)} = ${n(g1, 0)} ${pm(g2)} ${pm(v.gm)} \]`; },
         rubric: v => [[1, L`Actual profit and the reconciliation`]], lose: '' },
       { id: 'd', pts: 2, q: v => L`Explain why the split between the interest and expense gains depends on the order of analysis, but the mortality gain here does not.`,
-        sol: v => { const iF = v.p.first === 'i', e2 = `an expense gain of ${n(v.ge2, 0)}`, i2 = `an interest gain of ${n(v.gi2, 0)}`; return L`<p>Expenses are paid at the start of the year and earn interest, so the two assumptions interact: the expense difference earns either the expected or the actual rate depending on which is changed first. Analysing ${iF ? 'expenses' : 'interest'} first gives ${iF ? e2 : i2} and ${iF ? i2 : e2}: same total, different split (the cross term \((E-E')(i'-i)\)).</p>
+        sol: v => { const iF = v.p.first === 'i', e2 = `an expense gain of ${n(v.ge2, 0)}`, i2 = `an interest gain of ${n(v.gi2, 0)}`; return L`<p>Expenses are paid at the start of the year and earn interest, so the two assumptions interact: the expense difference earns either the expected or the actual rate depending on which is changed first. Analyzing ${iF ? 'expenses' : 'interest'} first gives ${iF ? e2 : i2} and ${iF ? i2 : e2}: same total, different split (the cross term \((E-E')(i'-i)\)).</p>
 <p>Death benefits and reserves are both at the year end, so the mortality gain \((q-q')(S-{}_${sub(v.p.t)}V)\) doesn't involve interest or expenses: its value is the same in any position in the order.</p>`; },
         rubric: v => [[1, L`Interest and expenses interact through interest earned on the expense difference (cross term)`], [1, L`Mortality term involves only year-end amounts, so it is order-independent here`]], lose: '' },
     ],

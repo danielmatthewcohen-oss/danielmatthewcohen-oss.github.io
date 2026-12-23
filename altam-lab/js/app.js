@@ -13,6 +13,11 @@
     if (!el || typeof window.renderMathInElement !== 'function') return;
     try {
       window.renderMathInElement(el, { delimiters: [{ left: '\\[', right: '\\]', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false, ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option', 'input'] });
+      el.querySelectorAll('.katex').forEach(k => { // keep a comma or a period on the same line as the symbol before it
+        const e = k.parentNode.childNodes.length === 1 && k.parentNode.localName === 'span' ? k.parentNode : k, n = e.nextSibling, m = n && n.nodeType === 3 && /^[.,;:!?)\]’”%]+/.exec(n.data);
+        if (!m || k.closest('.katex-display, .nb') || (k.querySelectorAll('.katex-html > .base').length > 1 && k.querySelector('.katex-html').textContent.length > 14)) return; // a long formula may still break inside
+        const s = document.createElement('span'); s.className = 'nb'; e.before(s); s.append(e, m[0]); n.data = n.data.slice(m[0].length);
+      });
       window.fitMath(el);
     } catch (e) { /* leave the TeX visible */ }
   };
@@ -227,7 +232,7 @@
   const cleanups = [], hiders = [];
   const onLeave = f => cleanups.push(f);
   const onHide = f => hiders.push(f); // run when the tab is hidden, so typed work is saved before it closes
-  const navKey = hsh => hsh.startsWith('lesson-') ? 'learn' : hsh.startsWith('q-') ? 'practice' : hsh.startsWith('drill-') ? 'drills' : hsh.startsWith('watch-') ? 'watch' : hsh.startsWith('exam-room') ? 'exam-room' : hsh === 'grade-it' ? 'technique' : hsh;
+  const navKey = hsh => hsh.startsWith('lesson-') ? 'learn' : hsh.startsWith('q-') ? 'practice' : hsh.startsWith('drill-') ? 'drills' : /^(watch|video)-/.test(hsh) ? 'watch' : hsh.startsWith('exam-room') ? 'exam-room' : hsh === 'grade-it' ? 'technique' : hsh;
   const currentHash = () => { try { return decodeURIComponent(location.hash.slice(1)) || 'home'; } catch (e) { return 'home'; } };
   function route(keepScroll) {
     while (cleanups.length) { try { cleanups.pop()(); } catch (e) { /* ignore */ } }
@@ -237,6 +242,7 @@
     if (!view) {
       if (hsh.startsWith('lesson-')) view = () => viewLesson(hsh.slice(7));
       else if (hsh.startsWith('watch-')) view = () => window.LAB_VIEWS.watch(C, hsh.slice(6));
+      else if (hsh.startsWith('video-')) view = () => window.LAB_VIEWS.video(C, hsh.slice(6));
       else if (hsh.startsWith('exam-room-')) view = () => window.LAB_VIEWS.examRoom(C, hsh.slice(10));
       else if (hsh.startsWith('q-')) view = () => viewQuestion(hsh);
       else if (hsh.startsWith('drill-')) view = () => viewDrill(hsh.slice(6));
@@ -265,8 +271,11 @@
     }
   }
 
+  // Videos come first in a week, although they were added at the end of its list (saved ticks go by position in the list).
+  const inOrder = tasks => { const a = tasks.map((t, j) => [t, j]); return a.filter(x => x[0].kind === 'video').concat(a.filter(x => x[0].kind !== 'video')); };
+  const howVideo = q => (window.VIDEOS || []).find(v => v.kind === 'howto' && v.topic === q.topic && v.practice === q.id) || (window.VIDEOS || []).find(v => v.kind === 'howto' && v.topic === q.topic);
   const topicName = t => (t === 0 ? 'General' : TOPICS[t].name);
-  const taskHref = (k, ref) => ({ technique: ref === 'grade-it' ? '#grade-it' : '#technique', lesson: '#lesson-' + ref, question: '#' + ref, drill: '#drill-' + ref, cards: '#cards', past: /-all$/.test(ref) ? '#exam-room-' + ref.slice(0, -4) : '#exams', watch: '#watch-' + ref }[k] || ({ errors: '#errors', dashboard: '#home' }[ref] || null));
+  const taskHref = (k, ref) => ({ technique: ref === 'grade-it' ? '#grade-it' : '#technique', lesson: '#lesson-' + ref, question: '#' + ref, drill: '#drill-' + ref, cards: '#cards', past: /-all$/.test(ref) ? '#exam-room-' + ref.slice(0, -4) : '#exams', watch: '#watch-' + ref, video: '#video-' + ref }[k] || ({ errors: '#errors', dashboard: '#home' }[ref] || null));
 
   /* ================================================================ HOME */
   function viewHome() {
@@ -287,9 +296,10 @@
     <ul class="list" id="next"></ul>
   </div>
 </section>
+<div id="hvid"></div>
 <section class="band">
   <h2>Where you stand</h2>
-  <p class="lead">Built mostly from your self-graded written answers and timed papers, plus drills, flashcards and lessons. Grade strictly: the bars are only as honest as your ticks.</p>
+  <p class="lead">Built mostly from your self-graded written answers and timed papers, plus drills, flashcards and lessons. Grade strictly: the bars are only as honest as your grading.</p>
   <div class="bars" id="mastery"></div>
 </section>
 <section class="band">
@@ -308,8 +318,8 @@
     app.append(wrap);
     // next up
     const ul = wrap.querySelector('#next'), pl = sub(P(), 'plan');
-    const todo = wk.tasks.map((t, j) => ({ t, key: `w${wi}-${j}` })).filter(x => !pl[x.key]).slice(0, 5);
-    if (!todo.length) ul.innerHTML = '<li class="item">Everything for this week is ticked off. Look ahead in the plan or redo a weak question.</li>';
+    const todo = inOrder(wk.tasks).map(([t, j]) => ({ t, key: `w${wi}-${j}` })).filter(x => !pl[x.key]).slice(0, 5);
+    if (!todo.length) ul.innerHTML = '<li class="item">Everything for this week is checked off. Look ahead in the plan or redo a weak question.</li>';
     todo.forEach(({ t, key }) => {
       const li = h('li'), row = h('label', { class: 'item' }), cb = h('input', { type: 'checkbox', 'aria-label': 'Mark done: ' + t.text, style: 'width:22px;height:22px;accent-color:var(--ink)' });
       cb.addEventListener('change', () => { sub(P(), 'plan')[key] = cb.checked; Store.save('progress'); });
@@ -317,6 +327,7 @@
       row.append(cb, tx); if (t.mins) row.append(h('span', { class: 'meta small' }, t.mins + ' min'));
       li.append(row); ul.append(li);
     });
+    const hv = LV.videoCards(C, LV.nextVideos(C, 4), 'Watch next'); if (hv) { hv.classList.add('v-four'); hv.querySelector('h2').after(h('p', { class: 'lead' }, 'Short videos: how each idea works, and how to write the answer.')); wrap.querySelector('#hvid').append(hv); }
     // mastery
     const mb = wrap.querySelector('#mastery');
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
@@ -353,11 +364,12 @@
     const wrap = h('div', { class: 'wrap content' });
     wrap.innerHTML = `
 <h1>Write for the grader</h1>
-<p class="lead">Each written-answer part is marked against a rubric of small steps: a formula, a substituted value, a reason, a conclusion. Full credit means the grader can find every step on the page. This page is about collecting those steps.</p>
+<p class="lead">Each written-answer part is graded against a rubric of small steps: a formula, a substituted value, a reason, a conclusion. Full credit means the grader can find every step on the page. This page is about collecting those steps.</p>
 <section class="grid2" style="margin-top:20px">
   <div class="block pink"><h2 style="margin-top:0">The rule</h2><p style="font-size:19px"><b>Formula, numbers, result, reason.</b> Write the formula before the numbers, give intermediate values, answer what was asked to the precision asked, and give a reason for every statement.</p></div>
   <div class="block plain"><h2 style="margin-top:0">The budget</h2><p style="font-size:19px"><b>About 3 minutes per point.</b> The points for a part tell you how many separate things the grader is looking for. Plan on 2.7 minutes a point and keep the rest for the Excel file and for checking.</p></div>
 </section>
+<div id="tvid"></div>
 <h2>The exam, exactly</h2>
 <div class="table-wrap"><table class="num wrapcells"><tbody>${TECH.FACTS.map(([a, b]) => `<tr><th style="width:12em">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table></div>
 <h2>Three answers to the same 2-point part</h2>
@@ -380,6 +392,7 @@ ${TECH.VERBS.map(v => `<tr><th>${v[0]}</th><td>${v[1]}</td><td>${v[2]}</td><td>$
 <p class="lead">Score each sample answer yourself, then compare with how a grader would score it. This trains you to see your own work the way they do.</p>
 <div id="ex"></div>`;
     app.append(wrap);
+    const tv = LV.videoCards(C, (window.VIDEOS || []).filter(v => v.view === 'technique'), 'Watch it first', true); if (tv) wrap.querySelector('#tvid').append(tv);
     const pr = wrap.querySelector('#protocols');
     TECH.PROTOCOLS.forEach(p => { const c = h('div', { class: 'card' }); c.innerHTML = `<h3>${p.title}</h3>${p.html}`; pr.append(c); });
     // examiner lessons
@@ -426,13 +439,13 @@ ${TECH.VERBS.map(v => `<tr><th>${v[0]}</th><td>${v[1]}</td><td>${v[2]}</td><td>$
   function viewLearn() {
     const wrap = h('div', { class: 'wrap' });
     const L = P().lessons || {};
-    wrap.innerHTML = `<h1>Learn the ideas</h1><p class="lead">Twenty lessons covering the whole syllabus. Each starts with the one idea that makes the topic click, works through why the formulas look the way they do, shows the traps that cost points, and ends with quick checks. Most have an explorer you can play with.</p>`;
+    wrap.innerHTML = `<h1>Learn the ideas</h1><p class="lead">Twenty lessons covering the whole syllabus. Each starts with the one idea that makes the topic click, and has a short video. Then it works through why the formulas look the way they do, shows the traps that cost points, and ends with quick checks. Most have an explorer you can play with.</p>`;
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
       const ls = LESSONS.filter(l => l.topic === t); if (!ls.length) return;
       const sec = h('section', { class: 'band' });
       sec.innerHTML = `<h2>${TOPICS[t].name} <span class="tag">${TOPICS[t].weight} of the exam</span></h2><p class="muted">${TOPICS[t].what}</p>`;
       const ul = h('ul', { class: 'list' });
-      ls.forEach(l => { const li = h('li'); li.innerHTML = `<a class="item" href="#lesson-${l.id}"><span class="done-mark ${L[l.id] ? 'on' : ''}" aria-label="${L[l.id] ? 'done' : 'not done'}">${L[l.id] ? '✓' : ''}</span><span class="title">${esc(l.title)}</span><span class="meta"><span class="small muted">${l.mins} min</span>${l.explorer ? '<span class="tag em">explorer</span>' : ''}</span></a>`; ul.append(li); });
+      ls.forEach(l => { const li = h('li'); li.innerHTML = `<a class="item" href="#lesson-${l.id}"><span class="done-mark ${L[l.id] ? 'on' : ''}" aria-label="${L[l.id] ? 'done' : 'not done'}">${L[l.id] ? '✓' : ''}</span><span class="title">${esc(l.title)}</span><span class="meta"><span class="small muted">${l.mins} min</span>${LV.videosFor('lesson', l.id).length ? '<span class="tag pink">video</span>' : ''}${l.explorer ? '<span class="tag em">explorer</span>' : ''}</span></a>`; ul.append(li); });
       sec.append(ul); wrap.append(sec);
     });
     app.append(wrap);
@@ -447,18 +460,20 @@ ${TECH.VERBS.map(v => `<tr><th>${v[0]}</th><td>${v[1]}</td><td>${v[2]}</td><td>$
 <p class="small"><a href="#learn">All lessons</a> · ${esc(TOPICS[l.topic].name)}</p>
 <h1>${esc(l.title)}</h1><p class="muted">${l.mins} minutes</p>
 <div class="idea"><b>The idea.</b> ${l.idea}</div>
+<div id="lvid"></div>
 <div class="lesson-body">${l.body}</div>
 <div id="sim"></div>
 <div id="exp"></div>
 ${l.traps && l.traps.length ? `<div class="traps"><h3>Traps that cost points</h3><ul>${l.traps.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}
 ${l.checks && l.checks.length ? '<h2>Check yourself</h2><div id="checks"></div>' : ''}
 <div class="row" style="margin-top:20px"><button class="btn ${done ? 'ghost' : 'em'}" id="mark" type="button">${done ? 'Marked as done ✓' : 'Mark lesson as done'}</button></div>
-<h2>Practise this topic</h2>
+<h2>Practice this topic</h2>
 <ul class="list">${qs.map(q => `<li class="q-li"><a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta"><span class="tag">${q.points} pts</span></span></a><a class="watch-link" href="#watch-${q.id}">Watch it solved</a></li>`).join('')}
 ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Drill: ${esc(d.title)}</span></a></li>`).join('')}</ul>
 <div class="tutor ai-only hidden"><div class="ex-head"><h3>Ask Claude about this lesson</h3><p class="ex-intro">Ask why something works, for another example, or to check your reasoning. Uses your own Claude account; the first question asks your permission.</p></div><div class="tb"><div id="msgs" aria-live="polite"></div><label class="ctl-name" for="tq-${l.id}">Your question</label><textarea id="tq-${l.id}" placeholder="e.g. Why does the forward equation have an inflow term?"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="ask" type="button">Ask</button><button class="btn ghost hidden" id="tstop" type="button">Stop</button></div></div></div>
 <div class="pager">${prev ? `<a class="btn ghost" href="#lesson-${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="btn ghost" href="#lesson-${next.id}">${esc(next.title)} →</a>` : ''}</div>`;
     app.append(wrap);
+    const lv = LV.videoCards(C, LV.videosFor('lesson', id), null, true); if (lv) wrap.querySelector('#lvid').append(lv);
     if (l.sim && window.SIMS && window.SIMS[l.sim]) { try { window.SIMS[l.sim](wrap.querySelector('#sim')); } catch (e) { console.error(e); wrap.querySelector('#sim').textContent = 'The simulation could not start.'; } }
     if (l.explorer && window.EXPLORERS[l.explorer]) { try { window.EXPLORERS[l.explorer](wrap.querySelector('#exp')); } catch (e) { wrap.querySelector('#exp').textContent = 'The explorer could not start.'; } }
     // checks
@@ -482,7 +497,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     // tutor
     const msgs = wrap.querySelector('#msgs'), ta = wrap.querySelector('#tq-' + l.id), ask = wrap.querySelector('#ask'), tstop = wrap.querySelector('#tstop');
     const turns = [];
-    const rules = `You are a patient tutor for the Society of Actuaries written-answer exam ALTAM (Advanced Long-Term Actuarial Mathematics; textbook: Dickson, Hardy and Waters, AMLCR 3rd edition). The student failed the exam once and wants to understand WHY things work rather than memorise. They are studying this lesson:\n\nTITLE: ${l.title}\nKEY IDEA: ${plain(l.idea)}\nLESSON TEXT: ${plain(l.body).slice(0, 7000)}\n\nAnswer each question clearly and conceptually. Use a small numerical example when it helps. Where relevant, say how an exam answer should be written to earn the points. Write maths in plain text (no LaTeX, no Markdown tables). Keep answers under 250 words unless asked for more. If you are not sure of a fact about the exam itself, say so.`;
+    const rules = `You are a patient tutor for the Society of Actuaries written-answer exam ALTAM (Advanced Long-Term Actuarial Mathematics; textbook: Dickson, Hardy and Waters, AMLCR 3rd edition). The student failed the exam once and wants to understand WHY things work rather than memorize. They are studying this lesson:\n\nTITLE: ${l.title}\nKEY IDEA: ${plain(l.idea)}\nLESSON TEXT: ${plain(l.body).slice(0, 7000)}\n\nAnswer each question clearly and conceptually. Use a small numerical example when it helps. Where relevant, say how an exam answer should be written to earn the points. Write math in plain text (no LaTeX, no Markdown tables). Keep answers under 250 words unless asked for more. If you are not sure of a fact about the exam itself, say so.`;
     ask.addEventListener('click', async () => {
       const qtext = ta.value.trim(); if (!qtext) return;
       const out = h('div', { class: 'msg ai' });
@@ -501,12 +516,12 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     wrap.innerHTML = `<h1>Written-answer practice</h1>
 <p class="lead">Twelve original questions in the style of the exam, 118 points in all. Each one can be redone with <b>fresh numbers</b> as often as you like, with a full solution and rubric for the new numbers.</p>
 <section class="grid2" style="margin:18px 0">
-  <div class="block pink"><h2 style="margin-top:0">How to use them</h2><ol><li>Start the timer: 2.7 minutes per point.</li><li>Write the answer as in the booklet: on paper or in the yellow box.</li><li>Open the model solution and tick only the rubric steps your answer <em>clearly</em> shows.</li><li>Log each lost point in the error log.</li><li>A week later, redo it with <b>fresh numbers</b>, so you can't rely on remembering the answer.</li></ol><p style="margin:.6em 0 0">Stuck, or new to the topic? <a href="#watch">Watch a question solved</a> first.</p></div>
+  <div class="block pink"><h2 style="margin-top:0">How to use them</h2><ol><li>Start the timer: 2.7 minutes per point.</li><li>Write the answer as in the booklet: on paper or in the yellow box.</li><li>Open the model solution and check off only the rubric steps your answer <em>clearly</em> shows.</li><li>Log each lost point in the error log.</li><li>A week later, redo it with <b>fresh numbers</b>, so you can't rely on remembering the answer.</li></ol><p style="margin:.6em 0 0">Stuck, or new to the topic? <a href="#watch">Watch a question solved</a> first.</p></div>
   <div class="block plain"><h2 style="margin-top:0">Then do the real thing</h2><p>After the bank, use the SOA's own past papers in the <a href="#exams">past exams</a> tracker. The plan schedules four full timed papers in the last five weeks.</p><p class="ai-only hidden">Each part also has <b>Ask Claude to grade</b>: it scores your typed answer against the rubric and says what was missing.</p></div>
 </section>`;
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
       const qs = QUESTIONS.filter(q => q.topic === t); if (!qs.length) return;
-      const sec = h('section', { class: 'band', style: 'padding:12px 0' }); sec.innerHTML = `<h2 style="margin-top:.4em">${TOPICS[t].name}</h2>`;
+      const sec = h('section', { class: 'band', style: 'padding:12px 0' }); sec.innerHTML = `<div class="row v-head"><h2 style="margin-top:.4em">${TOPICS[t].name}</h2><span class="spacer"></span>${howVideo(qs[0]) ? `<a class="watch-link" href="#video-${howVideo(qs[0]).id}">Video: how to answer</a>` : ''}</div>`;
       const ul = h('ul', { class: 'list' });
       qs.forEach(q => { const r = qScore(q); const li = h('li', { class: 'q-li' }); li.innerHTML = `<a class="item" href="#${q.id}"><span class="title">${esc(q.title)}</span><span class="meta">${q.excel ? '<span class="tag em">Excel practice</span>' : ''}<span class="tag">${q.points} pts</span><span class="small ${r ? '' : 'muted'}">${r ? `${pf(r.s)} / ${r.pts}${r.all ? '' : ' (partly graded)'}${r.seed ? ', fresh numbers' : ''}` : 'not attempted'}</span></span></a>${r ? `<a class="watch-link" href="#${q.id}~new">Fresh numbers</a>` : `<a class="watch-link" href="#watch-${q.id}">Watch</a>`}`; ul.append(li); });
       sec.append(ul); wrap.append(sec);
@@ -525,11 +540,11 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
     const pace = Math.round(q.points * 2.7), mode = ansMode();
     wrap.innerHTML = `
 <p class="small"><a href="#practice">All questions</a> · ${esc(TOPICS[q.topic].name)}</p>
-<div class="qhead"><div><h1>${esc(q.title)}</h1><div class="row"><span class="tag">${q.points} points</span>${q.excel ? '<span class="tag em">Good Excel practice: set it up as the Q1 workbook</span>' : ''}</div></div>
+<div class="qhead"><div><h1>${esc(q.title)}</h1><div class="row"><span class="tag">${q.points} points</span>${q.excel ? '<a class="tag em" href="#video-excel">Good Excel practice: set it up as the Q1 workbook</a>' : ''}</div></div>
 <div class="timer" id="timer"><div><div class="t" id="tt">0:00</div><div class="small muted">Exam pace ${pace} min</div></div><button class="btn small" id="tgo" type="button">Start</button><button class="btn ghost small" id="treset" type="button">Reset</button></div></div>
 <div class="row qmode"><b class="small">Numbers</b><a class="chip" href="#${q.id}"${seed ? '' : ' aria-current="true"'}>Original</a><a class="chip" href="#${q.id}~new"${seed ? ' aria-current="true"' : ''}>${seed ? 'Fresh numbers: set ' + seed : 'Fresh numbers'}</a>${seed ? `<a class="btn ghost small" href="#${q.id}~new">Another set</a>` : ''}</div>
 <div class="stem">${q.stem(v)}</div>
-<div class="row qmode"><b class="small">Answer by</b><div class="row" id="qmode"></div><span class="spacer"></span><a class="btn ghost small" href="#watch-${q.id}">${seed ? 'Watch the original solved' : 'Watch it solved'}</a><a class="btn ghost small" href="#watch-${q.id}-${seed ? 'fresh-' + seed : 'try'}">Write it step by step</a></div>
+<div class="row qmode"><b class="small">Answer by</b><div class="row" id="qmode"></div><span class="spacer"></span>${howVideo(q) ? `<a class="btn ghost small" href="#video-${howVideo(q).id}">Video: how to answer</a>` : ''}<a class="btn ghost small" href="#watch-${q.id}">${seed ? 'Watch the original solved' : 'Watch it solved'}</a><a class="btn ghost small" href="#watch-${q.id}-${seed ? 'fresh-' + seed : 'try'}">Write it step by step</a></div>
 <div id="parts"></div>
 <div class="card" style="margin-top:24px"><div class="score-line" id="total"></div><p class="muted small" id="totnote"></p><div id="tries"></div><div class="row"><button class="btn ghost" id="logerr" type="button">Log a lost point</button><a class="btn ghost" href="#practice">Back to the list</a></div></div>`;
     app.append(wrap);
@@ -547,7 +562,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       let s = 0, pts = 0, k = 0; const d = peekD();
       q.parts.forEach(p => { const g = (d.got || {})[p.id]; if (g) { s += partScore(q, p, g); pts += p.pts; k++; } });
       wrap.querySelector('#total').textContent = k ? `Self-graded: ${pf(s)} of ${pts} points (${k} of ${q.parts.length} parts graded)` : 'Not graded yet';
-      wrap.querySelector('#totnote').innerHTML = k === q.parts.length ? (s / pts >= 0.7 ? 'At or above 70%: a passing standard on this question. ' : 'Below 70%. Log what you lost. ') + `In a week or so, <a href="#${q.id}~new">redo it with fresh numbers</a>.` : 'Open each part\'s solution and tick the rubric to grade it.';
+      wrap.querySelector('#totnote').innerHTML = k === q.parts.length ? (s / pts >= 0.7 ? 'At or above 70%: a passing standard on this question. ' : 'Below 70%. Log what you lost. ') + `In a week or so, <a href="#${q.id}~new">redo it with fresh numbers</a>.` : 'Open each part\'s solution and check off the rubric to grade it.';
       const as = attempts(q), tr = wrap.querySelector('#tries'); tr.textContent = '';
       if (as.length > 1 || (as.length && as[0].seed !== seed)) tr.innerHTML = `<p class="small" style="font-weight:700;margin:.8em 0 .2em">Your attempts</p><ul class="small" style="margin:0">${as.slice(0, 8).map(a => `<li>${a.at ? esc(fmtDay(new Date(a.at))) + ': ' : ''}<a href="#${q.id}${a.seed ? '~' + a.seed : ''}">${a.seed ? 'fresh numbers, set ' + a.seed : 'original numbers'}</a>, ${pf(a.s)} / ${a.pts}${a.all ? '' : ' (partly graded)'}</li>`).join('')}</ul>`;
     };
@@ -565,7 +580,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       btns.append(bShow, bAI, bStop);
       const sol = h('div', { class: 'sol hidden' });
       const rub = p.rubric(v), got = ((d.got || {})[p.id]) || [];
-      sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(v)}</div><h4 style="margin-top:12px">Rubric: tick only what your answer clearly shows</h4>`;
+      sol.innerHTML = `<h4>Model solution</h4><div>${p.sol(v)}</div><h4 style="margin-top:12px">Rubric: check off only what your answer clearly shows</h4>`;
       const ul = h('ul', { class: 'rubric' }), line = h('div', { class: 'score-line' });
       const upd = () => { const g = []; ul.querySelectorAll('input').forEach((c, k) => { if (c.checked) g.push(k); }); const d1 = D(); sub(d1, 'got')[p.id] = g; d1.at = Date.now(); prune(q); Store.save('wa-' + q.id); line.textContent = `Part score: ${pf(partScore(q, p, g))} of ${p.pts}`; total(); };
       rub.forEach(([pt, txt], k) => {
@@ -583,7 +598,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       bAI.addEventListener('click', async () => {
         const ans = ab.el ? ab.el.value.trim() : '';
         if (!ans) { ai.classList.remove('hidden'); ai.textContent = mode === 'type' ? 'Type your answer in the yellow box first (the key lines are enough).' : 'Claude can only read typed answers. Choose "Type it" above, enter your key lines, then ask again. Or grade yourself with the rubric.'; return; }
-        const prompt = `You are an experienced grader for the Society of Actuaries written-answer exam ALTAM. Grade the candidate's answer to ONE part of a question exactly as an SOA grader would: award rubric points only for steps the answer clearly shows; errors carried forward from earlier parts are not penalised twice; a bare final answer earns little; forced "show that" answers are penalised; "explain"/"describe" need reasons.\n\nQUESTION CONTEXT:\n${plain(q.stem(v))}\n\nPART (${p.id}) [${p.pts} points]:\n${plain(p.q(v))}\n\nMODEL SOLUTION:\n${plain(p.sol(v))}\n\nRUBRIC:\n${rub.map(r => '- ' + r[0] + ' pt: ' + plain(r[1])).join('\n')}\n\nCANDIDATE'S ANSWER:\n${ans}\n\nReply in plain text (maths in plain text, no LaTeX, no Markdown headers or tables) with:\n1. "Score: X / ${p.pts}", then one line per rubric item saying awarded or not and why.\n2. What the candidate should have written to earn the missing points, written the way it should appear in the booklet.\n3. At most one presentation tip, only if it would have changed the score.\nBe specific and brief.`;
+        const prompt = `You are an experienced grader for the Society of Actuaries written-answer exam ALTAM. Grade the candidate's answer to ONE part of a question exactly as an SOA grader would: award rubric points only for steps the answer clearly shows; errors carried forward from earlier parts are not penalized twice; a bare final answer earns little; forced "show that" answers are penalized; "explain"/"describe" need reasons.\n\nQUESTION CONTEXT:\n${plain(q.stem(v))}\n\nPART (${p.id}) [${p.pts} points]:\n${plain(p.q(v))}\n\nMODEL SOLUTION:\n${plain(p.sol(v))}\n\nRUBRIC:\n${rub.map(r => '- ' + r[0] + ' pt: ' + plain(r[1])).join('\n')}\n\nCANDIDATE'S ANSWER:\n${ans}\n\nReply in plain text (math in plain text, no LaTeX, no Markdown headers or tables) with:\n1. "Score: X / ${p.pts}", then one line per rubric item saying awarded or not and why.\n2. What the candidate should have written to earn the missing points, written the way it should appear in the booklet.\n3. At most one presentation tip, only if it would have changed the score.\nBe specific and brief.`;
         bAI.disabled = true;
         const out = await askClaude(prompt, ai, { tier: 'complex', stop: bStop });
         bAI.disabled = false;
@@ -598,7 +613,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
   /* ================================================================ DRILLS */
   function viewDrills() {
     const wrap = h('div', { class: 'wrap' }), dr = P().drills || {};
-    wrap.innerHTML = `<h1>Calculation drills</h1><p class="lead">Fresh numbers every time, with the working shown afterwards. Use them to make the mechanical steps automatic, so exam time goes on the writing.</p><p><a class="btn em" href="#drill-mixed">Mixed drill across all topics</a></p>`;
+    wrap.innerHTML = `<h1>Calculation drills</h1><p class="lead">Fresh numbers every time, with the work shown afterward. Use them to make the mechanical steps automatic, so exam time goes on the writing.</p><p><a class="btn em" href="#drill-mixed">Mixed drill across all topics</a></p>`;
     [1, 2, 3, 4, 5, 6, 7].forEach(t => {
       const ds = DRILLS.filter(d => d.topic === t); if (!ds.length) return;
       const sec = h('section', { class: 'band', style: 'padding:10px 0' }); sec.innerHTML = `<h2 style="margin-top:.4em">${TOPICS[t].name}</h2>`;
@@ -714,7 +729,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
   /* ================================================================ PLAN */
   function viewPlan() {
     const wrap = h('div', { class: 'wrap' }), wi = weekIndex(), start = parseLocal(PLAN.start);
-    wrap.innerHTML = `<h1>The plan: 17 weeks to 20 April</h1><p class="lead">Weeks 1 to 9 rebuild each topic: lesson, explorer, drills, a bank question and SOA past questions on that topic. Weeks 10 to 12 mix topics under time. Weeks 13 to 16 are full three-hour papers, marked against the SOA solutions. Week 17 is light. Tick tasks as you go; they also feed the dashboard.</p><div id="weeks"></div>`;
+    wrap.innerHTML = `<h1>The plan: 17 weeks to 20 April</h1><p class="lead">Weeks 1 to 9 rebuild each topic: lesson, explorer, drills, a bank question and SOA past questions on that topic. Weeks 10 to 12 mix topics under time. Weeks 13 to 16 are full three-hour papers, graded against the SOA solutions. Week 17 is light. Check off tasks as you go; they also feed the dashboard.</p><div id="weeks"></div>`;
     app.append(wrap);
     const box = wrap.querySelector('#weeks');
     PLAN.weeks.forEach((w, i) => {
@@ -725,7 +740,7 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
       sm.innerHTML = `<span class="wk">Week ${i + 1}</span><span class="dates">${fmtDay(a)} – ${fmtDay(b)}</span><span style="font-weight:700">${esc(w.title)}</span><span class="spacer"></span><span class="small cnt">${doneN} of ${w.tasks.length}</span>`;
       det.append(sm);
       const ul = h('ul', { class: 'tasks' });
-      w.tasks.forEach((t, j) => {
+      inOrder(w.tasks).forEach(([t, j]) => {
         const key = `w${i}-${j}`, li = h('li', { class: pl[key] ? 'done' : '' }), cb = h('input', { type: 'checkbox', id: 'task-' + key, 'aria-label': 'Done: ' + t.text });
         cb.checked = !!pl[key];
         cb.addEventListener('change', () => { sub(P(), 'plan')[key] = cb.checked; Store.save('progress'); li.classList.toggle('done', cb.checked); sm.querySelector('.cnt').textContent = `${w.tasks.filter((_, jj) => sub(P(), 'plan')[`w${i}-${jj}`]).length} of ${w.tasks.length}`; });
@@ -883,7 +898,8 @@ ${ds.map(d => `<li><a class="item" href="#drill-${d.id}"><span class="title">Dri
   // helpers handed to the views in watch.js and exam.js
   const C = { variant, newSeed, loseOf, h, n, esc, plain, pf, app, QUESTIONS, TOPICS, PAST, PLAN, P, sub, Store, onLeave, onHide, partScore, qScore, weekIndex, localISO, today0, route, ansMode, modeChips, answerBox };
 
-  const VIEWS = { home: viewHome, watch: () => window.LAB_VIEWS.watchList(C), 'exam-room': () => window.LAB_VIEWS.examRoom(C), technique: viewTechnique, 'grade-it': viewTechnique, learn: viewLearn, practice: viewPractice, drills: viewDrills, cards: viewCards, plan: viewPlan, exams: viewExams, errors: viewErrors, tables: viewTables };
+  const LV = window.LAB_VIEWS;
+  const VIEWS = { home: viewHome, watch: () => window.LAB_VIEWS.library(C), 'exam-room': () => window.LAB_VIEWS.examRoom(C), technique: viewTechnique, 'grade-it': viewTechnique, learn: viewLearn, practice: viewPractice, drills: viewDrills, cards: viewCards, plan: viewPlan, exams: viewExams, errors: viewErrors, tables: viewTables };
 
   // Without a Claude account behind it, progress lives in this browser only: let the user move it.
   function backupRow() {

@@ -40,15 +40,15 @@
           sc: ST('hsd', { sim, lab, hl: { '0-1': 'in', '1-0': 'out', '1-2': 'out' }, focus: [1] }) },
         { p: 'a', say: L`Add the starting values. One line, and it shows what the equations are solved from: the life starts healthy.`, sc: ST('hsd', { sim, lab, focus: [0] }) },
 
-        { p: 'b', plan: 1, say: L`3 points: the method, step 1, step 2. "Show that it is 0.97" means the grader already has the answer, so the points are for the working: every number must be visible, and you give your own four-decimal value. Picture 10,000 healthy lives and push them along the arrows half a year at a time.`,
+        { p: 'b', plan: 1, say: L`3 points: the method, step 1, step 2. "Show that it is 0.97" means the grader already has the answer, so the points are for the work: every number must be visible, and you give your own four-decimal value. Picture 10,000 healthy lives and push them along the arrows half a year at a time.`,
           sc: ST('hsd', { count: { 0: '10,000', 1: '0', 2: '0' }, lab, cap: 'Per 10,000 lives healthy at age 50.' }) },
         { p: 'b', pts: [0], say: L`State the rule. The key words: the derivative is evaluated at the <em>start</em> of the step. Euler pretends the flow rates stay fixed for the whole half-year.` },
-        { p: 'b', say: L`Set the working out as a table, one row per time point: age, intensities, probabilities, derivatives. It shows every input at a glance, and it's the same layout you'd use in the Excel question.` },
+        { p: 'b', say: L`Set the work out as a table, one row per time point: age, intensities, probabilities, derivatives. It shows every input at a glance, and it's the same layout you'd use in the Excel question.` },
         { p: 'b', pts: [1], say: L`Step 1, from age 50: \(0.5\times0.030\times10{,}000 = ${c(f1[0])}\) lives fall sick and \(0.5\times0.004\times10{,}000 = ${c(f1[1])}\) die. Nobody is sick yet, so nobody recovers. That leaves ${n(r[1].p00, 4)} healthy and ${n(r[1].p01, 4)} sick.`,
           sc: ST('hsd', { count: { 0: c(H1), 1: c(S1), 2: c(K - H1 - S1) }, lab: { '0-1': c(f1[0]) + ' fall sick', '0-2': c(f1[1]) + ' die', '1-0': '0', '1-2': '0' }, hl: { '0-1': 'out', '0-2': 'out' }, cap: 'First half-year, age 50 to 50.5, per 10,000 lives.' }) },
         { p: 'b', say: L`Step 2 starts at age 50.5, so update the intensities: \(\mu^{01}=${n(r[1].m01, 3)}\), \(\mu^{02}=${n(r[1].m02, 4)}\). That update is exactly what the grader looks for. Sick lives exist now, so ${c(f2[2])} of them recover and flow back to Healthy (green).`,
           sc: ST('hsd', { count: { 0: c(H2), 1: c(S2), 2: c(K - H2 - S2) }, lab: { '0-1': c(f2[0]) + ' fall sick', '0-2': c(f2[1]) + ' die', '1-0': c(f2[2]) + ' recover', '1-2': c(f2[3]) + ' die' }, hl: { '0-1': 'out', '0-2': 'out', '1-0': 'in', '1-2': 'out' }, cap: 'Second half-year, age 50.5 to 51, per 10,000 lives.' }) },
-        { p: 'b', pts: [2], say: L`Then \({}_1p^{01}\): the question asked for it, so it carries marks. ${c(H2)} of the 10,000 are healthy at 51: \({}_1p^{00}=${n(r[2].p00, 4)}\), which rounds to the 0.97 you were asked to show.` },
+        { p: 'b', pts: [2], say: L`Then \({}_1p^{01}\): the question asked for it, so it carries points. ${c(H2)} of the 10,000 are healthy at 51: \({}_1p^{00}=${n(r[2].p00, 4)}\), which rounds to the 0.97 you were asked to show.` },
 
         { p: 'c', plan: 1, say: L`2 points: a number and a reason. Watch the rings: a ring is a life that has been sick at some point. A ring back in Healthy counts in \({}_tp^{00}\) (in State 0 now) but not in \({}_tp^{\overline{00}}\) (never left).`,
           sc: ST('hsd', { sim: Object.assign({}, sim, { id: 'q1c', T: 10, read: x => `In Healthy now ${n(x.frac[0], 3)} · never left Healthy ${n(x.never, 3)}` }), lab, cap: 'Run for 10 years so the gap is easy to see. Over the one year in the question it is small.' }) },
@@ -93,7 +93,7 @@
         { p: 'b', plan: 1, say: L`1 point: a reason in one or two sentences.`, sc: ST('hsd', { lab, focus: [0], note: { 0: 'premium due on every date spent here', 1: 'premium waived' } }) },
         { p: 'b', pts: [0], say: L`Two facts earn the point: premiums are waived during sickness, and a life who recovers starts paying again. \(\ddot a^{00}\) counts exactly the premium dates spent in State 0.` },
         { p: 'c', plan: 1, say: L`3 points. Thiele in words: the reserve grows with interest, plus premiums, minus benefits, minus, for every arrow out of the state, the intensity times the cost of that move. The cost of a move (the sum at risk) is what the insurer pays, plus the reserve it needs afterwards, minus the reserve it releases.`,
-          sc: ST('hsd', { lab: sar, cap: 'Each arrow is labelled with its sum at risk: the cost to the insurer when a policy makes that move.' }) },
+          sc: ST('hsd', { lab: sar, cap: 'Each arrow is labeled with its sum at risk: the cost to the insurer when a policy makes that move.' }) },
         { p: 'c', pts: [0], say: L`First, an observation that earns a point on its own: premiums and their expenses are paid only at whole years, so between those dates neither appears in the equations.` },
         { p: 'c', pts: [1], say: L`State 0: interest on the reserve, then one term for each arrow out of Healthy. Falling sick means the reserve must jump from \(V^{(0)}\) to \(V^{(1)}\); dying means paying 50,000 and releasing \(V^{(0)}\).`,
           sc: ST('hsd', { lab: sar, hl: { '0-1': 'out', '0-2': 'out' }, focus: [0] }) },
@@ -141,7 +141,7 @@
         { p: 'c', n: 0, say: L`Life 1 is observed from 59.6, so only 0.6 years fall in the band. Life 2 stays for 1.4 years, past 61, so only 1.0 counts. Life 3 is inside the band the whole time: 0.5.`, sc: lx(3) },
         { p: 'c', pts: [0], say: L`Lives 4 to 6 the same way. The table writes it out life by life, so the grader can give credit even if one entry is wrong.`, sc: lx(6) },
         { p: 'c', pts: [1], say: L`Only CI diagnoses count as events. Life 6 died at 60.9: its time counts in the exposure (it could have been diagnosed until then), but a death is a different transition.`, sc: lx(6, true) },
-        { p: 'd', plan: 1, say: L`2 points: the log-likelihood for all \(n\) lives with the notation defined, then the maximisation. "Define any notation you use" is an instruction: the grader looks for \(E^c\) and \(d\) defined in words.`, sc: like(false) },
+        { p: 'd', plan: 1, say: L`2 points: the log-likelihood for all \(n\) lives with the notation defined, then the maximization. "Define any notation you use" is an instruction: the grader looks for \(E^c\) and \(d\) defined in words.`, sc: like(false) },
         { p: 'd', say: L`Start with one life: it stays healthy for \(t_j\) (probability \(e^{-\mu t_j}\)) and then, if diagnosed, contributes the density \(\mu\). Then define the totals in words.` },
         { p: 'd', pts: [0], say: L`Multiply over all \(n\) lives. The data enter only through \(E^c\) (total time at risk) and \(d\) (number of diagnoses). Writing one life's likelihood instead of all \(n\) was a common way to lose this point.` },
         { p: 'd', pts: [1], say: L`Differentiate, set to zero, solve: \(\hat\mu = d/E^c\). The second derivative is negative, so it's a maximum: the top of the curve, where the slope is zero.`, sc: like(true) },
@@ -196,7 +196,7 @@
       const yr1 = WF([{ k: 'P', lab: 'Premium', v: 720, slot: 1 }, { k: 'E', lab: 'Expense\n5%', v: -36 }, { k: 'I', lab: 'Interest\n5%', v: 684 * 0.05 }, { k: 'C', lab: 'Expected\nclaims', v: -v.q[0] * 300000 }, { k: 'R', lab: 'Profit\nyear 1', total: true }],
         { fmt: f2, cap: 'Year 1, for a policy in force at the start of the year. No reserves yet.' });
       const pv = hl => BA({ cats, bars: vec(v.pr, 1, 'v').map((b, c) => (hl && c === 3 ? Object.assign(b, { slot: 'bad' }) : b)), fmt: f2, cap: 'Profit vector: per policy in force at the start of each year.' });
-      const sigB = BA({ cats, bars: vec(v.pr, 'muted', 'v', { w: 0.4, dx: -0.15, lab: '' }).concat(vec(v.sig, 1, 's', { w: 0.4, dx: 0.15 })), fmt: f2, cap: 'Grey: profit vector. Blue: profit signature, per policy issued.' });
+      const sigB = BA({ cats, bars: vec(v.pr, 'muted', 'v', { w: 0.4, dx: -0.15, lab: '' }).concat(vec(v.sig, 1, 's', { w: 0.4, dx: 0.15 })), fmt: f2, cap: 'Gray: profit vector. Blue: profit signature, per policy issued.' });
       const disc = BA({ cats: cats.concat(['NPV']), bars: vec(v.sig.map((x, t) => x / Math.pow(1.1, t)), 1, 's').concat([{ k: 'npv', c: 4, v: v.npv, slot: 'ink' }]), fmt: f2, cap: 'Each signature value discounted at 10%, then added up.' });
       const prem = BA({ cats: ['t = 0', 't = 1', 't = 2', 'EPV'], bars: [{ k: 'a', c: 0, v: 720, slot: 1 }, { k: 'b', c: 1, v: 720 * v.ip[1] / 1.1, slot: 1 }, { k: 'c', c: 2, v: 720 * v.ip[2] / 1.21, slot: 1 }, { k: 'd', c: 3, v: v.epvP, slot: 'ink' }], fmt: f2,
         cap: `Premiums per policy issued, discounted at 10%. Margin = ${n(v.npv, 2)} / ${n(v.epvP, 2)} = ${n(v.pm * 100, 2)}%.` });
@@ -259,21 +259,21 @@
         place(x0 + 170, 26, 'Funds invested at the start of the year (not to scale)', 'tickl');
         place(505, 112, `<table class="num compact"><thead><tr><th>Order</th><th>Interest</th><th>Expenses</th></tr></thead><tbody><tr><td>Interest first</td><td>${f0(v.gi)}</td><td>${f0(v.ge)}</td></tr><tr><td>Expenses first</td><td>${f0(v.gi2)}</td><td>${f0(v.ge2)}</td></tr></tbody></table>`, 'tbl', 210);
         if (k >= 2) place(505, 230, 'Mortality gain: deaths and reserves are both at the year end, so no interest or expense term enters it', 'bxnote', 210);
-      }, cap: k >= 1 ? L`The dark corner is \((E'-E)(i'-i)\): 1,000 × 5 × 0.015 = 75. Analyse interest first and it is counted in both gains (added to interest, taken off expenses); analyse expenses first and it is in neither. The total doesn't change.` : '' });
+      }, cap: k >= 1 ? L`The dark corner is \((E'-E)(i'-i)\): 1,000 × 5 × 0.015 = 75. Analyze interest first and it is counted in both gains (added to interest, taken off expenses); analyze expenses first and it is in neither. The total doesn't change.` : '' });
       return [
         { say: L`1,000 policies, one year. The insurer expected a profit of about ${n(v.expected / 1000, 0)} thousand and actually made ${n(v.actual / 1000, 0)} thousand. Analysis of surplus explains the gap, one assumption at a time.`,
           sc: BA({ cats: ['Expected profit', 'Actual profit'], bars: [{ k: 'x', c: 0, v: v.expected, slot: 'muted' }, { k: 'a', c: 1, v: v.actual, slot: 'ink' }], fmt: f0 }) },
         { p: 'a', plan: 1, say: L`2 points: the formula with the reserve at both ends, then the number. Expected profit is what the opening reserve and premium grow to, less claims, less the reserve still needed for the survivors.`, sc: per },
         { p: 'a', pts: [0], say: L`One policy first, everything on the expected basis: 5% interest, 50 expenses, \(q=0.006\).` },
         { p: 'a', pts: [1], say: L`Then scale up to the 1,000 policies.` },
-        { p: 'b', plan: 1, say: L`3 points, one per source, in the order given: interest, then expenses, then mortality. Each gain uses actual values for the sources already analysed and expected values for the rest.`, sc: gains(0) },
+        { p: 'b', plan: 1, say: L`3 points, one per source, in the order given: interest, then expenses, then mortality. Each gain uses actual values for the sources already analyzed and expected values for the rest.`, sc: gains(0) },
         { p: 'b', pts: [0], say: L`Interest: the expected-basis funds earned 6.5% instead of 5%.`, sc: gains(1) },
-        { p: 'b', pts: [1], say: L`Expenses: 5 more per policy, paid at the start of the year, so the loss includes interest at the <em>actual</em> rate, 1.065, because interest has already been analysed.`, sc: gains(2) },
+        { p: 'b', pts: [1], say: L`Expenses: 5 more per policy, paid at the start of the year, so the loss includes interest at the <em>actual</em> rate, 1.065, because interest has already been analyzed.`, sc: gains(2) },
         { p: 'b', pts: [2], say: L`Mortality: 2 fewer deaths than expected, each saving the sum at risk \(100{,}000-13{,}890\), not the full 100,000. The reserve would have been released on death anyway.`, sc: gains(3) },
         { p: 'c', plan: 1, say: L`1 point: check that the gains add up to actual minus expected. The check also catches arithmetic slips.` },
         { p: 'c', n: 2, pts: [0], say: L`Actual profit on the actual basis, then the reconciliation: the three gains add up exactly to the difference.`, sc: gains(4) },
         { p: 'd', plan: 1, say: L`2 points: why interest and expenses interact, and why mortality doesn't. The diagram is the interest earned in the year: funds across, interest rate up.`, sc: area(0) },
-        { p: 'd', pts: [0], say: L`Expenses are paid at the start of the year, so they would have earned interest. The small corner, the change in expenses times the change in interest rate, belongs to whichever source is analysed second, so the split depends on the order.`, sc: area(1) },
+        { p: 'd', pts: [0], say: L`Expenses are paid at the start of the year, so they would have earned interest. The small corner, the change in expenses times the change in interest rate, belongs to whichever source is analyzed second, so the split depends on the order.`, sc: area(1) },
         { p: 'd', pts: [1], say: L`Death claims and reserves are both year-end amounts, so the mortality gain involves neither the interest rate nor expenses: its value doesn't depend on where it comes in the order.`, sc: area(2) },
       ];
     } };
@@ -298,7 +298,7 @@
       }, cap: 'Value at age 50 of 1 a year paid monthly from 65 for life. Bars: the chance of still being alive to be paid.' };
       const ncB = BA({ cats: ['NC (PUC)', '2027 salary'], bars: [{ k: 'n', c: 0, v: v.NC, slot: 1 }, { k: 's', c: 1, v: v.S27, slot: 'muted' }], fmt: x => n(x, 0), cap: `${n(v.NC, 2)} / ${n(v.S27, 0)} = ${n(100 * v.NC / v.S27, 2)}% of salary.` });
       const B27 = v.B0, B28 = v.B1, newYr = 0.016 * v.FAS28, rise = 0.016 * 20 * (v.FAS28 - v.FASnow);
-      const tucW = WF([{ k: 'b0', lab: 'Accrued\nnow', v: B27, slot: 'muted' }, { k: 'n', lab: 'One more\nyear', v: newYr }, { k: 'r', lab: 'Pay rise on\n20 past years', v: rise }, { k: 'b1', lab: 'Accrued in\na year', total: true }],
+      const tucW = WF([{ k: 'b0', lab: 'Accrued\nnow', v: B27, slot: 'muted' }, { k: 'n', lab: 'One more\nyear', v: newYr }, { k: 'r', lab: 'Raise on\n20 past years', v: rise }, { k: 'b1', lab: 'Accrued in\na year', total: true }],
         { fmt: x => n(x, 0), yMin: 25000, cap: 'Accrued pension (a year, from 65) under TUC. The normal cost pays for both increases.' });
       const fct = x => Math.pow(1.05, -(65 - x)) * AM.tpx(x, 65 - x) * v.a12, sl = y => Math.pow(1.03, y);
       const fasNow = x => (sl(x - 3) + sl(x - 2) + sl(x - 1)) / 3, fasP = (sl(62) + sl(63) + sl(64)) / 3;
@@ -307,7 +307,7 @@
         marks: [{ x: 50, y: 100 * v.NC / v.S27, name: 'PUC ' + n(100 * v.NC / v.S27, 2) + '%', slot: 1, pos: 'l' }, { x: 50, y: 100 * v.NCT / v.S27, name: 'TUC ' + n(100 * v.NCT / v.S27, 2) + '%', slot: 2, pos: 'l', dy: -16 }] },
         'Normal contribution rate at each age for a member who joined at 30, same plan and basis.');
       return [
-        { say: L`A final-salary pension. The member is 50 with 20 years of service and retires at 65, 15 years from now. Nearly every mark in this question depends on two things: which salaries count, and how many years of service count.`, sc: sal([], () => false, 'Salary by calendar year. The valuation date is 1 January 2027.') },
+        { say: L`A final-salary pension. The member is 50 with 20 years of service and retires at 65, 15 years from now. Nearly every point in this question depends on two things: which salaries count, and how many years of service count.`, sc: sal([], () => false, 'Salary by calendar year. The valuation date is 1 January 2027.') },
         { p: 'a', plan: 1, say: L`2 points: FAS from the right three years, then the ratio. Write down which calendar years FAS uses: the 2025 examiners saw many answers that were one salary increase out.`, sc: proj },
         { p: 'a', say: L`Retiring on 1 January 2042 means the last three full years are 2039, 2040 and 2041: 13, 14 and 15 increases after 2026. And 20 years of service so far plus 15 to come makes 35.` },
         { p: 'a', pts: [0], say: L`FAS is the average of those three salaries.` },
@@ -320,15 +320,15 @@
         { p: 'b', pts: [0, 1], say: L`AL = accrued pension × deferred annuity factor: 20 years at 1.6% of the projected FAS.` },
         { p: 'c', plan: 1, say: L`2 points: the amount, then the rate on the 2027 salary.`, sc: ncB },
         { p: 'c', pts: [0], say: L`One more year of accrual at the projected FAS, valued with the same factor.` },
-        { p: 'c', pts: [1], say: L`The contribution is for 2027, so divide by the 2027 salary (92,700), not 2026's. Leaving the answer as an amount when a rate was asked for lost marks in 2026.` },
+        { p: 'c', pts: [1], say: L`The contribution is for 2027, so divide by the 2027 salary (92,700), not 2026's. Leaving the answer as an amount when a rate was asked for lost points in 2026.` },
         { p: 'd', plan: 1, say: L`2 points: the AL with today's salary, then the normal cost from the change in the accrued benefit.`, sc: now },
         { p: 'd', say: L`One line on the method: TUC uses FAS at the valuation date, with no future increases.` },
         { p: 'd', pts: [0], say: L`Current FAS uses 2024 to 2026. The AL uses the same deferred annuity factor.` },
         { p: 'd', say: L`The TUC normal cost is the value of the increase in the accrued benefit over the year.`, sc: tucW },
         { p: 'd', say: L`A year from now the member has 21 years of service <em>and</em> a FAS one year further on. Both increases count.` },
-        { p: 'd', pts: [1], say: L`Value the increase and divide by the 2027 salary. Taking only the new year of service would miss the pay rise on past service, which at 50 is a big part of the cost.` },
+        { p: 'd', pts: [1], say: L`Value the increase and divide by the 2027 salary. Taking only the new year of service would miss the raise on past service, which at 50 is a big part of the cost.` },
         { p: 'e', plan: 1, say: L`2 points: why TUC is higher at 50, and how it changes for a 30-year-old. The chart shows both rates over a whole career.`, sc: career },
-        { p: 'e', pts: [0], say: L`Under TUC the normal cost pays for this year's pay rise on all 20 years of past service, because the AL was valued at today's salary. PUC already paid for those rises in the AL.` },
+        { p: 'e', pts: [0], say: L`Under TUC the normal cost pays for this year's raise on all 20 years of past service, because the AL was valued at today's salary. PUC already paid for those raises in the AL.` },
         { p: 'e', pts: [1], say: L`At 30 there's little past service to revalue and a long time to discount, so TUC is below PUC. The TUC rate then climbs steeply with age, while PUC stays much flatter.` },
       ];
     } };
@@ -344,7 +344,7 @@
       const careB = BA({ cats: ages.map(String), every: 5, bars: ages.map((a, k) => ({ k: 's' + k, c: k, v: 0.015 * S(k) * Math.pow(1.02, 29 - k), slot: 3, lab: '' })), refY: [{ y: 0.015 * v.S64, name: '1.5% of final salary' }], yMin: 0,
         cap: `Each year’s CARE pension at 65, revalued at 2%. They add up to ${f0(v.ben)} a year.` });
       const grid = k => ({ t: 'custom', h: 300, title: 'Who bears each risk', draw: ({ g, s, place }) => {
-        const rows = ['Investment return', 'Annuity price at 65', 'Pay rises above 2%'], dc = ['member', 'member', 'n/a: fund not linked to salary'], ca = ['employer', 'employer', 'member'];
+        const rows = ['Investment return', 'Annuity price at 65', 'Raises above 2%'], dc = ['member', 'member', 'n/a: fund not linked to salary'], ca = ['employer', 'employer', 'member'];
         place(330, 30, '<b>DC</b>', 'tickl'); place(520, 30, '<b>CARE</b>', 'tickl');
         rows.forEach((r, i) => {
           const y = 80 + i * 76;
@@ -371,7 +371,7 @@
         { p: 'b', pts: [2], say: L`The ratio is ${n(100 * v.RR, 2)}%, short of the 50% target. The chart shows why: every slice grows at 2% while salaries grow at 3%, so each one ends up below 1.5% of final salary.` },
         { p: 'c', plan: 1, say: L`2 points. "Compare" means both designs, and for each one who bears which risk, and why.`, sc: grid(0) },
         { p: 'c', pts: [0], say: L`DC: the member carries the investment risk and the annuity-price risk at 65, because the pension is whatever the fund buys.`, sc: grid(1) },
-        { p: 'c', pts: [1], say: L`CARE: the formula fixes the pension, so the employer carries those risks. The member carries the risk that pay rises outrun the 2% revaluation, which is why the ratio came out below target.`, sc: grid(2) },
+        { p: 'c', pts: [1], say: L`CARE: the formula fixes the pension, so the employer carries those risks. The member carries the risk that raises outrun the 2% revaluation, which is why the ratio came out below target.`, sc: grid(2) },
         { p: 'd', plan: 1, say: L`2 points: the new rate, then the direction with a reason.`, sc: cCh },
         { p: 'd', pts: [0], say: L`Repeat (a) with 4% salary growth.` },
         { p: 'd', pts: [1], say: L`The target is tied to final salary, but contributions only earn 6%. The gap between return and salary growth is what makes saving early efficient, and at 4% that gap narrows, so a higher rate is needed.` },
@@ -396,7 +396,7 @@
         { fmt: x => n(x, 0), cap: 'Time 30 in the low-interest scenario.' });
       return [
         { say: L`Universal life is an account: money goes in, charges come out, interest is credited. Type A pays the face amount on death, so the insurer's own money at risk is the face amount minus the account value.`, sc: av(0) },
-        { p: 'a', plan: 1, say: L`3 points: the COI on the right amount, setting up the equations, then solving with the corridor check. "Show that it is 3,721" means the working is what's marked.` },
+        { p: 'a', plan: 1, say: L`3 points: the COI on the right amount, setting up the equations, then solving with the corridor check. "Show that it is 3,721" means the work is what gets graded.` },
         { p: 'a', say: L`Start with the pieces: the expense charge, and the COI mortality at 120% of the table.` },
         { p: 'a', say: L`Say what the sum at risk is. For Type A it's \(FA-AV_1\), so the COI depends on the year-end account value.` },
         { p: 'a', pts: [0], say: L`Two equations, two unknowns. The arrow shows the circularity: the account value needs the COI, and the COI needs the account value.`, sc: av(1) },
@@ -475,7 +475,7 @@
         { p: 'b', pts: [0], say: L`The bond part, then check that the two add up to the GMMB value.` },
         { p: 'b', pts: [1], say: L`The mechanism, not just the label: the liability grows as the fund falls, so the hedge has to gain when the fund falls, and a short position does that.`, sc: rn },
         { p: 'c', plan: 1, say: L`2 points: the real-world probability with survival, then why it's lower. Same random shocks, higher drift: fewer red paths.`, sc: rw },
-        { p: 'c', say: L`Standardise using the real-world distribution of \(\ln(S_{10}/S_0)\) given in the question.` },
+        { p: 'c', say: L`Standardize using the real-world distribution of \(\ln(S_{10}/S_0)\) given in the question.` },
         { p: 'c', pts: [0], say: L`Multiply by survival to 70: a claim needs the life alive <em>and</em> the fund below 100,000.` },
         { p: 'c', pts: [1], say: L`Risk-neutral probabilities are for pricing and hedging; real-world ones describe what's likely to happen. Expected equity returns are higher in the real world, so the fund is less likely to end below the guarantee.` },
         { p: 'd', plan: 1, say: L`2 points: the EPV of the charges, then the rate that pays for the guarantee.`, sc: chB },

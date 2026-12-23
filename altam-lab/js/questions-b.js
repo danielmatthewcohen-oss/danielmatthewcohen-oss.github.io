@@ -36,7 +36,7 @@
 \[ \text{Pension} = ${nat(P.acc)}\times${P.svc + N}\times${n(v.FAS, 2)} = ${n(v.ben, 2)},\qquad S_{${y(N)}} = ${M(P.S)}(${u})^{${N}} = ${n(v.S41, 2)} \]
 \[ R = \frac{${n(v.ben, 2)}}{${n(v.S41, 2)}} = ${pct(v.RR, 2)} \approx ${pct(v.RR, 0)} \]`; },
         rubric: v => [[1, L`FAS from the right three years (${v.N - 2}, ${v.N - 1}, ${v.N} increases): ${n(v.FAS, 2)}`], [1, L`${v.p.svc + v.N} years of total service, final salary ${n(v.S41, 2)}, ratio ${pc(v.RR, 2)}`]],
-        lose: L`Counting salary increases is where marks go: write out which calendar years FAS uses. The 2025 examiners saw many answers off by one increase.` },
+        lose: L`Counting salary increases is where points go: write out which calendar years FAS uses. The 2025 examiners saw many answers off by one increase.` },
       { id: 'b', pts: 2, q: v => L`Calculate the actuarial liability at 1 January ${v.Y} using the projected unit credit (PUC) method.`,
         sol: v => L`<p>PUC: accrued service (${v.p.svc} years) with projected FAS.</p>
 \[ v^{${v.N}}\,{}_{${v.N}}p_{${v.p.x}}\,\ddot a^{(12)}_{65} = (${nat(1 + v.p.i)})^{-${v.N}}(${n(v.p15, 5)})(${n(v.a12, 4)}) = ${n(v.fct, 5)} \]
@@ -46,7 +46,7 @@
         sol: v => L`\[ NC^{PUC} = ${nat(v.p.acc)}\times${n(v.FAS, 2)}\times${n(v.fct, 5)} = ${n(v.NC, 2)} \]
 \[ S_{${v.Y}} = ${M(v.p.S)}(${nat(1 + v.p.g)}) = ${n(v.S27, 0)},\qquad \frac{${n(v.NC, 2)}}{${n(v.S27, 0)}} = ${pct(v.NC / v.S27, 2)} \]`,
         rubric: v => [[1, L`One year of accrual at projected FAS: ${n(v.NC, 2)}`], [1, L`Rate on the ${v.Y} salary: ${pc(v.NC / v.S27, 2)}`]],
-        lose: v => L`Dividing by the ${v.Y - 1} salary. The contribution is for ${v.Y}, so the rate is on ${v.Y}'s salary. Leaving the answer as an amount when a rate is asked for lost marks in 2026.` },
+        lose: v => L`Dividing by the ${v.Y - 1} salary. The contribution is for ${v.Y}, so the rate is on ${v.Y}'s salary. Leaving the answer as an amount when a rate is asked for lost points in 2026.` },
       { id: 'd', pts: 2, q: v => L`Calculate the actuarial liability and the normal contribution rate for ${v.Y} using the traditional unit credit (TUC) method.`,
         sol: v => { const P = v.p, u = nat(1 + P.g), a = nat(P.acc), Y = P.Y; return L`<p>TUC uses FAS at the valuation date, with no future increases.</p>
 \[ \text{FAS}_{${Y}} = \frac{${M(P.S)}\big(${u}^{-2}+${u}^{-1}+1\big)}{3} = ${n(v.FASnow, 2)},\qquad AL^{TUC} = ${a}\times${P.svc}\times${n(v.FASnow, 2)}\times${n(v.fct, 5)} = ${n(v.ALT, 2)} \]

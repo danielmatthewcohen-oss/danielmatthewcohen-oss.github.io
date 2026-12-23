@@ -71,7 +71,7 @@
         PX('s23', 6, 'SOA Spring 2023 Q6 (GMMB/GMIB hedging)'), PX('f23', 3, 'SOA Fall 2023 Q3 (VA profit test, hedge)'), PX('s24', 6, 'SOA Spring 2024 Q6 (Type B UL with GMIB)')] },
       { title: 'Mixed practice and the Excel question', tasks: [
         T('technique', 'technique', 'Re-read the Excel question protocol', 15), PX('s23', 4, 'SOA Spring 2023 Q4 (CCRC Thiele/Euler), done fully in Excel to the Q1 rules', 45),
-        T('question', 'q-hsd-euler', 'Bank Q1 in Excel: inputs block, formulas only, labelled answers', 35), T('question', 'q-ul-b-profit', 'Bank Type B question in Excel, then write it up as a booklet answer', 40),
+        T('question', 'q-hsd-euler', 'Bank Q1 in Excel: inputs block, formulas only, labeled answers', 35), T('question', 'q-ul-b-profit', 'Bank Type B question in Excel, then write it up as a booklet answer', 40),
         T('note', 'errors', 'Error log review: which category costs you most?', 20), T('cards', 'cards', 'Flashcards daily', 60)] },
       { title: 'Mixed practice: weakest topics first', tasks: [
         T('note', 'dashboard', 'Use the dashboard: redo every bank question below 70%', 120), T('drill', 'mixed', 'Mixed drills: 20 across all topics', 40),
@@ -84,13 +84,13 @@
       { title: 'Full paper: October 2024 (registration closes 22 March)', tasks: [
         T('note', 'deadline', 'Registration deadline is Monday 22 March: confirm you are registered', 5),
         T('past', 'o24-all', 'Full timed paper: Fall 2024 (October). 3 hours, Excel for Q1, booklet for Q2–6', 180),
-        T('note', 'errors', 'Mark it with the SOA solutions; log every lost point; note your timing per question', 90)] },
+        T('note', 'errors', 'Grade it with the SOA solutions; log every lost point; note your timing per question', 90)] },
       { title: 'Full paper: Spring 2025', tasks: [
-        T('past', 's25-all', 'Full timed paper: Spring 2025', 180), T('note', 'errors', 'Mark and log; redo the two worst questions untimed', 120), T('cards', 'cards', 'Flashcards daily', 60)] },
+        T('past', 's25-all', 'Full timed paper: Spring 2025', 180), T('note', 'errors', 'Grade and log; redo the two worst questions untimed', 120), T('cards', 'cards', 'Flashcards daily', 60)] },
       { title: 'Full paper: Fall 2025', tasks: [
-        T('past', 'f25-all', 'Full timed paper: Fall 2025', 180), T('note', 'errors', 'Mark and log; redo the two worst questions untimed', 120), T('cards', 'cards', 'Flashcards daily', 60)] },
+        T('past', 'f25-all', 'Full timed paper: Fall 2025', 180), T('note', 'errors', 'Grade and log; redo the two worst questions untimed', 120), T('cards', 'cards', 'Flashcards daily', 60)] },
       { title: 'Full paper: Spring 2026 (the most recent)', tasks: [
-        T('past', 's26-all', 'Full timed paper: Spring 2026', 180), T('note', 'errors', 'Mark and log; redo the two worst questions untimed', 120), T('technique', 'technique', 'Re-read the calculation template and "show that" protocol', 15)] },
+        T('past', 's26-all', 'Full timed paper: Spring 2026', 180), T('note', 'errors', 'Grade and log; redo the two worst questions untimed', 120), T('technique', 'technique', 'Re-read the calculation template and "show that" protocol', 15)] },
       { title: 'Light review and logistics (exam Tuesday 20 April)', tasks: [
         T('technique', 'technique', 'Re-read "Write for the grader" once more', 30), T('cards', 'cards', 'Flashcards: everything due', 60),
         T('note', 'redo', 'Redo two bank questions you once got wrong, untimed', 60),
@@ -102,4 +102,7 @@
     const refs = Array.from(new Set(w.tasks.filter(t => t.kind === 'question').map(t => t.ref)));
     refs.forEach(ref => { const q = (window.QUESTIONS || []).find(x => x.id === ref); w.tasks.push(T('watch', ref, `Watch "${q ? q.title : ref}" solved, then do Your turn`, 30)); });
   });
+  // The videos for each week, again at the end of the list; app.js shows them first. Watching one ticks it off.
+  const WEEK_VIDEOS = [['tour', 'points', 'howmuch', 'mortality'], ['states', 'kolmogorov', 'matrices'], ['woolhouse', 'values', 'thiele', 'thiele-answer'], ['decrements', 'mle'], ['joint', 'joint-answer'], ['profit', 'profit-answer', 'gains'], ['pension', 'pension-answer'], ['ul', 'ul-answer'], ['guarantee', 'guarantee-answer', 'hedge'], ['excel']];
+  WEEK_VIDEOS.forEach((ids, i) => ids.forEach(id => { const v = (window.VIDEOS || []).find(x => x.id === id); if (v) window.PLAN.weeks[i].tasks.push(T('video', id, `Video: ${v.title}`, Math.ceil(v.secs / 60))); }));
 })();

@@ -152,7 +152,7 @@ function updateGhost(s, c) {
   else if (tool === 'stairs' || tool === 'escal') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), r = checkStairs(c.f, x, tool); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
   else if (tool === 'demolish') {
     const id = cell(s.f, s.cx), o = id > 0 && s.f === c.f && s.cx === c.cx && G.objs[id]; ok = true;
-    if (o) { const S = SHAFTS[o.type]; list = [{ x: o.x, f: S ? o.bot : o.f, w: o.w, h: S ? o.top - o.bot + 1 : 1, ok: false }]; text = 'Remove ' + objName(o).toLowerCase(); }
+    if (o) { const S = SHAFTS[o.type]; list = [{ x: o.x, f: S ? o.bot : o.f, w: o.w, h: S ? o.top - o.bot + 1 : 1, ok: false }]; text = buyOut(o) ? `Buy back for ${fmt(buyOut(o))}` : `Remove ${o.biz ? objName(o) : 'the ' + objName(o).toLowerCase()}`; }
     else { list = [{ x: Math.min(s.cx, c.cx), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: false }]; text = 'Clear empty floor'; }
   }
   if (!list) return; View.ghost = { type: tool, del: tool === 'demolish', list };
@@ -176,7 +176,9 @@ function commitBuild(s, c) {
   } finally { byHand = false; updateHud(); }
 }
 function askRemove(o, then) {
-  const go = () => { byHand = true; demolish(o.id); byHand = false; save(); if (then) then(); };
+  const go = () => { const m = G.money; byHand = true; const ok = removeRoom(o.id); byHand = false; if (!ok) return; if (G.money < m) floater(o.x + (o.w || 3) / 2, (o.f || 0) * 3 + 3, '−' + fmt(m - G.money), '#ffd9d6'); save(); updateHud(); if (then) then(); }, back = buyOut(o);
+  if (back > G.money) return showToast(`The owners want ${fmt(back)} to move out`, 'bad');
+  if (back) return ask('Buy this home back?', `The owners want ${fmt(back)} to move out. This can't be undone.`, `Pay ${fmt(back)}`, go);
   if (o.type === 'lobby' && o.f === 0 && doorLobbies().length === 1) return ask('Remove your only lobby?', 'Nobody will be able to get into the tower until you build another one.', 'Remove it', go);
   if (o.occ && TYPES[o.type].cat) return ask(`Remove ${objName(o)}?`, `${plural(TYPES[o.type].cap, isCat(o, 'office') ? 'worker' : isCat(o, 'condo') ? 'resident' : 'guest')} will have to leave. This can't be undone.`, 'Remove it', go);
   go();

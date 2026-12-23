@@ -113,9 +113,9 @@ const catIcon = t => (CATS.find(c => c && c.tools && c.tools.includes(t)) || { i
 const personRow = (p, i) => listRow(`data-person="${i}"`, avatar(p), esc(p.name), esc(statusOf(p)));
 
 // ---------- prices ----------
-const held = t => !G.auto || !!(G.hold && G.hold[t]); // the player looks after the price of this kind of room
+const byMe = t => !G.auto || !!(G.hold && G.hold[t]); // the player looks after the price of this kind of room
 function setHold(t, on) { if (typeof holdPrice === 'function') return holdPrice(t, !!on); G.hold = G.hold || {}; if (on) G.hold[t] = 1; else delete G.hold[t]; }
-function takePrice(t) { if (held(t)) return; setHold(t, 1); showToast(`Autopilot leaves the price of every ${typeName(t).toLowerCase()} to you now`, 'auto'); } // someone set it by hand
+function takePrice(t) { if (byMe(t)) return; setHold(t, 1); showToast(`Autopilot leaves the price of every ${typeName(t).toLowerCase()} to you now`, 'auto'); } // someone set it by hand
 const unitWord = t => ({ '/week': 'a week', ' sale': 'once', '/night': 'a night', '/visit': 'a visit' })[priceUnit(t)] || priceUnit(t).replace('/', 'a ');
 const PRICED = [['office', 'All offices', ['office']], ['home', 'All homes', ['condo']], ['bed', 'All hotel rooms', ['hotel']], ['ticket', 'All places to go', []]];
 const inGroup = i => Object.keys(TYPES).filter(t => priced(t) && G.stars >= TYPES[t].star && (PRICED[i][2].length ? PRICED[i][2].includes(catOf(t)) : !['office', 'condo', 'hotel'].includes(catOf(t))));
@@ -125,8 +125,8 @@ function setPrice(types, tier) { // everything of this kind, built already or st
   let n = 0; for (const t of types) { G.defTier[t] = tier; if (G.auto) setHold(t, 1); for (const o of objsOf(t)) if (canPrice(o)) { o.tier = tier; n++; } } save(); buildTray(); showToast(`${TIERS[tier]} price set${n ? ` on ${plural(n, 'room')}` : ''}. New ones start there too`);
 }
 function priceRow(types, name, ref, small) {
-  const { m, empty, away, n } = mixOf(types), own = types.every(held), one = types.length === 1 ? types[0] : '', all = m[0] + m[1] + m[2], sure = own && types.every(t => defTier(t) === defTier(types[0])) ? defTier(types[0]) : -1, tipFor = one && typeof venueTip === 'function' && isFun(one) ? objsOf(one).map(venueTip).find(Boolean) : '';
-  const say = n && !all ? 'All sold. This is for the next ones' : away ? `Turned away ${away.toLocaleString()} yesterday, so a higher price could work` : empty > 2 && !small ? `${empty} empty at these prices` : empty > 2 ? `${empty} empty. A lower price fills them sooner` : tipFor || '';
+  const { m, empty, away, n } = mixOf(types), own = types.every(byMe), one = types.length === 1 ? types[0] : '', all = m[0] + m[1] + m[2], sure = own && types.every(t => defTier(t) === defTier(types[0])) ? defTier(types[0]) : -1, tipFor = one && typeof venueTip === 'function' && isFun(one) ? objsOf(one).map(venueTip).find(Boolean) : '';
+  const say = n && !all ? 'All sold. This is for the next ones' : tipFor ? tipFor : away ? `Full at busy times: ${away.toLocaleString()} turned away yesterday` : empty > 2 && !small ? `${empty} empty at these prices` : empty > 2 ? `${empty} empty. A lower price fills them sooner` : '';
   return `<div class="price${small ? ' small' : ''}"><div class="pt"><b>${name}</b><small>${one ? `${n ? `${n} built, ` : 'None yet, '}paid ${unitWord(one)}` : `${n} built`}</small></div>${G.auto ? `<button class="whose${own ? ' me' : ''}" data-hold="${ref}" aria-pressed="${own}">${icon(own ? 'look' : 'auto')}${own ? 'I set it' : 'Autopilot'}</button>` : ''}
     <div class="seg wide" role="group" aria-label="Price of ${name.toLowerCase()}">${TIERS.map((t, i) => `<button data-def="${ref}:${i}" class="${i === sure ? 'on' : ''}" aria-pressed="${i === sure}"><b>${one ? fmt(tierPrice(one, i)) : t}</b>${one ? t : all ? `${m[i]} now` : ''}${one && all ? `<i>${m[i]}</i>` : ''}</button>`).join('')}</div>${say ? `<p class="sub">${esc(say)}</p>` : ''}</div>`;
 }
@@ -150,7 +150,7 @@ const BODY = {
     const rent = catObjs('office').filter(o => o.occ).reduce((a, o) => a + priceOf(o), 0), left = 7 - today() % 7, by = {}, up = upkeep(), cut = fullUpkeep() - up; for (const o of allObjs()) if (o.earned) { const n = TYPES[o.type].name; by[n] = (by[n] || 0) + o.earned; }
     const top = Object.entries(by).sort((a, b) => b[1] - a[1]);
     return `<div class="tiles three">${tile('In the bank', fmt(G.money))}${tile('Monday\'s rent', fmt(rent), left === 1 ? 'tomorrow' : `in ${left} days`)}${tile('Upkeep a day', fmt(up), cut ? `${fmt(cut)} saved` : '')}</div>
-      ${h4('Balance')}<div id="c1">${soon('Your balance')}</div>${h4('Income and spending')}<div id="c2">${soon('Daily totals')}</div><p class="sub">Spending includes construction. Office rent arrives each Monday.</p>
+      ${h4('Balance')}<div id="c1">${soon('Your balance')}</div>${h4('Income and spending')}<div id="c2">${soon('Daily totals')}</div><p class="sub">Spending includes construction. Office rent arrives each Monday.${typeof loanLine === 'function' && loanLine() ? ' ' + loanLine() : ''}</p>
       ${h4('Day by day')}<table><tr><th>Day</th><th>Income</th><th>Spending</th><th>Net</th></tr><tr><td>Today</td><td>${fmt(G.ledger.inc)}</td><td>${fmt(G.ledger.exp)}</td><td>${fmt(G.ledger.inc - G.ledger.exp)}</td></tr>${G.ledger.days.slice(0, 10).map(r => `<tr><td>${DAYN[(r.day + 6) % 7]}, ${r.day}</td><td>${fmt(r.inc)}</td><td>${fmt(r.exp)}</td><td>${fmt(r.inc - r.exp)}</td></tr>`).join('')}</table>
       ${top.length ? `${h4('Earned by the rooms you have now')}<table>${top.map(([n, v]) => `<tr><td>${n}</td><td>${fmt(v)}</td></tr>`).join('')}</table>` : ''}`;
   },
@@ -170,7 +170,7 @@ const BODY = {
   },
   rooms() {
     const cars = shafts().reduce((a, s) => a + s.cars.length, 0), built = Object.keys(TYPES).filter(t => t !== 'lobby' && count(t)), buy = typeof homeBuyers === 'function' ? homeBuyers() : null;
-    return `<div class="tiles three">${tile('Tenants', G.pop.toLocaleString())}${tile('Floors', towerFloors(), lowest() < 0 ? `and ${plural(-lowest(), 'basement level')}` : '')}${tile('Elevator cars', cars, `in ${plural(shafts().length, 'shaft')}`)}</div>${buy && buy.full ? `<p class="sub">${buy.sold >= buy.full ? `${plural(buy.sold, 'home')} sold this week. Buyers pay less until next week.` : `${buy.sold} of ${buy.full} homes sold at full price this week.`}</p>` : ''}
+    return `<div class="tiles three">${tile('Tenants', G.pop.toLocaleString())}${tile('Floors', towerFloors(), lowest() < 0 ? `and ${plural(-lowest(), 'basement level')}` : '')}${tile('Elevator cars', cars, `in ${plural(shafts().length, 'shaft')}`)}</div>${buy && buy.full ? `<p class="sub">${buy.sold >= buy.full ? `${plural(buy.sold, 'home')} sold this week, more than there are buyers for. New ones sell for less until Monday.` : `The city buys up to ${buy.full} homes a week at the full price. ${buy.sold} sold since Monday.`}</p>` : ''}
       ${h4('Rooms')}<div class="tb"><div class="tr"><span>Type</span><span>Built</span><span>Filled</span><span>Happy</span></div>${built.map(t => { const l = objsOf(t), a = avgOf(l); return `<button class="tr" data-find="${TYPES[t].name}"><span>${TYPES[t].name}</span><span>${l.length}</span><span>${TYPES[t].cat ? l.filter(o => o.occ).length : '–'}</span><span>${a == null ? '–' : a}</span></button>`; }).join('') || '<p class="sub">Nothing built yet.</p>'}</div>
       ${h4('Elevators')}<div class="ppl">${shafts().slice().sort((a, b) => waitOf(b) - waitOf(a)).slice(0, opened.has('lifts') ? 99 : 4).map(liftRow).join('')}</div>${shafts().length > 4 ? moreBtn('lifts', `Show all ${shafts().length}`) : ''}
       ${h4('Tenants over time')}<div id="c3">${soon('Growth')}</div>`;
@@ -183,8 +183,8 @@ function troubleRow(t) {
   const who = { auto: ['auto', 'Autopilot is on it'], better: ['check', 'Getting better'] }[t.who], ids = (t.ids || []).filter(i => G.objs[i]), k = 't' + t.k + ids[0], on = ids.length > 1 && opened.has(k);
   return `<div class="job ${t.who}">${icon(TROUBLE_ICON[t.k] || 'warn')}<span><b>${esc(t.title)}</b><small>${esc(t.detail || '')}</small>${who ? `<em>${icon(who[0])}${who[1]}</em>` : ''}</span><span class="two">${t.fix && t.who !== 'better' ? fixBtn(t.fix, t.who === 'you' ? 'pri' : '') : ''}${ids.length === 1 ? `<button class="btn" data-go="${ids[0]}">Show me</button>` : ids.length ? `<button class="btn" data-open="${k}">${on ? 'Hide them' : `Show all ${ids.length}`}</button>` : ''}</span>${on ? `<div class="ppl">${ids.slice(0, 60).map(i => SHAFTS[G.objs[i].type] ? liftRow(G.objs[i]) : roomRow(G.objs[i])).join('')}</div>` : ''}</div>`;
 }
-const NEWS_ICON = { family: 'family', birth: 'family', school: 'family', cup: 'trophy', title: 'trophy', star: 'star', vote: 'vote', election: 'vote', fire: 'flame', rescue: 'shield', cast: 'users', team: 'ball', goal: 'check', offer: 'cheers', move: 'home', money: 'coins', quake: 'quake', storm: 'storm' };
-const newsRow = l => { const go = l.id && G.objs[l.id], inn = `<span>Day ${+l.d}</span><p>${l.k && NEWS_ICON[l.k] ? icon(NEWS_ICON[l.k]) : ''}${esc(l.text)}</p>`; return go ? `<button data-go="${+l.id}" class="${l.big ? 'big' : ''}">${inn}</button>` : `<div class="${l.big ? 'big' : ''}">${inn}</div>`; };
+const NEWS_ICON = { family: 'family', birth: 'family', school: 'family', cup: 'trophy', title: 'trophy', star: 'star', vote: 'vote', election: 'vote', fire: 'flame', rescue: 'shield', cast: 'users', team: 'ball', goal: 'check', offer: 'cheers', move: 'home', money: 'coins' }, newsIcon = k => ICON[k] ? k : NEWS_ICON[k] || '';
+const newsRow = l => { const go = l.id && G.objs[l.id], inn = `<span>Day ${+l.d}</span><p>${newsIcon(l.k) ? icon(newsIcon(l.k)) : ''}${esc(l.text)}</p>`; return go ? `<button data-go="${+l.id}" class="${l.big ? 'big' : ''}">${inn}</button>` : `<div class="${l.big ? 'big' : ''}">${inn}</div>`; };
 
 // ---------- find ----------
 let foundList = [];
@@ -224,7 +224,7 @@ function deskClick(t, d) { // true when it was for the desk
   if (d.fix) { const was = tool; useFix(+d.fix); if (tool !== was) return true; return again(); } if (d.build) { if (G.stars < toolInfo(d.build).star || !HOOK.tool || !HOOK.tool(d.build)) pickTool(d.build); return true; }
   if (d.newshow) { const o = G.objs[+d.newshow]; if (o && newShow(o)) { Sound.play('ooh'); showToast(`${o.show.t} opens at ${objName(o)}`); save(); } return again(); }
   if (d.def) { const [ref, i] = d.def.split(':'); setPrice(typesFor(ref), +i); return again(); }
-  if (d.hold) { const T = typesFor(d.hold), on = !T.every(held); for (const x of T) setHold(x, on); save(); showToast(on ? 'These prices are yours now' : 'Autopilot sets these prices again', 'auto'); return again(); }
+  if (d.hold) { const T = typesFor(d.hold), on = !T.every(byMe); for (const x of T) setHold(x, on); save(); showToast(on ? 'These prices are yours now' : 'Autopilot sets these prices again', 'auto'); return again(); }
   if (d.sw) { flipSwitch(t, d.sw); return true; }
   return aimClick(d) || pilotClick(d);
 }

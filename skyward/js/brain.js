@@ -29,7 +29,8 @@ HOOK.pilotDay = () => {
   if (!STRATS[prefs.strat] && !onQuest() && top !== p.s && !(p.whole && p.n < HORIZON) && p.since > 20 && G.stars < 5 && book.s[top].n > 2 && book.s[top].m > q.m + 8) { pickPlan(top, false); showToast(`Autopilot is changing strategy to ${planName(top)}. It has been working better.`, 'auto'); }
 };
 HOOK.toast = (text, kind) => { // its everyday news goes on the card instead of piling up on screen
-  if (kind === 'auto' && text.startsWith('Autopilot: ')) { deed = text.slice(11).replace(/^./, c => c.toUpperCase()); deedAt = performance.now(); if (prefs.think) return; } showToast(text, kind);
+  if (kind === 'auto' && text.startsWith('Autopilot: ')) { deed = text.slice(11).replace(/^./, c => c.toUpperCase()); deedAt = performance.now(); if (prefs.think) return; }
+  const l = G.log[0], at = l && l.text === text ? l : 0; showToast(text, kind, { ic: at && kind !== 'big' && ICON[at.k] ? at.k : '', go: at && at.id && G.objs[at.id] && speed < 4 ? () => selectObj(at.id, true) : null }); // news about a room leads there
 };
 const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun: 'places to go out' };
 let nextUp = '', nextAt = 0;

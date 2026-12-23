@@ -5,7 +5,7 @@ let speedWas = 0, bulletin = null, bulletinEnd = 0, letGo = '', shake = { t: 1, 
 const slowDown = n => { if (!G.auto && speed > n) { speedWas = speedWas || speed; setSpeed(n); } }; // enough time to read and react
 const pressing = () => burning().length || (G.ev && (G.ev.ask || (G.ev.k === 'blackout' && !G.ev.paid)) && letGo !== G.ev.k + G.ev.t0) || (hurtRooms().length && letGo !== 'hurt' && performance.now() < bulletinEnd);
 HOOK.event = e => {
-  if (e.k === 'fire') { if (lastToast && lastToast.isConnected && !lastToast.onclick) toastGo(lastToast, () => selectObj(e.id, true)); if (!G.auto) { Sound.play('alarm'); slowDown(2); } }
+  if (e.k === 'fire') { if (!G.auto) { Sound.play('alarm'); slowDown(2); } }
   else if (e.k === 'vip') { if (!G.auto || speed < 3) Sound.play('ooh'); if (lastToast && lastToast.isConnected && !lastToast.onclick) toastGo(lastToast, () => { if (!e.p.dead) selectPerson(e.p, true); }); }
   else if (e.k === 'rave') { fireworks(8); Sound.play('ooh'); } else if (e.k === 'lanterns') { if (speed < 4) Sound.play('ooh'); } else if (e.k === 'caught' || e.k === 'find') Sound.play('coin');
   else if (e.k === 'news') { if (e.bad) { bulletin = e; bulletinEnd = performance.now() + 14000; } tellNews(e); if (e.bad) { letGo = ''; if (hurtRooms().length || (G.halt > G.tick)) slowDown(2); } if (speed < 4 || !G.auto) Sound.play(e.good ? 'ooh' : e.bad ? 'bad' : 'coin'); }

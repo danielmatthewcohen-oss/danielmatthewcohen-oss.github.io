@@ -195,7 +195,7 @@ function makeThumb() { // one picture at a time, just before a frame is drawn
 function fillPic(el) { // copies the shared picture into a card or panel
   const src = thumbs.get(el.dataset.pic); if (!src) { wantThumb(el.dataset.pic); return; }
   const c = document.createElement('canvas'), bw = el.clientWidth || 152, bh = el.clientHeight || 66, k = Math.min(2, devicePixelRatio || 1); c.width = bw * k; c.height = bh * k;
-  const g = c.getContext('2d'), s = Math.max(c.height / src.height, Math.min(c.width / src.width, c.height / src.height * 1.35)), w = src.width * s, h = src.height * s;
+  const g = c.getContext('2d'), s = Math.max(c.height / src.height, Math.min(c.width / src.width, c.height / src.height * 1.65)), w = src.width * s, h = src.height * s;
   g.imageSmoothingQuality = 'high'; g.drawImage(src, (c.width - w) / 2, (c.height - h) * .72, w, h); el.replaceChildren(c);
 }
 
@@ -211,7 +211,7 @@ function buildTray() {
   T.innerHTML = `<div class="cards">` + c.tools.map(t => {
     const I = toolInfo(t), lock = G.stars < I.star;
     return `<button style="--k:${kindCss(t === 'floor' ? 'lobby' : t)}" class="card${read === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${read === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
-  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Show me a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
+  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${facts ? info.desc.replace(/^\d+ \w+\. /, '') : info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Show me a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
   T.classList.remove('hidden'); T.dataset.c = openCat;
   T.querySelectorAll('[data-pic]').forEach(el => { if (el.dataset.pic !== 'floor') fillPic(el); });
   const cards = T.querySelector('.cards'), on = cards.querySelector('.on'); cards.scrollLeft = sx || (on ? on.offsetLeft - 60 : 0); document.documentElement.style.setProperty('--tray', T.offsetHeight + 'px');

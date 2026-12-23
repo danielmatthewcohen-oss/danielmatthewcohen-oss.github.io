@@ -20,8 +20,8 @@ function drawAim() {
 // ---------- goals ----------
 const buildBtn = t => { const n = toolInfo(t).name; return `<button class="btn" data-build="${t}">Build ${aOr(n)} ${/^[A-Z][a-z]* ?[A-Z]{2}/.test(n) ? n : n.toLowerCase()}</button>`; };
 const reqRow = r => {
-  const h = Math.min(r[1](G), r[2]), ok = h >= r[2], vip2 = /VIP/.test(r[0]), capped = r[3] === 'floor' && highest() >= G.top, can = !ok && !capped && r[3] && r[3] !== '$' && toolInfo(r[3]) && G.stars >= toolInfo(r[3]).star;
-  return `<div class="goal${ok ? ' ok' : ''}${can ? ' can' : ''}">${icon(ok ? 'check' : 'ring')}<b>${r[0]}</b><span>${amount(r, h)} of ${amount(r, r[2])}</span><div class="track"><i style="width:${clamp(h / r[2] * 100, 0, 100)}%"></i></div>${can ? `<button class="btn" data-build="${r[3]}" title="${esc(toolInfo(r[3]).name)}">Build</button>` : ''}</div>${ok ? '' : vip2 ? '<p class="sub in">VIPs drop by every couple of weeks. They like variety, happy places and short waits.</p>' : capped ? `<p class="sub in">${G.top} floors is the limit. A permit for more is under Room to grow.</p>` : ''}`;
+  const h = Math.min(r[1](G), r[2]), ok = h >= r[2], vip2 = /VIP/.test(r[0]), capped = r[3] === 'floor' && highest() >= G.top, can = !ok && !capped && r[3] && r[3] !== '$' && toolInfo(r[3]) && G.stars >= toolInfo(r[3]).star, more = !ok && capped && canGrow() && offers().find(o => o.k === 'top');
+  return `<div class="goal${ok ? ' ok' : ''}${can || more ? ' can' : ''}">${icon(ok ? 'check' : 'ring')}<b>${r[0]}</b><span>${amount(r, h)} of ${amount(r, r[2])}</span><div class="track"><i style="width:${clamp(h / r[2] * 100, 0, 100)}%"></i></div>${can ? `<button class="btn" data-build="${r[3]}" title="${esc(toolInfo(r[3]).name)}">Build</button>` : more ? `<button class="btn" data-grow="top"${G.money < more.cost ? ' disabled' : ''}>${fmt(more.cost)}</button>` : ''}</div>${ok ? '' : vip2 ? '<p class="sub in">VIPs drop by every couple of weeks. They like variety, happy places and short waits.</p>' : capped ? `<p class="sub in">${more ? `${G.top} floors is the limit now. ${more.label} for ${fmt(more.cost)}.` : `The city's limit is ${G.top} floors.`}</p>` : ''}`;
 };
 function growHTML() { // permits and land
   if (G.sc && !G.sc.done) return ''; const L = offers(); if (G.stars < 5) return `<h4 id="at-grow">Later on</h4><p class="sub">At five stars the city starts selling permits for taller towers, up to ${MAXF} floors, and the lots on both sides.</p>`;
@@ -69,6 +69,7 @@ BODY.town = () => (G.stars < 2 ? '<p class="sub">The city starts to notice you a
 
 // ---------- what arrives at the door ----------
 Object.assign(OFFER, {
+  loan: ev => typeof loanCard === 'function' ? loanCard(ev) : { ic: 'coins', b: 'The bank offers a loan', s: '', yes: 'Take it' },
   cast: ev => typeof castCard === 'function' ? castCard(ev) : { ic: 'users', b: 'Someone wants a word', s: '', yes: 'Go on' },
   kit: ev => ({ ic: 'ball', b: `The ${esc(ev.who)} are looking for a shirt sponsor`, s: 'Better gear for them, and our name on every shirt this season', yes: `Sponsor them, ${fmt(ev.cost)}`, off: G.money < ev.cost }),
   stairs: ev => ({ ic: 'stairs', b: 'A running club wants to race up your stairs', s: `${ev.n} runners to the top floor, and ${fmt(ev.pay)} in entry fees for you`, yes: 'On your marks' }),

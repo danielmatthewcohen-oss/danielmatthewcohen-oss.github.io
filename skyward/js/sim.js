@@ -88,6 +88,7 @@ function tierPrice(t, tier) { const b = basePrice(t) * PRICE_MULT[tier]; return 
 const priceOf = u => tierPrice(u.type, u.tier || 0);
 const priceUnit = t => (t = catOf(t)) === 'office' ? '/week' : t === 'condo' ? ' sale' : t === 'hotel' ? '/night' : ({ parking: '/car', cinema: '/ticket', theatre: '/ticket', restaurant: '/meal', bowling: '/game', ballroom: '/guest' })[t] || '/visit';
 const defTier = t => (G.defTier && G.defTier[t]) || 0;
+const LEAVE = [35, 35, 35], leaveLine = u => LEAVE[u.tier || 0]; // three days below this and they move out
 function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u) - (TYPES[u.type].picky || 0) - (G.trash || 0) - (u.pests ? 30 : 0) + spaLift(u) + (u.fam ? HOOK.famLift(u) : 0), 0, 100); }
 // [label, have, need, tool that helps]
 const STAR_REQS = {
@@ -152,7 +153,7 @@ function initObj(o) {
   if (SHAFTS[o.type]) {
     const n = o.cars && o.cars.length != null ? o.cars.length : (o.cars || 1);
     o.cars = []; o.q = {}; o.nq = 0; o.cl = null;
-    for (let i = 0; i < n; i++) o.cars.push(newCar(o));
+    for (let i = 0; i < n; i++) o.cars.push(newCar(o)); o.wt = [0, 0]; o.wy = [0, 0]; // ticks waited and boardings, today and yesterday
   }
 }
 const newCar = s => ({ pos: clamp(0, s.bot, s.top), prev: clamp(0, s.bot, s.top), dir: 0, pass: [], dwell: 0, target: null });
@@ -312,7 +313,7 @@ function startTrip(p, destId) {
     if (destId) noAccess(p, destId); else { recordTrip(p, 120); finishOut(p); }
     return;
   }
-  p.dest = destId; p.legs = legs; p.li = 0; p.fx = tx; p.waitT = 0; p.fl = 0; p.atT = false; p.t0 = G.tick;
+  p.dest = destId; p.legs = legs; p.li = 0; p.fx = tx; p.waitT = 0; p.wm = 0; p.fl = 0; p.atT = false; p.t0 = G.tick;
   active.add(p); advance(p);
 }
 function noAccess(p, destId) {
@@ -329,7 +330,7 @@ function advance(p) {
     const leg = p.legs[p.li];
     if (!p.atT) {
       const t = pickTransport(p, leg);
-      if (!t) { failTrip(p); return; }
+      if (!t) { if (!quiet && p.again !== srev) { p.again = srev; reroute(p); return; } failTrip(p); return; }
       p.tid = t.id; p.atT = true;
       const tx = t.x + 1.5;
       if (Math.abs(p.x - tx) > 0.8) { p.st = WALK; p.tx = tx; return; }
@@ -338,11 +339,22 @@ function advance(p) {
     const t = G.objs[p.tid];
     if (!t) { p.atT = false; continue; }
     if (t.type === 'stairs' || t.type === 'escal') { const e = t.type === 'escal'; p.st = STAIRS; p.timer = p.climb = e ? 2 : 4; if (!e) p.waitT += 3; if (++p.fl > 4) p.waitT += 8; p.sx = p.x; return; }
+    if (!quiet && !(serves(t, p.f) && serves(t, leg.to))) { p.again = srev; reroute(p); return; } // it stopped going there while they were on their way
     const q = t.q[p.f] || (t.q[p.f] = { u: [], d: [] });
     (leg.to > p.f ? q.u : q.d).push(p); t.nq++; t.cl = null;
     p.st = WAIT; p.qT = G.tick; p.qTo = leg.to; p.sid = t.id; return;
   }
   failTrip(p);
+}
+function reroute(p) { // the way there has changed: work it out again from here
+  const L = p.legs && p.legs.length ? route(p.f, p.legs[p.legs.length - 1].to, isCrew(p)) : null; p.st = WALK; p.atT = false; if (!L) { failTrip(p); return; } p.legs = L; p.li = 0; advance(p);
+}
+function letOff(s) { // an elevator that no longer stops where its riders are going lets them out there; anyone waiting for such a stop finds another way
+  const off = [], lost = [];
+  for (const c of s.cars) { if (c.pass.some(p => !serves(s, p.qTo))) c.pass = c.pass.filter(p => serves(s, p.qTo) || (off.push(p), false)); if (c.target != null && !serves(s, c.target)) c.target = null; }
+  for (const k in s.q) { const q = s.q[k], here = serves(s, +k); for (const w of ['u', 'd']) if (q[w].length && !(here && q[w].every(p => serves(s, p.qTo)))) q[w] = q[w].filter(p => { if (here && serves(s, p.qTo)) return true; p.waitT += G.tick - p.qT; lost.push(p); return false; }); }
+  if (!off.length && !lost.length) return 0; s.nq = 0; s.cl = null; for (const k in s.q) s.nq += s.q[k].u.length + s.q[k].d.length;
+  for (const p of off) { p.f = p.qTo; p.x = s.x + 1.5; p.li++; p.atT = false; p.st = WALK; advance(p); } for (const p of lost) { p.again = srev; reroute(p); } return off.length + lost.length;
 }
 function failTrip(p) { // the transport vanished mid-trip: teleport them through it
   active.delete(p); p.waitT += 60;
@@ -377,7 +389,10 @@ function recordTrip(p, extra = 0) {
   if (!u || u.ev == null) return;
   const w = (p.waitT || 0) + extra;
   const score = clamp(100 - w * 1.1, 0, 100);
-  u.ev += (score - u.ev) * (p.kind === 'visitor' ? 0.05 : 0.15);
+  u.ev += (score - u.ev) * (p.kind === 'visitor' ? 0.05 : 0.15); if (!quiet) noteTrip(u, p, w);
+}
+function noteTrip(u, p, w) { // for the screens: tw, the average wait lately; ts, the elevator that kept them longest; tb, things are better than the rating shows
+  u.tw = u.tw == null ? w : u.tw + (w - u.tw) * .25; u.tm = (u.tm || 0) * .92; if ((p.wm || 0) >= u.tm && p.ws) { u.tm = p.wm; u.ts = p.ws; } u.tb = 100 - u.tw * 1.1 > u.ev + 8 || (u.strikes && rating(u) >= leaveLine(u)) ? 1 : 0;
 }
 function killPerson(p) {
   p.dead = true; active.delete(p);
@@ -434,7 +449,7 @@ function carTick(s, c) {
     if (q && c.dir) {
       const list = c.dir > 0 ? q.u : q.d;
       while (list.length && c.pass.length < cap) {
-        const p = list.shift(); s.nq--; s.cl = null; p.waitT += (G.tick - p.qT) * (cosy(f) ? .5 : 1); p.st = RIDE; c.pass.push(p); did = true;
+        const p = list.shift(); s.nq--; s.cl = null; p.waitT += (G.tick - p.qT) * (cosy(f) ? .5 : 1); if (!quiet) waited(p, s); p.st = RIDE; c.pass.push(p); did = true;
       }
     }
     if (did) { c.dwell = 1; return; }
@@ -476,6 +491,7 @@ function toggleStop(s, f) { // an elevator can pass by floors it isn't needed on
   for (const p of [...active]) if (p.tid === s.id && p.atT && p.st === WALK) { p.atT = false; advance(p); }
   return true;
 }
+function waited(p, s) { const w = G.tick - p.qT; s.wt[0] += w; s.wt[1]++; if (w > (p.wm || 0)) { p.wm = w; p.ws = s.id; } }
 function giveUpSweep() {
   if (G.halt > G.tick) return;
   for (const s of shafts()) if (s.nq) for (const k in s.q) {
@@ -483,7 +499,7 @@ function giveUpSweep() {
     for (const list of [q.u, q.d]) {
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
-        if (G.tick - p.qT > 240) { list.splice(i, 1); s.nq--; s.cl = null; p.waitT += G.tick - p.qT; failTrip(p); }
+        if (G.tick - p.qT > 240) { list.splice(i, 1); s.nq--; s.cl = null; p.waitT += G.tick - p.qT; if (!quiet) waited(p, s); failTrip(p); }
       }
     }
   }
@@ -526,6 +542,7 @@ function newDay() {
   G.hist.push([d, Math.round(G.money), G.pop, G.ledger.inc, G.ledger.exp, hn ? Math.round(hs / hn) : 0, G.visN, Math.round(G.fame)]);
   if (G.hist.length > 240) G.hist.splice(0, G.hist.length - 240);
   G.ledger.inc = 0; G.ledger.exp = 0;
+  if (!quiet) for (const s of shafts()) { s.wy = s.wt; s.wt = [0, 0]; }
   // upkeep
   const up = upkeep(); if (up) spend(up);
   lifeDay(d, wd); HOOK.daily(d, wd);
@@ -539,7 +556,7 @@ function newDay() {
   // tenant reviews
   for (const o of allObjs()) {
     if ((!isCat(o, 'office') && !isCat(o, 'condo')) || !o.occ) continue;
-    const score = rating(o);
+    const score = rating(o); if (!quiet && (wd === 0 || wd === 6) && isCat(o, 'office')) continue; // yesterday they were closed
     if (score < 35) { o.strikes++; if (o.strikes >= 3) vacate(o, 'the commute got to be too much'); }
     else o.strikes = 0;
   }
@@ -608,6 +625,7 @@ function hourly(h) {
       }
     }
   }
+  if (!quiet) for (const s of shafts()) letOff(s);
   visitors(h, wd);
   lifeHour(h);
   people = people.filter(p => !p.dead || active.has(p));
@@ -695,7 +713,7 @@ function placeUnit(type, f, x) {
   spend(r.cost); if (f < 0) dig(f, [...Array(TYPES[type].w).keys()].map(i => x + i).filter(q => !cell(f, q)));
   const u = addObj({ type, f, x, w: TYPES[type].w, tier: defTier(type) });
   for (let i = 0; i < u.w; i++) setCell(f, x + i, u.id);
-  staffUp(u); if (G.goal && G.goal.k === 'build') G.goal.c++;
+  staffUp(u); if (G.goal && G.goal.k === 'build') { G.goal.c++; if (rec) { rec.goal = G.goal; rec.n = (rec.n || 0) + 1; } }
   invalidate(); updatePop(); checkStars();
   return u;
 }
@@ -784,6 +802,10 @@ function demolish(id) {
   // anyone heading here re-routes on their next leg; people on stairs finish the flight
   for (const p of [...active]) if (p.tid === id && p.st !== STAIRS) { p.atT = false; advance(p); }
 }
+const buyOut = o => o && isCat(o, 'condo') && o.occ && o.soldFor || 0; // what the owners of a sold home want before they leave
+function removeRoom(id) { // by the player's own hand: a sold home has to be bought back first
+  const o = G.objs[id], c = buyOut(o); if (!o) return false; if (c > G.money) { toast(`The owners want ${fmt(c)} to move out`, 'bad'); return false; } if (c) spend(c); demolish(id); return true;
+}
 function demolishSlabs(f, x1, x2) {
   const a = Math.min(x1, x2), b = Math.max(x1, x2); let n = 0, blocked = 0;
   for (let x = a; x <= b; x++) {
@@ -806,7 +828,7 @@ function extendShaft(s, dir) {
   spend(S.perFloor);
   for (let i = 0; i < 3; i++) setCell(f, s.x + i, s.id);
   if (dir > 0) s.top = f; else { s.bot = f; s.f = f; } s.cl = null;
-  invalidate();
+  invalidate(); if (!quiet) letOff(s); // an express gives up its old end stop when it grows
 }
 
 
@@ -860,7 +882,7 @@ function undoLast() {
   undoStack.pop();
   for (const id of r.ids) demolish(id);
   for (let i = r.cells.length - 1; i >= 0; i--) { const [f, x, old] = r.cells[i]; setCell(f, x, old > 0 && !G.objs[old] ? -1 : old); }
-  G.money += r.cost; G.ledger.exp -= r.cost;
+  G.money += r.cost; G.ledger.exp -= r.cost; if (r.goal && G.goal === r.goal) G.goal.c = Math.max(0, G.goal.c - r.n);
   invalidate(); updatePop();
   return true;
 }
@@ -1235,9 +1257,10 @@ function swapVenue() { // the quietest venue makes way for the kind that does be
 }
 const freshNotes = () => { apNote = liftFund = null; sells = {}; weighed = swapDay = redoDay = -1; lastDeed = Infinity; swapped.clear(); redoAt.clear(); openKey = ''; };
 let liftFund = null; // a queue that no extra car can fix: the money goes to a second elevator first
+const homeOf = s => quiet ? null : blocks().find(B => s.x + 1 >= B.L && s.x + 1 <= B.R); // the tower an elevator really stands in; two neighbors can both use one on the edge
 function moreLifts(sh) {
-  const B = blocks().find(B => sh.x >= B.L - 3 && sh.x <= B.R + 1 && (B !== BLOCKS[0] || (sh.x >= B.L && sh.x <= B.R))) || BLOCKS[0]; if (shafts().filter(q => q.type === sh.type && near(B, q) && q.bot === sh.bot).length > 1) return;
-  const x = siteFor(B, sh.type, sh.bot, sh.top), S = SHAFTS[sh.type]; if (x < 0) return; const cost = S.base + S.perFloor * (sh.top - sh.bot + 1) + S.car * 2;
+  const H = homeOf(sh), B = H || blocks().find(B => sh.x >= B.L - 3 && sh.x <= B.R + 1 && (B !== BLOCKS[0] || (sh.x >= B.L && sh.x <= B.R))) || BLOCKS[0]; if (shafts().filter(q => q.type === sh.type && (H ? homeOf(q) === H : near(B, q)) && q.bot === sh.bot).length > 1) return;
+  const x = siteFor(B, sh.type, sh.bot, sh.top), S = SHAFTS[sh.type]; if (x < 0 || (H && (x + 1 < H.L || x + 1 > H.R))) return; const cost = S.base + S.perFloor * (sh.top - sh.bot + 1) + S.car * 2;
   if (cost > spare()) { if (!liftFund || liftFund.cost > cost || liftFund.day < today()) liftFund = { cost, what: `a second ${S.name.toLowerCase()} for ${flName(sh.bot)}–${flName(sh.top)}`, day: today() }; return; }
   const r = checkShaft(sh.type, x, sh.bot, sh.top); if (!r.ok) return; placeShaft(sh.type, x, sh.bot, sh.top); const s = shafts().find(q => q.x === x && q.type === sh.type && q.bot === sh.bot);
   for (let i = 0; s && i < 2; i++) { spend(S.car); s.cars.push(newCar(s)); } liftFund = null; apLog(`Added a second ${S.name.toLowerCase()} for ${flName(sh.bot)}–${flName(sh.top)}, where the queues were longest`);

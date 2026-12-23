@@ -39,7 +39,7 @@ V['puzzles-mix'] = el => { let n = 0; return root.Session(el, { title: 'Your puz
 V['puzzles-theme'] = (el, t) => { if (!Coach.THEME[t]) return go('puzzles'); return root.Session(el, { title: nice(t), themes: [t], next: used => { const a = Store.s.themes[t], base = mixR() - 80 + (a && a[1] > 5 ? (a[0] / a[1] - .7) * 500 : 0); return U.choosePuzzles({ r: base, themes: [t], skip: used })[0]; } }); };
 
 /* ---------- the puzzle page ---------- */
-const GROUPS = [['Winning material', ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'trappedPiece']], ['Making it work', ['capturingDefender', 'deflection', 'attraction', 'sacrifice', 'quietMove', 'defensiveMove', 'advancedPawn', 'promotion']], ['Checkmate', ['mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'smotheredMate']]];
+const GROUPS = [['Winning material', ['hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'doubleCheck', 'trappedPiece', 'xRayAttack']], ['Making it work', ['capturingDefender', 'deflection', 'attraction', 'sacrifice', 'intermezzo', 'clearance', 'interference', 'quietMove', 'defensiveMove']], ['Checkmate and attack', ['mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'smotheredMate', 'namedMate', 'kingsideAttack', 'exposedKing']], ['Endings', ['pawnEndgame', 'rookEndgame', 'minorEndgame', 'queenEndgame', 'advancedPawn', 'promotion', 'zugzwang']]];
 V.puzzles = el => {
   wait(el); let off = false; U.loadPuzzles().then(() => {
     if (off) return; const s = Store.s, due = U.dueCards(s.deck).length, deck = Object.values(s.deck).filter(c => !c.off).length, cnt = {}; for (const t of Object.keys(Coach.THEME)) cnt[t] = 0; for (const id of root.UI.all()) for (const t of U.themesOf(id)) if (t in cnt) cnt[t]++;
@@ -48,7 +48,7 @@ V.puzzles = el => {
         h('div.card', h('h2', 'Your mistakes'), h('p', 'Positions from your own games where you went wrong. They come back until you get them right.'), h('p.mut', deck ? `${due} ready now, ${deck} in the deck.` : 'Review a game to fill this deck.'), h('a.btn', { href: deck ? '#puzzles-mistakes' : '#play' }, deck ? 'Practise' : 'Play a game')),
         h('div.card', h('h2', 'Loose pieces'), h('p', 'One minute. Spot what can be taken. The fastest way to stop losing pieces.'), h('p.mut', s.vision.best ? `Your best: ${s.vision.best} in a minute.` : 'No score yet.'), h('a.btn', { href: '#puzzles-vision' }, 'Start'))),
       GROUPS.map(([g, ts]) => h('div.sec', h('h2', g), h('table', h('thead', h('tr', h('th', 'Theme'), h('th', { style: 'width:34%' }, 'First-try success'), h('th.n', 'Puzzles'))), h('tbody', ts.filter(t => cnt[t] > 4).map(t => { const a = s.themes[t], p = a && a[1] >= 1 ? Math.round(a[0] / a[1] * 100) : null; return h('tr', h('td', h('a', { href: '#puzzles-theme-' + t }, nice(t))), h('td', p === null ? h('span.mut', 'Not tried') : h('div.pct', { style: 'grid-template-columns:1fr 3.2em' }, h('div.meter', { 'aria-hidden': 'true' }, h('i', { style: `width:${p}%` })), h('span.num', p + '%'))), h('td.n', String(cnt[t]))); }))))),
-      h('p.small.mut', `${U.count} puzzles from engine games at club level. Ratings are estimates.`)));
+      h('p.small.mut', `${U.count.toLocaleString()} puzzles from real games, chosen from the free Lichess collection. Their ratings come from the people who tried them.`)));
   }, () => failed(el)); return () => { off = true; };
 };
 

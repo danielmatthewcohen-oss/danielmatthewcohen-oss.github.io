@@ -1,5 +1,5 @@
 // Names the tactical ideas in a puzzle. moves[0] is the opponent's move, moves[1] the solver's first move.
-// Theme names follow the ones Lichess uses, so that puzzle set could be swapped in later.
+// Theme names follow the ones Lichess uses. The puzzles bring their own; this is for moves in your games.
 (function (root) {
 'use strict';
 const C = root.Core || require('./core.js');

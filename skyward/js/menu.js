@@ -10,6 +10,7 @@ function showMenu() {
     }).join('')}</div>
     <div class="btns"><button class="btn" data-m="export">${icon('save')}Save a copy</button><button class="btn" data-m="import">${icon('load')}Open a copy</button><button class="btn red" data-m="restart">Start over</button></div><p class="sub" style="margin-top:9px">Towers are kept on this device only. Save a copy to move one to another device.</p>
     <h4>Sound and display</h4>${SW.map(([k, n, s]) => `<button class="set" data-sw="${k}" role="switch" aria-checked="${!!prefs[k]}"><span>${n}${s ? `<small>${s}</small>` : ''}</span><i class="sw${prefs[k] ? ' on' : ''}"></i></button>`).join('')}
+    <button class="set" data-life role="switch" aria-checked="${!G.calm}"><span>Fires and thieves<small>Turn off for a peaceful life in this tower</small></span><i class="sw${G.calm ? '' : ' on'}"></i></button>
     <div class="set"><span>Picture quality<small>Auto keeps things smooth</small></span><div class="seg">${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, n]) => `<button data-q="${k}" class="${prefs.quality === k ? 'on' : ''}"><b>${n}</b></button>`).join('')}</div></div>`);
   $('tName').oninput = e => { G.name = e.target.value.trim(); }; $('tName').onchange = save;
 }
@@ -19,16 +20,23 @@ const HOW = [
   ['cash', 'Get paid', 'Offices pay rent every Monday. Homes sell once. Hotel rooms earn each night, and places like cafés earn per visitor.'],
   ['tag', 'Set prices', 'High, Medium or Low. High earns more, but fills slowly and people get annoyed sooner.'],
   ['heat', 'Watch the mood', 'Long elevator waits make people unhappy. After three bad days in a row they move out. The heart button colors rooms by happiness.'],
+  ['ticket', 'Give people a night out', 'Clubs, theaters, bowling and more bring visitors from the whole city. Variety makes the tower famous, and fame brings bigger crowds. Change films, plays and DJs before they get old.'],
+  ['shield', 'Hire staff', 'Housekeeping cleans hotel rooms, guards catch thieves and put out fires, a clinic looks after the sick, and recycling keeps the trash down.'],
+  ['dig', 'Go underground', 'Ten basement levels are waiting. Loud places draw a bigger crowd down there, servers earn more the deeper they sit, and diggers sometimes find treasure.'],
+  ['flame', 'Watch for trouble', 'If a room catches fire, send guards or call the city fire crew. You can turn fires and thieves off in the menu.'],
   ['star', 'Earn stars', 'Each star unlocks new rooms. Tap the stars at the top to see what comes next.'],
   ['auto', 'Let it run', 'Autopilot builds and manages the tower for you. Turn it on or off whenever you like.'],
   ['look', 'Get around', 'Drag to move, pinch to zoom, double-tap to jump in close. While building, use two fingers to move. Tap anyone to see who they are, and follow them through their day.'],
 ];
 function showHelp() {
-  modal(`<h2>How to play</h2><div class="how">${HOW.map(([i, t, d]) => `<div><span class="ic">${icon(i)}</span><p><b>${t}</b><br>${d}</p></div>`).join('')}</div>${note('Homes dislike being right next to cafés, shops and cinemas. Express elevators stop only at the ground, every 10th floor and their ends.', 1)}<div class="btns"><button class="btn pri gr" data-m="close">Got it</button></div>`);
+  modal(`<h2>How to play</h2><div class="how">${HOW.map(([i, t, d]) => `<div><span class="ic">${icon(i)}</span><p><b>${t}</b><br>${d}</p></div>`).join('')}</div>${note('Homes and hotel rooms dislike noise from clubs, bowling, arcades and ballrooms right beside, above or below them. Express elevators stop only at the ground, every 10th floor and their ends.', 1)}<div class="btns"><button class="btn pri gr" data-m="close">Got it</button></div>`);
 }
 function showWin() {
   fireworks(26);
   modal(`<h2>A five-star landmark</h2><p style="margin-top:10px">${esc(G.name || 'Skyward')} is now one of the great towers of the skyline.</p><div class="tiles" style="margin-top:16px">${tile('Days', Math.floor(G.tick / TPD) + 1)}${tile('Tenants', G.pop.toLocaleString())}${tile('Floors', towerFloors())}</div><div class="btns"><button class="btn pri gr" data-m="close">Keep building</button><button class="btn gr" data-m="photo">${icon('camera')}Take a picture</button></div>`);
+}
+function showIcon() {
+  modal(`<h2>A skyline icon</h2><p style="margin-top:10px">${esc(G.name || 'Skyward')} is on every postcard of the city now. Nobody builds higher, or throws a better party.</p><div class="tiles" style="margin-top:16px">${tile('Days', Math.floor(G.tick / TPD) + 1)}${tile('People', reach().toLocaleString())}${tile('Fame', Math.round(G.fame), fameWord(G.fame))}</div><div class="btns"><button class="btn pri gr" data-m="close">Keep building</button><button class="btn gr" data-m="photo">${icon('camera')}Take a picture</button></div>`);
 }
 function useTower(i) { save(); closePanel(); slot = i; prefs.slot = i; savePrefs(); if (!load()) { newGame(); speed = 1; save(); } afterLoad(true); }
 const pickTool = t => { const c = CATS.find(q => q && q.tools && q.tools.includes(t)); lastTool[c.id] = t; openCat = ''; chooseCat(c.id); };
@@ -48,6 +56,7 @@ MB.addEventListener('click', e => {
   if (d.all) { const tier = defTier(d.all); let n = 0; for (const o of objsOf(d.all)) if (o.tier !== tier && !(isCat(o, 'condo') && o.occ)) { o.tier = tier; n++; } save(); showToast(`${TIERS[tier]} price set on ${plural(n, 'room')}`); return showReports('prices', true); }
   if (d.slot != null) { if (+d.slot === slot) return; closeModal(); return useTower(+d.slot); }
   if (d.sw) { const v = prefs[d.sw] = !prefs[d.sw]; savePrefs(); if (d.sw in Sound.on) { Sound.start(); Sound.set(d.sw, v); } t.setAttribute('aria-checked', v); t.querySelector('.sw').classList.toggle('on', v); document.body.classList.toggle('calm', prefs.calm); return; }
+  if (d.life != null) { G.calm = !G.calm; if (G.calm) for (const u of burning()) putOut(u); save(); t.setAttribute('aria-checked', !G.calm); t.querySelector('.sw').classList.toggle('on', !G.calm); return; }
   if (d.q) { prefs.quality = d.q; savePrefs(); applyQuality(); t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); }
 });
 
@@ -65,14 +74,14 @@ function cleanSave(d) { // a file can hold anything, so check it before letting 
   const used = new Set(); let max = 0;
   for (const o of d.objs) {
     if (!o || !isInt(o.id, 1, 1e7) || used.has(o.id) || !isInt(o.x, 0, COLS - 1) || !isInt(o.w, 1, COLS) || o.x + o.w > COLS) return null; used.add(o.id); max = Math.max(max, o.id);
-    if (Object.hasOwn(SHAFTS, o.type)) { if (!isInt(o.bot, MINF, MAXF) || !isInt(o.top, o.bot, MAXF)) return null; o.w = 3; o.cars = clamp(Math.floor(num0(o.cars)) || 1, 1, 8); continue; }
-    if (!(Object.hasOwn(TYPES, o.type) || o.type === 'stairs') || !isInt(o.f, MINF, MAXF)) return null;
+    if (Object.hasOwn(SHAFTS, o.type)) { if (!isInt(o.bot, MINF, MAXF) || !isInt(o.top, o.bot, MAXF)) return null; o.w = 3; o.cars = clamp(Math.floor(num0(o.cars)) || 1, 1, 8); o.rest = clamp(Math.round(num0(o.rest)), -1, 1); o.skip = Array.isArray(o.skip) ? [...new Set(o.skip.filter(f => isInt(f, o.bot, o.top)))] : []; if (o.top - o.bot + 1 - o.skip.length < 2) o.skip = []; continue; }
+    if (!(Object.hasOwn(TYPES, o.type) || o.type === 'stairs' || o.type === 'escal') || !isInt(o.f, MINF, MAXF)) return null;
     if (o.tier != null && !isInt(o.tier, 0, 2)) o.tier = 0; if (o.ev != null) o.ev = clamp(num0(o.ev), 0, 100); for (const k of ['strikes', 'earned', 'soldFor', 'nth']) if (o[k] != null) o[k] = num0(o[k]);
-    if (Array.isArray(o.names)) o.names = o.names.map(n => String(n).slice(0, 60)); else delete o.names; if (o.biz) o.biz = String(o.biz).slice(0, 60);
+    if (Array.isArray(o.names)) o.names = o.names.map(n => String(n).slice(0, 60)); else delete o.names; tidyUp(o); if (o.biz) o.biz = String(o.biz).slice(0, 60);
   }
   if (d.slabs.some(s => !Array.isArray(s) || !isInt(s[0], MINF, MAXF) || !isInt(s[1], 0, COLS - 1) || !isInt(s[2], 1, COLS - s[1]))) return null;
   const L = d.ledger || {}, list = v => Array.isArray(v) ? v.filter(Boolean) : [], dt = {}; d.ledger = { inc: num0(L.inc), exp: num0(L.exp), days: list(L.days).slice(0, 14).map(r => ({ day: num0(r.day), inc: num0(r.inc), exp: num0(r.exp) })) };
-  d.log = list(d.log).slice(0, 60).map(l => ({ d: num0(l.d), text: String(l.text).slice(0, 300) })); d.hist = list(d.hist).filter(Array.isArray).slice(-240).map(r => [0, 1, 2, 3, 4, 5].map(i => num0(r[i])));
+  d.log = list(d.log).slice(0, 60).map(l => ({ d: num0(l.d), text: String(l.text).slice(0, 300) })); d.hist = list(d.hist).filter(Array.isArray).slice(-240).map(r => r.slice(0, 8).map(num0));
   for (const t in TYPES) if (d.defTier && isInt(d.defTier[t], 0, 2)) dt[t] = d.defTier[t]; d.defTier = dt; d.nextId = Math.max(num0(d.nextId), max + 1); d.name = String(d.name || '').slice(0, 28); d.speed = isInt(d.speed, 0, 4) ? d.speed : 1; return d;
 }
 $('file').onchange = async e => {

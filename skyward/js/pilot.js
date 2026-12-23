@@ -12,6 +12,13 @@ const GENES = {
   h2: [.02, .7, 'Open more hotel rooms at 2 stars.', 'Keep hotels small at 2 stars.'],
   h3: [.02, .7, 'Open more hotel rooms at 3 stars.', 'Keep hotels small at 3 stars.'],
   h4: [.02, .7, 'Give more of the upper floors to hotel guests.', 'Keep hotels small in a tall tower.'],
+  v1: [0, .6, 'Open more places to go out right from the start.', 'Leave going out for later and house people first.'],
+  v2: [0, .8, 'Put more floors into arcades, bowling and dinner at 2 stars.', 'Keep entertainment small at 2 stars.'],
+  v3: [0, .8, 'Put more floors into clubs, theaters and cinemas at 3 stars.', 'Hold back on nightlife at 3 stars.'],
+  v4: [0, .8, 'Keep adding places to go out as the tower gets tall.', 'Use the tall floors for people who live, work and stay here.'],
+  show: [.2, .9, 'Change films and plays often, while they still pull a crowd.', 'Let a film or play run longer before paying for a new one.'],
+  deep: [0, 10, 'Dig deeper and put more of the basement to work.', 'Keep the basement shallow and spend the money upstairs.'],
+  save: [.3, 1.2, 'Keep building for longer before saving up for landmarks.', 'Save up early for the subway and the Sky Garden.'],
   fancy: [0, 1, 'Choose bigger, grander rooms.', 'Choose smaller rooms. More people fit on a floor.'],
   po: [0, 2, 'Open offices at a lower rent so they fill sooner.', 'Ask full rent for offices from day one.'],
   pc: [0, 2, 'Price homes lower so they sell sooner.', 'Ask full price for homes.'],
@@ -35,6 +42,8 @@ const STRATS = {
   campus: { name: 'Wide and low', icon: 'floors', desc: 'Spreads across the whole block, so rides stay short.', g: { c1: .4, side: 2, west: .9, east: .9, pace: 2, slack: .3 }, keep: { side: [1, 6], west: [.75, 1], east: [.75, 1] } },
   spire: { name: 'Straight up', icon: 'up', desc: 'One tall tower, as fast as the money allows.', g: { c1: .5, side: 72, west: .6, east: .5, pace: 3, res: 150, fancy: .3 }, keep: { side: [55, 75] } },
   hotel: { name: 'Grand hotel', icon: 'bed', desc: 'Homes to begin with, then floor after floor of guests.', g: { c1: .6, c2: .2, c3: .15, c4: .15, h2: .5, h3: .5, h4: .4, pace: 2, ph: .4 }, keep: { h2: [.35, .7], h3: [.35, .7], h4: [.25, .7] } },
+  fun: { name: 'Showtime', icon: 'mask', desc: 'Arcades, clubs, theaters. The whole city comes to you.', g: { c1: .9, c2: .5, c3: .2, c4: .1, h2: .08, h3: .12, h4: .15, v1: 0, v2: .2, v3: .45, v4: .45, pf: .8, deep: 4, pace: 3, slack: .4, res: 120 }, keep: { deep: [2, 10], v2: [.12, .8], v3: [.33, .8], v4: [.33, .8] } },
+  deep: { name: 'Deep roots', icon: 'dig', desc: 'Digs down as eagerly as it builds up: clubs, servers, a pool and a power plant.', g: { c1: .9, c2: .6, c3: .25, c4: .1, h2: .1, h3: .15, h4: .15, v2: .08, v3: .1, v4: .12, deep: 9, slack: .4, pace: 3, res: 120 }, keep: { deep: [7, 10] } },
   crowd: { name: 'Full house', icon: 'users', desc: 'Small rooms at low prices, so nothing stays empty.', g: { c1: .3, fancy: .05, po: 1.4, pc: 1, ph: 1, pat: 1, slack: .35, pace: 2 }, keep: { po: [.6, 2], pc: [.5, 2], fancy: [0, .35] } },
 };
 const SIDS = Object.keys(STRATS), GKEYS = Object.keys(GENES);

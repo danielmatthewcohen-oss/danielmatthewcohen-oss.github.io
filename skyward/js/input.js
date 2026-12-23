@@ -124,7 +124,7 @@ function updateGhost(s, c) {
   if (T && tool !== 'lobby') { const p = planAt(s, c); ok = p.ok; list = p.list; text = p.ok ? (p.n > 1 ? `${p.n} rooms · ` : '') + fmt(p.cost) : p.why; list = list.map(g => ({ ...g, w: T.w })); }
   else if (tool === 'floor' || tool === 'lobby') { const r = checkRange(tool, s.f, s.cx, c.cx); text = n1(r); list = [{ x: Math.max(0, Math.min(s.cx, c.cx)), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: r.ok }]; }
   else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), r = checkShaft(tool, x, s.f, c.f), h = Math.abs(c.f - s.f) + 1; text = n1(r, ` · ${h} floors`); list = [{ x, f: Math.min(s.f, c.f), w: 3, h, ok: r.ok }]; }
-  else if (tool === 'stairs') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v)), r = checkStairs(c.f, x); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
+  else if (tool === 'stairs' || tool === 'escal') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), r = checkStairs(c.f, x, tool); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
   else if (tool === 'demolish') {
     const id = cell(s.f, s.cx), o = id > 0 && s.f === c.f && s.cx === c.cx && G.objs[id]; ok = true;
     if (o) { const S = SHAFTS[o.type]; list = [{ x: o.x, f: S ? o.bot : o.f, w: o.w, h: S ? o.top - o.bot + 1 : 1, ok: false }]; text = 'Remove ' + objName(o).toLowerCase(); }
@@ -145,14 +145,14 @@ function commitBuild(s, c) {
       if (T && tool !== 'lobby') { const p = planAt(s, c); if (p.ok) placeFill(tool, p); else toast(p.why, 'bad'); }
       else if (tool === 'floor' || tool === 'lobby') placeRange(tool, s.f, s.cx, c.cx);
       else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), ok = checkShaft(tool, x, s.f, c.f).ok; placeShaft(tool, x, s.f, c.f); if (ok) for (let f = Math.min(s.f, c.f); f <= Math.max(s.f, c.f); f++) joinUp(f, x, 3); }
-      else if (tool === 'stairs') placeStairs(c.f, slideTo(shaftX(c), v => checkStairs(c.f, v)));
+      else if (tool === 'stairs' || tool === 'escal') placeStairs(c.f, slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), tool);
     });
     if (G.money < before) { Sound.play('build'); floater((s.wx + c.wx) / 2, Math.max(s.f, c.f) * 3 + 3, '−' + fmt(before - G.money), '#ffd9d6'); save(); coachCheck(); }
   } finally { byHand = false; updateHud(); }
 }
 function askRemove(o, then) {
   const go = () => { byHand = true; demolish(o.id); byHand = false; save(); if (then) then(); };
-  if (o.type === 'lobby' && count('lobby') === 1) return ask('Remove your only lobby?', 'Nobody will be able to get into the tower until you build another one.', 'Remove it', go);
+  if (o.type === 'lobby' && o.f === 0 && doorLobbies().length === 1) return ask('Remove your only lobby?', 'Nobody will be able to get into the tower until you build another one.', 'Remove it', go);
   if (o.occ && TYPES[o.type].cat) return ask(`Remove ${objName(o)}?`, `${plural(TYPES[o.type].cap, isCat(o, 'office') ? 'worker' : isCat(o, 'condo') ? 'resident' : 'guest')} will have to leave. This can't be undone.`, 'Remove it', go);
   go();
 }
@@ -183,9 +183,11 @@ function drawOverlay(dt) {
     const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05); if (biz) pill(p.x, p.y, o.biz, { size: clamp(cam.z * .3, 10, 15), bg: c === 'office' ? 'rgba(14,19,29,.6)' : 'rgba(74,38,10,.86)', fg: c === 'office' ? '#e6edf8' : '#ffe2a8' }); else pill(p.x, p.y, c === 'office' ? 'For lease' : 'For sale', { size: clamp(cam.z * .28, 10, 14), bg: 'rgba(255,255,255,.88)', fg: '#1c2432' });
   }
   if (cam.z >= 5) for (const o of allObjs()) { // rooms that need help
-    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3; if (!(o.strikes || cut) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
-    oc.fillStyle = cut ? '#ffc046' : '#ff6b64'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
+    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.pests || o.dirty > 1; if (!(o.strikes || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
+    oc.fillStyle = hot || (o.strikes && !cut) || o.broke ? '#ff6b64' : '#ffc046'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
   }
+  if (!rateView && prefs.names && cam.z >= 30) for (const o of venues()) if (seen(o) && (o.show || o.book) && !shut(o)) { const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05), s = clamp(cam.z * .26, 10, 13); pill(p.x, p.y + clamp(cam.z * .3, 10, 15) * 1.95, o.show ? (o.show.big ? '★ ' : '') + o.show.t : o.book, { size: s, bg: 'rgba(14,19,29,.72)', fg: '#ffd27a' }); }
+  if (vip && !vip.dead && vip !== selPerson && cam.z >= 5) { const q = v.personPos(vip, 1); if (q) { const p = v.project(q.x, q.y + 2.3, q.z); pill(p.x, p.y - 14, 'VIP', { size: 11, bg: '#ffd27a', fg: '#2a1e05' }); } }
   if (selPerson && !selPerson.dead) { const q = v.personPos(selPerson, 1); if (q) { const p = v.project(q.x, q.y + (q.sit ? 1.55 : 2.05), q.z), y = p.y - 13 - (calm() ? 0 : Math.sin(v.time * 4) * 2); pill(p.x, y - 6, selPerson.name, { size: 13, bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.moveTo(p.x - 5, y + 5); oc.lineTo(p.x + 5, y + 5); oc.lineTo(p.x, y + 11); oc.fill(); } }
   if (ghostLabel) { const p = v.project(ghostLabel.x, ghostLabel.y, 0), y = Math.max(96, p.y - 20 - (gesture && gesture.touch ? 22 : 0)); pill(p.x, y, `${ghostLabel.f} · ${ghostLabel.text}`, { size: 14, bg: ghostLabel.ok ? 'rgba(14,19,29,.9)' : '#ff6b64', fg: ghostLabel.ok ? '#fff' : '#2a0503' }); }
   oc.font = `750 15px ${FONT}`;
@@ -203,18 +205,18 @@ const mini = $('mini'), mc = mini.getContext('2d'); let miniRev = -1, miniPic = 
 function drawMini() {
   const r = mini.getBoundingClientRect(); if (!r.width) return; const k = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * k), H = Math.round(r.height * k); if (mini.width !== W || mini.height !== H) { mini.width = W; mini.height = H; miniKey = ''; }
   const key = [rev, rateView, rateView ? Math.floor(performance.now() / 1500) : 0, cam.x.toFixed(1), cam.y.toFixed(1), cam.z.toFixed(2)].join(); if (key === miniKey) return; miniKey = key;
-  fitMini(); const { x: mx, w: mw, n: mn } = miniBox, pad = 7 * k, L = (W > 60 * k ? 23 : 7) * k, X = x => L + (x - mx) / mw * (W - pad - L), Y = f => H - pad - (f - MINF) / mn * (H - pad * 2), cw = (W - pad - L) / mw, fh = (H - pad * 2) / mn; mc.clearRect(0, 0, W, H);
-  mc.font = `650 ${9.5 * k}px ${FONT}`; mc.textAlign = 'right'; mc.textBaseline = 'middle'; if (L > pad) for (let f = 10; f < MINF + mn - 1; f += mn > 45 ? 20 : 10) { mc.fillStyle = 'rgba(255,255,255,.16)'; mc.fillRect(L, Y(f), W - pad - L, k); mc.fillStyle = '#cfd8e6'; mc.fillText(f, L - 4 * k, Y(f)); }
+  fitMini(); const { x: mx, w: mw, n: mn } = miniBox, pad = 7 * k, L = (W > 60 * k ? 23 : 7) * k, X = x => L + (x - mx) / mw * (W - pad - L), Y = f => H - pad - (f - miniBox.b) / mn * (H - pad * 2), cw = (W - pad - L) / mw, fh = (H - pad * 2) / mn; mc.clearRect(0, 0, W, H);
+  mc.font = `650 ${9.5 * k}px ${FONT}`; mc.textAlign = 'right'; mc.textBaseline = 'middle'; if (L > pad) for (let f = 10; f < miniBox.b + mn - 1; f += mn > 45 ? 20 : 10) { mc.fillStyle = 'rgba(255,255,255,.16)'; mc.fillRect(L, Y(f), W - pad - L, k); mc.fillStyle = '#cfd8e6'; mc.fillText(f, L - 4 * k, Y(f)); }
   mc.fillStyle = '#4a3a2c'; mc.fillRect(L, Y(0), W - pad - L, H - pad - Y(0));
   for (const o of allObjs()) { const S = SHAFTS[o.type]; mc.fillStyle = rateView && o.occ && o.ev != null ? moodCol(rating(o)) : kindCss(o.type); mc.globalAlpha = TYPES[o.type] && TYPES[o.type].cat && !o.occ ? .4 : 1; if (S) mc.fillRect(X(o.x), Y(o.top + 1), cw * 3, (o.top - o.bot + 1) * fh); else mc.fillRect(X(o.x), Y(o.f + 1), cw * o.w, Math.max(1, fh * .86)); }
   mc.globalAlpha = 1; const a = View.toWorld(0, innerHeight), b = View.toWorld(innerWidth, 0), x0 = Math.max(L - 3 * k, X(a.x)), x1 = Math.min(W - 2 * k, X(b.x)), y0 = Math.max(2 * k, Y(b.y / 3)), y1 = Math.min(H - 2 * k, Y(a.y / 3));
   mc.strokeStyle = '#ffd27a'; mc.lineWidth = 1.8 * k; mc.beginPath(); mc.roundRect(x0, y0, Math.max(4, x1 - x0), Math.max(6, y1 - y0), 3 * k); mc.stroke();
 }
-const miniBox = { x: 0, w: COLS, n: NF, rev: -1 };
+const miniBox = { x: 0, w: COLS, n: NF, b: -5, rev: -1 };
 function fitMini() { // zoom the map to what has been built, with room to grow
-  if (miniBox.rev === rev) return; miniBox.rev = rev; let a = COLS, b = 0, t = 0; for (const o of allObjs()) { a = Math.min(a, o.x); b = Math.max(b, o.x + (SHAFTS[o.type] ? 3 : o.w)); t = Math.max(t, o.top != null ? o.top : o.f); }
-  const w = clamp(b - a + 8, 34, COLS), n = clamp(t + 12 - MINF, 34, NF); Object.assign(miniBox, { w, n, x: clamp((a + b) / 2 - w / 2, 0, COLS - w) });
+  if (miniBox.rev === rev) return; miniBox.rev = rev; let a = COLS, b = 0, t = 0, lo = -3; for (const o of allObjs()) { lo = Math.min(lo, o.bot != null ? o.bot : o.f); a = Math.min(a, o.x); b = Math.max(b, o.x + (SHAFTS[o.type] ? 3 : o.w)); t = Math.max(t, o.top != null ? o.top : o.f); }
+  const w = clamp(b - a + 8, 34, COLS), base = Math.max(MINF, lo - 2), n = clamp(t + 12 - base, 34, MAXF - base + 1); Object.assign(miniBox, { w, n, b: base, x: clamp((a + b) / 2 - w / 2, 0, COLS - w) });
 }
-function miniGo(e) { fitMini(); const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (MINF + t * miniBox.n) * 3; const x = miniBox.x + clamp((e.clientX - r.left - (r.width > 60 ? 23 : 7)) / (r.width - (r.width > 60 ? 30 : 14)), 0, 1) * miniBox.w; if (innerWidth / cam.z < COLS * .8) cam.x += (x - cam.x) * .35; clampCam(); }
+function miniGo(e) { fitMini(); const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (miniBox.b + t * miniBox.n) * 3; const x = miniBox.x + clamp((e.clientX - r.left - (r.width > 60 ? 23 : 7)) / (r.width - (r.width > 60 ? 30 : 14)), 0, 1) * miniBox.w; if (innerWidth / cam.z < COLS * .8) cam.x += (x - cam.x) * .35; clampCam(); }
 mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); mini._d = true; miniGo(e); }); mini.addEventListener('pointermove', e => { if (mini._d) miniGo(e); });
 for (const n of ['pointerup', 'pointercancel']) mini.addEventListener(n, () => { mini._d = false; });

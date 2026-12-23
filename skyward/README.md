@@ -1,6 +1,6 @@
 # Skyward — Tower Tycoon
 
-An original tower-building management game. Build floors, rent offices, sell condos, run elevators and keep your tenants happy as you climb from 1★ to a 5★ landmark.
+An original tower-building management game. Build floors, rent offices, sell condos, fill the nights with clubs and theaters, dig ten levels down, and keep everyone happy as you climb from 1★ to a 5★ landmark and beyond.
 
 The tower is a live 3D scene drawn with WebGL 2: furnished rooms, named people, traffic, a river and a city behind it, with day and night, four seasons, rain and snow. Every model, texture and sound is made in code, so there are no image or audio files to load.
 
@@ -29,7 +29,7 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 ## Autopilot and people
 
 - **Autopilot:** tap the robot and the computer builds and runs the tower. It works from the lowest unfinished floor up, fitting rooms around whatever you have built, and puts in elevators, cafés, shops and the rest as each star needs them. You can build alongside it, or tap the robot again to take over. A small drone flies to whatever it is building, and a card says what it is thinking.
-- **Strategies:** autopilot knows seven (Balanced, Homes first, Twin towers, Wide and low, Straight up, Grand hotel, Full house). Pick one under Goals → Autopilot, or let it decide.
+- **Strategies:** autopilot knows nine (Balanced, Homes first, Twin towers, Wide and low, Straight up, Grand hotel, Showtime, Deep roots, Full house). Showtime lives off a night out, and Deep roots digs as eagerly as it builds up. Pick one under Goals → Autopilot, or let it decide.
 - **Learning:** while autopilot is on, it also builds practice towers out of sight. It makes small changes to a strategy, plays 60 days, and a change that looks good has to prove itself on three more towers before it is kept. Results choose which strategy it uses next. The Autopilot page shows the scores, what it has learned and the latest towers. What it learns stays on the device, and practice can be turned off there.
 - **Names:** everyone has a name, and so does every business. Tap a person to see where they live or work, what they're doing and their mood, or follow them around. Tenants keep their names across saves.
 
@@ -37,17 +37,24 @@ H shows the whole tower, V colors rooms by happiness, G opens the goals, Esc can
 
 - One tick is 10 game seconds. At normal speed a day lasts about 3 minutes, and about 12 seconds at the fastest. The slow speed takes 18 minutes a day, for watching people walk.
 - Workers arrive 7:30–9am, half go to a café for lunch, and they leave 5–7pm on weekdays. Residents commute and shop on weekends. Hotel guests check in in the evening and leave the next morning. Shops, cafés, cinemas and the Sky Garden draw visitors based on population.
-- People route across stairs, regular elevators (up to 30 floors) and express elevators (Ground, every 10th floor and their ends), transferring as needed.
+- People route across stairs, escalators, regular elevators (up to 30 floors) and express elevators (Ground, every 10th floor and their ends), transferring as needed. Only staff use the staff elevator. Any elevator can skip floors, and can wait at the top or bottom when idle. Lobbies can also go on every 10th floor, where waiting feels shorter.
 - Room types unlock with stars. Offices: Startup and Office (1★), Exec Suite (3★), Corporate HQ (4★, floor 20+). Homes: Studio and Condo (1★), Loft (2★), Penthouse (4★, floor 30+). Hotels: Hotel Room and Family Room (2★), Hotel Suite (3★). Bigger, fancier rooms pay more but fill more slowly, and their tenants' ratings run lower.
 - Every room that earns money has High, Medium and Low prices (1.3×, 1× and 0.7× the base). New rooms use your default price for that room type, which starts at High. Change it in the build tray, on the Prices page, or per room by tapping it. Higher prices bring in fewer tenants and customers and lower the rating; lower prices do the opposite. A sold condo's price is locked until it's resold.
+- **Going out:** arcades, bowling, cinemas, theaters, clubs, ballrooms, the pool, the aquarium, the Sky Garden and the observatory bring visitors from the city. Variety makes the tower famous, and fame brings bigger crowds. Films, plays, DJs and bands get old, so change them. Loud places bother homes and hotel rooms next to them.
+- **Staff:** Housekeeping cleans hotel rooms, Security catches thieves and puts out fires, the Clinic looks after the sick, and Recycling keeps the trash down. A room left dirty for days gets pests.
+- **Basement:** ten levels. Clubs, bowling and other loud places draw 20% more guests down there, the Food Hall feeds the offices, the Pool & Spa lifts hotel ratings, Loading Docks add up to 25% to sales, Data Centers (B3 or lower) pay more the deeper they are, and a Geothermal Plant (B6 or lower) cuts running costs. Digging sometimes turns something up.
+- **Events:** fires, thieves, VIP visits, and Lantern Night every 28 days. Fires and thieves can be turned off per tower in the menu.
 - Every trip's waiting time feeds the room's rating. Offices and condos that stay unhappy three days in a row move out.
 
 | Star | Needs |
 |---|---|
-| 2★ | Population 250 |
-| 3★ | Population 1,000, a hotel room, a boutique and a café |
-| 4★ | Population 2,200, a cinema and 2 parking garages |
-| 5★ | Population 3,500, a Sky Garden (floor 50+) and an express elevator |
+| 2★ | 250 people |
+| 3★ | 1,000 people, a hotel room, a boutique, a café and a Security Office |
+| 4★ | 2,400 people, a cinema, 2 parking garages, a Clinic and a Recycling Center |
+| 5★ | 4,000 people, a Sky Garden (floor 50+), an express elevator and a Subway Station |
+| Skyline icon | 6,000 people, an Observatory (floor 65+) and a rave review from a VIP |
+
+"People" counts everyone who lives, works or stays in the tower, plus the visitors on a normal day.
 
 ## Code
 
@@ -56,8 +63,9 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | File | Holds |
 |---|---|
 | `sim.js` | The rules: rooms, people, elevators, money, stars, autopilot, saves. Runs without a page. |
+| `life.js` | More rules: places to go, fame, visitors, staff, fires, thieves, VIPs, the basement. Runs without a page. |
 | `pilot.js`, `start.js` | How autopilot learns: strategies, scoring, practice, and what it knows when first played. Runs without a page. |
-| `models.js` | Rooms, furniture, people, cars and trees, built from code |
+| `models.js`, `rooms.js` | Rooms, furniture, people, cars and trees, built from code |
 | `shaders.js`, `gl.js` | Materials, light, weather, and the renderer |
 | `audio.js` | Sound effects, city sounds and music |
 | `ui.js`, `input.js` | Top bar, build tray, camera, touch, building, minimap |
@@ -67,6 +75,7 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | `main.js` | Startup, the frame loop, and picture quality that adapts to the device |
 
 - `node test/sim.js 160 2` plays 160 days on autopilot and checks the rules. Add `a`, `b`, `c` or `d` to start from a tower built by hand.
+- `node test/rules.js` checks single rules in a few seconds, including opening an old save.
 - To train autopilot, serve the site, open `test/train.html`, run `train(6)` in the console and leave it going. `JSON.stringify(book)` then goes into `js/start.js`. `node test/train.js` does the same without a browser.
 - Each kind of room has one color, set in `KIND` in `gl.js` and used in the tower, the build menu and the floor map. They were checked for color blindness, so test any change.
 - `test/view.html` draws one view of an old saved tower. `test/touch.js` has helpers for checking the page by touch.

@@ -30,12 +30,15 @@ const TINTS = {
   garden: [[0x5b8a4a, 0xe8ecdf], [0x6b9450, 0xe8ecdf], [0x4f8046, 0xe8ecdf], [0x7a9a50, 0xe8ecdf]],
 };
 // one signature colour for each kind of room, the same in the tower, the menus and the floor map (checked for colour blindness)
-const KIND = { office: 0x3987e5, condo: 0xd97a1e, hotel: 0xd8559f, cafe: 0xe0533a, shop: 0x1fa88a, cinema: 0xb03a4a, parking: 0x7f8b9b, garden: 0x4f9e3f, lobby: 0xe3c070, elev: 0xf4f6fa, express: 0xffd27a, stairs: 0xc3cad6 };
+const KIND = { office: 0x3987e5, condo: 0xd97a1e, hotel: 0xd8559f, cafe: 0xe0533a, restaurant: 0xe0533a, foodhall: 0xe0533a, shop: 0x1fa88a, cinema: 0xf0c419, arcade: 0xf0c419, bowling: 0xf0c419, club: 0xf0c419, ballroom: 0xf0c419, theatre: 0xf0c419, aquarium: 0xf0c419, observatory: 0xf0c419, spa: 0xf0c419, dock: 0x93a4b8, data: 0x93a4b8, power: 0x93a4b8, parking: 0x93a4b8, clean: 0x93a4b8, guard: 0x93a4b8, clinic: 0x93a4b8, recycle: 0x93a4b8, metro: 0x93a4b8, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
 const kindOf = t => KIND[catOf(t)] || 0x8a94a2, kindCss = t => '#' + kindOf(t).toString(16).padStart(6, '0');
 const blendHex = (a, b, k) => [16, 8, 0].reduce((q, i) => q | Math.round(mix(a >> i & 255, b >> i & 255, k)) << i, 0);
 TINTS.twin = TINTS.hotel; TINTS.cafe = TINTS.studio;
-const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7 };
-const HAS_WIN = t => !['shop', 'cafe', 'cinema', 'parking', 'bare'].includes(t);
+TINTS.restaurant = [[0x7c2f2f, 0x5b3a33], [0x2f4a4a, 0x2f4644], [0x4a3a5e, 0x43384f], [0x6a4a2a, 0x57452f]];
+TINTS.arcade = [[0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff], [0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff]]; TINTS.bowling = TINTS.arcade;
+TINTS.ballroom = [[0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee], [0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee]];
+const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, data: .05, power: .8 };
+const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'data', 'power']), HAS_WIN = t => !NO_WIN.has(t);
 const lampColor = w => mix3([1, .95, .88], [1, .80, .56], w);
 
 const View = (() => {
@@ -177,7 +180,7 @@ const View = (() => {
   const ZONE = 56, zoned = (k, o, x, tag = '') => { const n = Math.floor(x / ZONE), b = prop(k, o, tag + '#' + n); b.zx = n * ZONE; return b; };
   const stLN = { stat: true, leaf: true, near: 1 }, stLF = { stat: true, leaf: true, near: -1, lo: true };
   const isShaft = c => c > 0 && G.objs[c] && SHAFTS[G.objs[c].type];
-  const isStair = c => c > 0 && G.objs[c] && G.objs[c].type === 'stairs';
+  const isStair = c => c > 0 && G.objs[c] && (G.objs[c].type === 'stairs' || G.objs[c].type === 'escal');
   function buildStatic() {
     clearBatches(true);
     const slab = prop('slab', stC), wall = prop('facade', st), metal = prop('metal', st, 's');
@@ -195,7 +198,7 @@ const View = (() => {
     }
     // a slim light under every room in the colour of its kind, so the tower can be read at a glance
     const line = prop('edge', { stat: true, line: true }, 'k');
-    for (const o of allObjs()) if (TYPES[o.type]) { const t = catOf(o.type), n = o.type === 'lobby' ? null : o; if (n) B(line, o.x + .1, o.f * 3 - .2, .13, o.x + o.w - .1, o.f * 3 - .09, .15, KIND[t] || 0x8a94a2); }
+    for (const o of allObjs()) if (TYPES[o.type]) { const t = catOf(o.type), n = o.type === 'lobby' ? null : o; if (n) B(line, o.x + .1, o.f * 3 - .2, .13, o.x + o.w - .1, o.f * 3 - .09, .15, VENUE[t] && t !== 'garden' && t !== 'restaurant' && t !== 'foodhall' ? blendHex(KIND[t], 0, .22) : KIND[t] || 0x8a94a2); }
     for (const o of objsOf('lobby')) for (const [a, b] of runs(o.f, (g, x) => cell(g, x) === o.id)) B(line, a + .1, o.f * 3 - .2, .13, b - .1, o.f * 3 - .09, .15, KIND.lobby);
     // roofs
     let top = null; roof = null;
@@ -258,9 +261,10 @@ const View = (() => {
     let h = 7; for (const c of p.name) h = Math.imul(h, 31) + c.charCodeAt(0) | 0;
     const r = i => hash(h + i * 101), pk = (a, i) => a[Math.floor(r(i) * a.length)];
     const fl = (r(1) < .46 ? 1 : 0) | (r(1) < .46 && r(2) < .4 ? 2 : 0) | (p.kind === 'guest' ? 4 : 0) | (p.kind === 'visitor' && r(3) < .4 ? 8 : 0) | (p.kind === 'worker' && r(11) < .6 ? 16 : 0);
+    const U = { cleaner: [0x2f9d8f, 0x3b5a66, 0], guard: [0x22335c, 0x1b2230, 16], thief: [0x17181c, 0x1f2126, 0] }[p.kind] || (p.vip && [0xf2d58a, 0xf4efe4, 0]); if (U) return p._k = { top: U[0], leg: U[1], skin: pk(SKIN, 6), hair: p.kind === 'thief' ? 0x111114 : pk(HAIR, 7), fl: U[2] | (r(1) < .4 ? 1 : 0), s: .95 + r(8) * .12, seed: r(9), lane: r(10) };
     return p._k = { top: pk(p.kind === 'worker' ? SUIT : CASUAL, 4), leg: pk(LEGS, 5), skin: pk(SKIN, 6), hair: pk(HAIR, 7), fl, s: .93 + r(8) * .14, seed: r(9), lane: r(10) };
   }
-  const POSE = { stand: 0, sit: 2, type: 3, bed: 4 };
+  const POSE = { stand: 0, sit: 2, type: 3, bed: 4, dance: 7 };
   let pb = null, blobB = null;
   function person(k, x, y, z, ry, pose, phase, lamp, inside, blob = true) {
     pb.add(x, y, z, ry, k.s, phase, pose, k.seed, rgba(k.top, 1), (rgba(k.leg, 0) & 0xffffff) | k.fl << 24, rgba(k.skin, inside ? 1 : 0), rgba(k.hair, lamp));
@@ -277,7 +281,7 @@ const View = (() => {
     if (p.st === WALK) return { x: mix(p.ox == null ? p.x : p.ox, p.x, frac), y: p.f * 3, z: -.24 - .72 * k.lane, dir: p.tx >= p.x ? 1 : -1 };
     if (p.st === STAIRS && p.legs) {
       const leg = p.legs[p.li], o = G.objs[p.tid]; if (!leg || !o) return null;
-      const t = clamp((4 - p.timer + frac) / 4, 0, 1), up = leg.to > leg.from, u = up ? t : 1 - t; return { x: o.x + .3 + u * 2.4, y: Math.min(leg.from, leg.to) * 3 + u * 2.9, z: -2.5 - .4 * k.lane, dir: up ? 1 : -1 };
+      const n = p.climb || 4, t = clamp((n - p.timer + frac) / n, 0, 1), up = leg.to > leg.from, u = up ? t : 1 - t; return { x: o.x + .3 + u * 2.4, y: Math.min(leg.from, leg.to) * 3 + u * 2.9, z: -2.5 - .4 * k.lane, dir: up ? 1 : -1 };
     }
     if (p.st === WAIT && s && s.q) { const q = s.q[p.f]; if (!q) return null; const i = q.u.indexOf(p), j = i >= 0 ? i : q.d.indexOf(p) < 0 ? -1 : q.u.length + q.d.indexOf(p); if (j < 0 || j >= 26) return null; const a = queueSpot(s, j); return { x: a.x, y: p.f * 3, z: a.z, dir: 1 }; }
     if (p.st === RIDE && s && s.cars) for (const c of s.cars) { const i = c.pass.indexOf(p); if (i >= 0) { const a = riderSpot(s, i); return { x: a.x, y: mix(c.prev, c.pos, frac) * 3, z: a.z, dir: 1 }; } }
@@ -300,6 +304,13 @@ const View = (() => {
     const n = o.who ? o.who.length : 0, c = catOf(o.type);
     if (c === 'office') return o.occ ? (n ? 1 : (h > 17.5 || h < 1) && hash(o.id * 3 + Math.floor(G.tick / TPD)) < .16 ? .75 : 0) : 0;
     if (c === 'condo' || c === 'hotel') return o.occ && n && ((h > 16.2 && h < 22.6 + hash(o.id) * 2) || (h > 5.8 + hash(o.id) && h < 8.6)) ? .92 : o.occ && n && h > 8 && h < 17 ? .35 : 0;
+    if (shut(o)) return 0;
+    if (o.type === 'theatre') return h > 13 && h < 22.5 ? (n > 8 ? .35 : .9) : .06;
+    if (o.type === 'club') return openAt('club', h) ? .6 : .04;
+    if (o.type === 'ballroom') return n > 4 ? 1 : h > 10 && h < 23 ? .55 : .06;
+    if (o.type === 'restaurant') return h > 11 && h < 23.5 ? .9 : .07;
+    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa') return openAt(o.type, h) || n ? 1 : .08;
+    if (o.type === 'clinic') return h > 7 && h < 21 ? 1 : .3;
     if (o.type === 'cafe') return h > 6.5 && h < 22 ? 1 : .1;
     if (o.type === 'shop') return h > 9 && h < 21 ? 1 : .14;
     if (o.type === 'cinema') return h > 12 && h < 23 ? (n > 3 ? .32 : .85) : .08;
@@ -313,7 +324,7 @@ const View = (() => {
     for (const o of allObjs()) {
       if (!TYPES[o.type]) continue;
       if (o.type === 'lobby') { let a = -1; for (let x = o.x; x <= o.x + o.w; x++) { const on = x < o.x + o.w && cell(o.f, x) === o.id; if (on && a < 0) a = x; if (!on && a >= 0) { cut(o, 'lobby', o.f, a, x - a, 20); a = -1; } } }
-      else chunkCache.push({ o, type: o.type, f: o.f, x: o.x, w: o.w, v: o.id % 4, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
+      else chunkCache.push({ o, type: o.type, f: o.f, x: o.x, w: o.w, v: TYPES[o.type].cat ? o.id % 4 : o.id % 2, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
     }
     for (let f = MINF; f <= MAXF; f++) for (const [a, b] of runs(f, (g, x) => cell(g, x) === -1)) cut(null, 'bare', f, a, b - a, 8);
     return chunkCache;
@@ -335,6 +346,7 @@ const View = (() => {
       if (c.x > x1 || c.x + c.w < x0 || y > y1 || y + 3 < y0) continue;
       const lamp = o ? o._l : 0, tn = (TINTS[c.type] || TINTS.office)[c.v], warm = WARM[c.type] || 0; let ov = 0, dy = 0;
       if (opt.rate) ov = o && o.ev != null && c.type !== 'lobby' && (o.occ || !TYPES[o.type].cat) ? rgba(evalCol(rating(o)), .74) : rgba(0x3a4350, .8);
+      if (o && o.broke) ov = rgba(0x0d0b0a, .84); else if (o && o.fire && !opt.rate) ov = rgba(0xff6a1e, .16 + .1 * Math.sin(time * 9 + o.id));
       if (o && highlight === o.id && !ov) ov = rgba(0xffffff, .10 + .06 * Math.sin(time * 4));
       if (o && o._t0) { const a = (now - o._t0) / 420; if (a < 1) { const q = 1 - Math.pow(1 - Math.max(0, a), 3); dy = (1 - q) * 1.6; ov = rgba(blendHex(kindOf(c.type), 0xffffff, .15), (1 - q) * .85); } else o._t0 = 0; }
       if (card && !dy) { const uv = cardFor(c); if (uv) { if (!ov && c.type !== 'bare' && !opt.rate) ov = rgba(kindOf(c.type), smooth(17, 4, z) * (c.filled ? .62 : .26)); addCard(c, y, uv, lamp, warm, ov); continue; } }
@@ -344,11 +356,13 @@ const View = (() => {
       if (c.type === 'parking' && !card) { const n = Math.round((h > 8 && h < 21 ? 2.4 : .8) + hash(o.id + Math.floor(G.tick / TPH / 3)) - .4); for (let i = 0; i < Math.min(3, n); i++) { const k = (i + o.id) % 3, cx = c.x + 1.55 + k * 2.46; prop(k === 1 ? 'suv' : 'sedan', { mode: 1 }, 'g').add(cx, y, -2.95, -Math.PI / 2, 1, 1, 1, .3, rgba([0x9aa2aa, 0x24466e, 0x9c2a2a, 0xe9ecee, 0x3f5a4a][(o.id * 3 + k * 7) % 5], lamp)); blobB.add(cx, y + .012, -2.95, 0, 1.4, 1, 2.6, 1.2); } }
       if (card || !c.filled || !o) continue;
       const list = seatList(o, m), wl = Math.max(lamp, .02);
-      if (list.length) for (const p of o.who) { const s = list[p.seat]; if (s) person(look(p), c.x + s.x, y + dy + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1, s.pose === 'stand'); }
+      if (o.type === 'aquarium' && z > 12) for (let i = 0; i < 26; i++) { const r = hash(i * 13 + o.id), v = .22 + r * .4, a = time * v * .35 + r * 40, X = Math.sin(a), d = Math.cos(a) > 0 ? 1 : -1, k = i % 9 === 0 ? 2.6 : .8 + r; prop('fish', { mode: 1, roomW: 18 }).add(c.x + 9 + X * 7.9, y + .85 + 1.4 * hash(i * 7 + 3) + .08 * Math.sin(time + i), -4.9 + hash(i * 3 + 1) * 1.1, d > 0 ? 0 : Math.PI, k, k, k, r, rgba([0xff8a3c, 0xffd23f, 0x5fb8ff, 0xff6f91, 0xe9f2ff, 0x6fe0b0][i % 6], .9), rgba(0xffffff, 0)); }
+      if (list.length) for (const p of o.who) { const s = list[p.seat]; if (s && !p.dead) person(look(p), c.x + s.x, y + dy + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1, s.pose === 'stand'); }
       if (m.staff.length && lamp > .5) m.staff.forEach((s, i) => person(look(staffer(o, i)), c.x + s.x, y + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1));
     }
     // stairs, elevators and the people using them
-    for (const o of objsOf('stairs')) if (o.x < x1 && o.x + 3 > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) prop('stairs', { mode: 1, win: 1, cast: true }).add(o.x, o.f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, .55), rgba(0xffffff, 0), highlight === o.id ? rgba(0xffffff, .16) : 0);
+    for (const o of allObjs()) if (o.fire && o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) for (let i = 0, n = Math.max(2, Math.round(o.w / 1.6)); i < n; i++) { const s = .75 + .35 * hash(i + o.id); prop('blaze', { leaf: true }).add(o.x + (i + .5) * o.w / n, o.f * 3, -1.6 - 1.5 * hash(i * 5 + o.id), 0, s, s, s, hash(i * 3), 0xffffffff); }
+    for (const o of flights()) if (o.x < x1 && o.x + 3 > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) prop(o.type, { mode: 1, win: 1, cast: true }).add(o.x, o.f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, .55), rgba(0xffffff, 0), highlight === o.id ? rgba(0xffffff, .16) : 0);
     const door = prop('door', { mode: 1, warm: .4, cast: true }), pass = prop('pass', { mode: 1, warm: .4 }), back = prop('shaftBack', { mode: 1, warm: .2 }), car = prop('car', { mode: 1, warm: .7, cast: true }), rope = prop('metal', { mode: 0 }, 'd'), dot = prop('dot', {});
     for (const s of shafts()) {
       if (s.x > x1 || s.x + 3 < x0 || s.bot * 3 > y1 || (s.top + 1) * 3 < y0) continue;
@@ -360,7 +374,7 @@ const View = (() => {
         for (let i = 0; i < Math.min(c.pass.length, 15); i++) { const k = look(c.pass[i]), a = riderSpot(s, i); person(k, a.x, y + .06, a.z, .2 - k.seed * .4, i % 4 === 1 ? 5 : 0, 0, 1, 1, z > 20); }
       }
       for (let f = Math.max(s.bot, Math.floor(y0 / 3)); f <= Math.min(s.top, Math.ceil(y1 / 3)); f++) {
-        if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : 0xff9a40, .8), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, .8), rgba(0xffffff, 0), hl);
+        if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, .8), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, .8), rgba(0xffffff, 0), hl);
       }
       for (const k in s.q) {
         const y = +k * 3; if (y > y1 || y + 3 < y0) continue; let i = 0;
@@ -372,7 +386,8 @@ const View = (() => {
     }
     for (const p of active) {
       if (p.st !== WALK && p.st !== STAIRS) continue; const q = personPos(p, frac); if (!q || q.x < x0 || q.x > x1 || q.y > y1 || q.y + 2 < y0) continue;
-      const k = look(p), climb = p.st === STAIRS; person(k, q.x, q.y, q.z, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, climb ? 6 : 1, climb ? time * 9 : q.x * 2.7 * q.dir + k.seed * 6, .9, 1, !climb);
+      const k = look(p), climb = p.st === STAIRS && p.climb !== 2; if (p.vip || p.kind === 'thief' || p.run) { const a = Math.max(.12, 3.2 / z); dot.add(q.x, q.y + 2.02 + a * .4, q.z, 0, a, a, a, .5, rgba(p.vip ? 0xffd23f : p.run ? 0x3f8cff : 0xff3b30, 0)); }
+      person(k, q.x, q.y, q.z, q.dir > 0 ? Math.PI / 2 : -Math.PI / 2, climb ? 6 : p.st === STAIRS ? 0 : 1, climb ? time * 9 : q.x * 2.7 * q.dir + k.seed * 6, .9, 1, !climb);
     }
     // street life
     const busy = h < 5.5 ? .18 : h < 7 ? .5 : h < 20 ? 1 : h < 23 ? .65 : .3, near = y0 < 7;
@@ -383,6 +398,7 @@ const View = (() => {
     }
     for (const w of walkers) { w.x += w.v * w.d * dt; if (w.x > 200) w.x -= 270; if (w.x < -80) w.x += 270; if (near && w.r < busy * .95 && z > 6) person(look(w.p), w.x, 0, w.z, w.d > 0 ? Math.PI / 2 : -Math.PI / 2, 1, w.x * 2.7 * w.d, 0, 0); }
     if (near || z < 8) { prop('boat', {}).add((time * 3.2 + 370) % 620 - 250, -1.75, -72, 0, 1, 1, 1, .5); prop('boat', {}).add(340 - (time * 2.1 + 300) % 640, -1.75, -101, Math.PI, .8, .8, .8, .2); }
+    if (festive(Math.floor(G.tick / TPD)) && h > 18 && y1 > 6) { const k = smooth(18, 19, h) * smooth(23.9, 23, h), L = prop('lantern', {}); for (let i = 0; i < 90 * k; i++) { const r = hash(i * 17 + 5), u = (time * (.012 + .01 * r) + hash(i * 3)) % 1, a = .8 + r * .7; L.add(-10 + hash(i * 7) * 140 + Math.sin(time * .3 + i) * 1.5, 2 + u * 150, -6.5 - 34 * hash(i * 11), 0, a, a, a, r, 0xffffffff); } }
     flyDrone(dt, z);
     for (const b of batches.values()) if (!b.stat) b.send();
   }
@@ -412,6 +428,8 @@ const View = (() => {
     if (r && G.stars >= 4 && env.night > .05) for (let i = 0; i < (G.stars >= 5 ? 4 : 2); i++) { // searchlights for a tower worth looking at
       const a = Math.sin(time * (.11 + i * .023) + i * 1.9) * .55 + (i % 2 ? .16 : -.16), L = 130, x = i % 2 ? r.b - 1 : r.a + 1; quad([x, r.y + .6, -3 - i], [Math.cos(a), -Math.sin(a), 0], [Math.sin(a) * L, Math.cos(a) * L, 0], [1.4, 20], [.75, .9, 1.2].map(v => v * .30 * env.night), false, 1.7);
     }
+    for (const o of venues()) if (o.type === 'club' && o._l > .3 && o.x < vis.x1 && o.x + 12 > vis.x0 && o.f * 3 < vis.y1 && o.f * 3 + 3 > vis.y0) [[3.6, [2.2, .3, .9]], [4.7, [.2, 1.3, 2.2]], [6.9, [1, .5, 2.3]], [8, [2.2, 1.4, .2]]].forEach(([x, c], i) => { const a = Math.sin(time * (1.1 + i * .23) + i * 2) * .7; quad([o.x + x, o.f * 3 + 2.48, -3.1], [1, 0, 0], [Math.sin(a) * 2.6, -2.4, 0], [.06, .7], c.map(v => v * .5), false, .8); });
+    for (const o of allObjs()) if (o.fire && o.x < vis.x1 && o.x + o.w > vis.x0) { const k = .7 + .3 * Math.sin(time * 11 + o.id) * Math.sin(time * 7.3), hgt = Math.max(3.4, 26 / cam.z); quad([o.x + o.w / 2, o.f * 3, .2], [1, 0, 0], [0, hgt, 0], [o.w * .5, o.w * .3], [2.1 * k, .62 * k, .08], false, .9); }
     if (dr.job && dr.on > .5) { const j = dr.job, f = Math.min(1, dr.t * 3) * Math.min(1, (3.2 - dr.t) * 1.2), c = [16, 8, 0].map(s => Math.pow((j.c >> s & 255) / 255, 2.2)), y = dr.y - .25 * dr.k; quad([dr.x, y, .5], [1, 0, 0], [j.x - dr.x, Math.min(-1, j.y - 1.4 - y), 0], [.5 * dr.k, j.w * 1.15], c.map(v => (v * 2.4 + .25) * f), false, .7); }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -507,7 +525,7 @@ const View = (() => {
   }
   function cardFor(c) { // baked on first use, a few per frame
     const key = `${c.type}|${c.w}|${c.v}|${c.filled ? 1 : 0}`, got = atlas.map.get(key); if (got) return got; if (cardQ <= 0) return null; cardQ--;
-    const TH = 96, tw = Math.ceil(c.w * TH / 2.72); if (atlas.x + tw + 4 > atlas.s) { atlas.x = 0; atlas.y += TH + 4; }
+    const TH = 80, tw = Math.ceil(c.w * TH / 2.72); if (atlas.x + tw + 4 > atlas.s) { atlas.x = 0; atlas.y += TH + 4; }
     if (atlas.y + TH + 4 > atlas.s) { atlas.map.clear(); atlas.x = atlas.y = 0; return null; }
     const x = atlas.x + 2, y = atlas.y + 2; atlas.x += tw + 4;
     const m = roomM(c.type, c.w, false, c.filled), tn = (TINTS[c.type] || TINTS.office)[c.v], b = new Batch(m, { mode: 1, roomW: c.w, win: HAS_WIN(c.type) ? 1 : 0, warm: 0 }), sw = Math.min(tmpT.w, tw * 2), sh2 = TH * 2, keep = { ...env };

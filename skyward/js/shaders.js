@@ -28,20 +28,22 @@ void rx(inout vec3 p, inout vec3 n, vec2 pv, float a){ float c=cos(a), s=sin(a);
 void main(){
   vec3 p=aP, n=aN; int mat=int(aM.x), tint=int(aM.y), bone=int(aM.z); vec3 col=lin(aC.rgb); float seed=iB.w;
   if(uMode==2){
-    float ph=iB.y, sc=iB.x; int pose=int(iB.z+.5), fl=int(iD.a*255.+.5); bool sitP=pose==2||pose==3;
-    if((bone==10&&(fl&1)==0)||(bone==11&&((fl&2)==0||sitP||pose==4))||(bone==12&&((fl&4)==0||pose!=1))||(bone==13&&(fl&8)==0)||(bone==14&&pose!=5)||(bone==15&&(fl&16)==0)) { gl_Position=vec4(2.,2.,2.,1.); return; }
+    float ph=iB.y, sc=iB.x; int pose=int(iB.z+.5), fl=int(iD.a*255.+.5); bool sitP=pose==2||pose==3; bool jive=pose==7;
+    if((bone==10&&(fl&1)==0)||(bone==11&&((fl&2)==0||sitP||pose==4))||(bone==12&&((fl&4)==0||pose!=1))||(bone==13&&((fl&8)==0||pose==7))||(bone==14&&pose!=5)||(bone==15&&(fl&16)==0)) { gl_Position=vec4(2.,2.,2.,1.); return; }
     float s=sin(ph), c=cos(ph), sway=sin(uTime*1.3+seed*40.);
     float tl=0.,tr=0.,kl=0.,kr=0.,al=.04,ar=-.04,el=-.12,er=-.12,hd=.03*sway;
     if(pose==1){ tl=-.55*s; tr=.55*s; kl=.9*max(0.,cos(ph-.5)); kr=.9*max(0.,-cos(ph-.5)); al=.5*s; ar=-.5*s; el=-.35-.2*max(0.,-s); er=-.35-.2*max(0.,s); if((fl&4)!=0){ar=.12;er=0.;} }
     else if(sitP){ tl=tr=-1.52; kl=kr=1.5; al=ar=-.35; el=er=-.75; if(pose==3){ al=-.8+.04*sin(uTime*9.+seed*50.); ar=-.8+.04*cos(uTime*8.+seed*30.); el=er=-.75; hd=.12; } else hd+=.05; }
     else if(pose==5){ ar=-.4; er=-1.75; hd=.38; al=.05; }
     else if(pose==6){ tl=-.8*max(0.,s); tr=-.8*max(0.,-s); kl=1.1*max(0.,s); kr=1.1*max(0.,-s); al=.4*s; ar=-.4*s; el=er=-.4; }
+    if(jive){ float b1=uTime*7.+seed*40., q1=sin(b1), q2=sin(b1*.5+seed*9.); tl=-.28*max(0.,q1); tr=-.28*max(0.,-q1); kl=.5*max(0.,q1); kr=.5*max(0.,-q1); al=-1.1-.9*q2; ar=-1.1+.9*q2; el=er=-1.1; hd=.12*q1; }
     if(bone==3) rx(p,n,vec2(.49,0.),kl); if(bone==5) rx(p,n,vec2(.49,0.),kr);
     if(bone==2||bone==3) rx(p,n,vec2(.92,0.),tl); if(bone==4||bone==5) rx(p,n,vec2(.92,0.),tr);
     if(bone==7) rx(p,n,vec2(1.11,0.),el); if(bone==9||bone==14) rx(p,n,vec2(1.11,0.),er);
     if(bone==6||bone==7) rx(p,n,vec2(1.4,0.),al); if(bone==8||bone==9||bone==14) rx(p,n,vec2(1.4,0.),ar);
     if(bone==1||bone==10) rx(p,n,vec2(1.5,0.),hd);
     if(bone==11&&pose==1) p.z+=.05*s*(1.-smoothstep(.5,1.,aP.y));
+    if(jive){ p.y+=.04*abs(sin(uTime*7.+seed*40.)); p.x+=.05*sin(uTime*3.5+seed*20.)*p.y; }
     if(pose==1) p.y+=.028*abs(c)-.02; if(pose==0||pose==5) p.x+=.012*sway*p.y;
     if(sitP) p.y-=.42;
     if(pose==4){ vec3 q=p; p=vec3(q.x, q.z*.7+(bone==1||bone==10?.17:-.13), -q.y); n=vec3(n.x,n.z,-n.y); }
@@ -108,7 +110,19 @@ void main(){
   else if(m==23){ rough=.16; F0=.07; metal=.15; }
   else if(m==24){ vec2 q=floor(uv/.42); float k=mod(q.x+q.y,2.); col=mix(vec3(.80,.76,.68),vec3(.10,.20,.17),k)*(.92+.12*nz(uv*.5).r); rough=.16; F0=.05; }
   else if(m==25){ float a=nz(uv*3.3).r, st=smoothstep(.35,.65,fract(uv.y*3.1+.1*nz(uv*.8).g)); col=mix(col*.62,col*1.05,st)*(.75+.45*a); rough=1.; F0=.01; }
-  else if(m==26){ float n=nz(vec2(L.x*1.3,L.y*.9-uTime*.55)).r; float f=smoothstep(.35,.75,n*1.25-(vL.y-.32)*1.3+.12); em=mix(vec3(1.2,.16,.01),vec3(2.6,1.3,.3),f)*f*2.; col=vec3(.01); }
+  else if(m==26){ /* flames */ float n=nz(vec2(L.x*1.3,L.y*.9-uTime*.55)).r; float f=smoothstep(.35,.75,n*1.25-(vM.y==1?vL.y*.5-.1:vL.y-.32)*1.3+.12);
+#ifdef LEAF
+    if(f<.3) discard;
+#endif
+    em=mix(vec3(1.2,.16,.01),vec3(2.6,1.3,.3),f)*f*2.; col=vec3(.01);
+#ifdef LEAF
+    em=mix(vec3(.75,.07,.01),vec3(1.5,.62,.10),smoothstep(.35,1.,f))*(.55+.45*f);
+#endif
+  }
+  else if(m==37){ vec2 q=floor(vL.xz/.62); float k=floor(uTime*1.6), h=h21(q+k*3.7+seed*9.), g=h21(q+(k+1.)*3.7+seed*9.); h=mix(h,g,smoothstep(.6,1.,fract(uTime*1.6))); vec2 e=abs(fract(vL.xz/.62)-.5); em=(.5+.5*cos(h*6.283+vec3(0.,2.1,4.2)))*(.18+1.5*h*h)*smoothstep(.49,.44,max(e.x,e.y))*max(on,.03); col=vec3(.03); rough=.12; }
+  else if(m==38){ float y=(vL.y-.4)/2.2; vec2 q=vL.xy*.21; float c1=nz(q+vec2(uTime*.02,-uTime*.012)).r, c2=nz(q*1.7-vec2(uTime*.017,uTime*.01)).g, ca=pow(1.-abs(c1-c2),9.); vec3 w=mix(vec3(.004,.055,.13),vec3(.03,.36,.52),y*y+.12); float ray=nz(vec2(vL.x*.16+vL.y*.05+uTime*.008,.3)).b; em=(w*(.55+.8*ray*y)+vec3(.12,.42,.46)*ca*(.15+.6*y))*(.3+1.2*on); col=vec3(.01); rough=.4; }
+  else if(m==39){ vec2 q=uv*3.2, id=floor(q); float h=h21(id+7.), tw=.6+.4*sin(uTime*(1.+3.*h)+h*40.); vec2 c=vec2(h21(id+1.3),h21(id+5.1))*.7+.15; float d=length(fract(q)-c); float mw=nz(uv*.13+.2).r*nz(uv*.31).g; em=(vec3(.010,.016,.045)+vec3(.045,.036,.10)*smoothstep(.25,.6,mw)+mix(vec3(1.,.85,.65),vec3(.7,.85,1.),h)*step(.45,h)*smoothstep(.085*h,.0,d)*2.6*tw)*(.35+.9*on); col=vec3(.012,.016,.03); rough=.8; }
+  else if(m==40){ float id=floor(vL.x*1.07)+seed*9.; vec2 q=floor(vec2(vL.x,vL.y)*22.); float k=floor(uTime*4.+id*3.), r=h21(vec2(q.x+id*13.,q.y-k)), s=h21(vec2(q.x*3.+id,floor(uTime*1.3)+q.y)); vec3 pal=.5+.5*cos(id*1.9+vec3(0.,1.7,3.6)); em=(vec3(.02,.02,.07)+pal*step(.86,r)*1.5+pal.gbr*step(.93,s)*1.8+vec3(.1,.35,.5)*step(q.y-floor(q.y/9.)*9.,.5)*.5)*max(on,.04); col=vec3(.02); rough=.2; }
   else if(m==36){ em=col*(.55+uNight*1.5); col*=.6; }
   else if(m==27){ em=col*(.15+uNight*7.); } else if(m==28){ em=col*(.1+uNight*(col.g>.3?1.5-.8*uLate:3.)); }
   else if(m==29){ float r=floor(uv.y/.14), id=h21(vec2(r,floor(uv.x/2.4+h11(r)))); col*=(.7+.4*id)*(.8+.35*nz(vec2(uv.x*.15,uv.y*2.)+id).r)*(1.-.6*line(uv.y,.14,.012)); rough=.7; }

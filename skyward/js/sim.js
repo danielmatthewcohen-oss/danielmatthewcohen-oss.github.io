@@ -3,14 +3,14 @@
    Simulation only: no drawing and no page access, so it also runs in Node for tests.
    One tick = 10 game seconds. The interface plugs into HOOK. */
 
-const HOOK = { toast() {}, money() {}, stars() {}, win() {}, built() {}, removed() {}, sound() {}, speed() {}, changed() {}, pilotDay() {} };
+const HOOK = { toast() {}, money() {}, stars() {}, win() {}, built() {}, removed() {}, sound() {}, speed() {}, changed() {}, pilotDay() {}, event() {}, icon() {} };
 const toast = (text, kind) => {
   if (G && G.log && kind !== 'bad') { G.log.unshift({ d: Math.floor(G.tick / TPD) + 1, text }); G.log.length = Math.min(G.log.length, 60); }
   HOOK.toast(text, kind);
 };
 
 // ---------- constants ----------
-const COLS = 120, MINF = -5, MAXF = 75, NF = MAXF - MINF + 1;
+const COLS = 120, MINF = -10, MAXF = 75, NF = MAXF - MINF + 1;
 const TPH = 360, TPD = TPH * 24;
 const DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const SAVE_KEYS = ['skyward-save-v1', 'skyward-save-v1-2', 'skyward-save-v1-3']; // one per tower
@@ -21,7 +21,7 @@ const SLAB_COST = 500;
 const OUT = 0, IN = 1, WALK = 2, WAIT = 3, RIDE = 4, STAIRS = 5;
 
 const TYPES = {
-  lobby:   { name: 'Lobby', icon: '🛎️', perCell: 3000, star: 1, col: '#e3d8bf', desc: 'Ground floor entrance. Drag to size it.' },
+  lobby:   { name: 'Lobby', icon: '🛎️', perCell: 3000, star: 1, col: '#e3d8bf', desc: 'The way in on the ground floor. On floors 10, 20, 30 and so on it becomes a sky lobby, where waiting for an elevator feels shorter.' },
   startup: { cat: 'office', name: 'Startup', icon: '💡', w: 4, cost: 25000, star: 1, cap: 4, rent: 5000, col: '#9fbfae', desc: '4 workers. Cheap, easy to fill. Pays rent every Monday.' },
   office:  { cat: 'office', name: 'Office', icon: '💼', w: 6, cost: 40000, star: 1, cap: 6, rent: 8000, col: '#8aa6c1', desc: '6 workers. Pays rent every Monday.' },
   exec:    { cat: 'office', name: 'Exec Suite', icon: '🏛️', w: 10, cost: 110000, star: 3, cap: 8, rent: 16000, demand: 0.7, picky: 5, col: '#5f7d9c', desc: '8 workers. Big rent, but harder to please.' },
@@ -30,20 +30,40 @@ const TYPES = {
   condo:   { cat: 'condo', name: 'Condo', icon: '🏠', w: 8, cost: 80000, star: 1, cap: 3, sale: 140000, col: '#cfa77d', desc: '3 residents. Sells once when someone moves in.' },
   loft:    { cat: 'condo', name: 'Loft', icon: '🪴', w: 10, cost: 120000, star: 2, cap: 4, sale: 230000, demand: 0.8, col: '#b98e6a', desc: '4 residents. Roomy and stylish.' },
   penthouse: { cat: 'condo', name: 'Penthouse', icon: '👑', w: 14, cost: 260000, star: 4, cap: 4, sale: 650000, demand: 0.4, picky: 8, minF: 30, col: '#e2c48a', desc: 'Floor 30+. 4 residents. A fortune, for the fussiest buyers.' },
-  cafe:    { name: 'Café', icon: '☕', w: 12, cost: 120000, star: 1, price: 25, upkeep: 1000, col: '#e2905a', desc: 'Lunch spot for workers, plus walk-ins. Paid per customer.' },
+  cafe:    { name: 'Café', icon: '☕', w: 12, cost: 120000, star: 1, price: 25, upkeep: 600, col: '#e2905a', desc: 'Lunch spot for workers, plus walk-ins. Paid per customer.' },
+  restaurant: { name: 'Restaurant', icon: '🍽️', w: 10, cost: 150000, star: 2, price: 60, upkeep: 1200, col: '#e0533a', desc: 'Dinner crowd from 5 to 10 PM, and a few long lunches.' },
   hotel:   { cat: 'hotel', name: 'Hotel Room', icon: '🛏️', w: 4, cost: 20000, star: 2, cap: 2, night: 1500, upkeep: 100, col: '#a38bcb', desc: '2 guests book each evening and pay by the night.' },
   twin:    { cat: 'hotel', name: 'Family Room', icon: '🧳', w: 6, cost: 35000, star: 2, cap: 4, night: 2400, upkeep: 150, col: '#8f78bd', desc: '4 guests a night. Busier, so they lean on elevators more.' },
   suite:   { cat: 'hotel', name: 'Hotel Suite', icon: '🥂', w: 10, cost: 90000, star: 3, cap: 2, night: 5000, upkeep: 400, demand: 0.7, picky: 5, col: '#7d5fae', desc: '2 guests paying top dollar for a smooth stay.' },
+  foodhall: { name: 'Food Hall', icon: '🍜', w: 16, cost: 220000, star: 2, price: 22, upkeep: 900, maxF: -1, col: '#e0533a', desc: 'Basement only. Stalls and long tables from 8 AM to 9 PM. Nearly twice as busy once there is a subway station.' },
   shop:    { name: 'Boutique', icon: '🛍️', w: 6, cost: 90000, star: 2, price: 40, upkeep: 300, col: '#52b7aa', desc: 'Draws shoppers 10am–8pm. Paid per customer.' },
-  parking: { name: 'Parking', icon: '🚗', w: 8, cost: 30000, star: 3, price: 10, col: '#7d838c', desc: 'Basement only. Some visitors drive in and pay to park.' },
-  cinema:  { name: 'Cinema', icon: '🎬', w: 16, cost: 600000, star: 3, price: 18, upkeep: 2500, col: '#b8414a', desc: 'Shows at 2pm, 5pm and 8pm. Paid per ticket.' },
+  parking: { name: 'Parking', icon: '🚗', w: 8, cost: 30000, star: 3, price: 10, maxF: -1, col: '#7d838c', desc: 'Basement only. Some visitors drive in and pay to park.' },
+  cinema:  { name: 'Cinema', icon: '🎬', w: 16, cost: 600000, star: 3, price: 25, upkeep: 1500, col: '#b8414a', desc: 'Shows at 2, 5 and 8 PM. Crowds thin out as a film gets old, so change it now and then.' },
+  arcade:  { name: 'Arcade', icon: '🕹️', w: 8, cost: 80000, star: 1, price: 20, upkeep: 500, col: '#f0c419', desc: 'Games and noise from 11 AM to 10 PM. Busiest on weekends, and 20% busier in a basement.' },
+  bowling: { name: 'Bowling Alley', icon: '🎳', w: 14, cost: 190000, star: 2, price: 30, upkeep: 900, col: '#f0c419', desc: 'Lanes open noon to 11 PM. Homes and hotel rooms nearby will hear it. In a basement nobody does, and 20% more people come.' },
+  club:    { name: 'Nightclub', icon: '🪩', w: 12, cost: 240000, star: 3, price: 45, upkeep: 1800, col: '#f0c419', desc: 'Opens at 9 PM and runs late. Very loud, so a basement suits it: 20% more guests. Book new DJs to keep it full.' },
+  ballroom: { name: 'Ballroom', icon: '🎉', w: 16, cost: 300000, star: 3, price: 85, upkeep: 1200, col: '#f0c419', desc: 'Weddings and parties, one or two a day. A famous tower gets booked more often.' },
+  theatre: { name: 'Theater', icon: '🎭', w: 18, cost: 460000, star: 3, price: 80, upkeep: 2500, col: '#f0c419', desc: 'Live show every evening, and afternoons on weekends. A new show brings people back.' },
+  aquarium: { name: 'Aquarium', icon: '🐠', w: 18, cost: 800000, star: 4, price: 40, upkeep: 3000, col: '#f0c419', desc: 'A calm giant of a tank, open 10 AM to 6 PM. People cross the city for it.' },
+  spa:     { name: 'Pool & Spa', icon: '🏊', w: 16, cost: 380000, star: 3, price: 45, upkeep: 1800, maxF: -1, col: '#f0c419', desc: 'Basement only. A swim or a sauna from 7 AM to 10 PM. Every hotel guest in the tower is happier for it.' },
+  observatory: { name: 'Observatory', icon: '🔭', w: 18, cost: 3000000, star: 5, price: 50, upkeep: 4000, minF: 65, col: '#f0c419', desc: 'Floor 65 or higher. Stargazing every night. Part of becoming a skyline icon.' },
+  clean:   { crew: 6, name: 'Housekeeping', icon: '🧹', w: 6, cost: 80000, star: 2, upkeep: 600, col: '#93a4b8', desc: 'Six cleaners. Hotel rooms must be cleaned before the next guest. One room looks after about 70.' },
+  guard:   { crew: 4, name: 'Security Office', icon: '🛡️', w: 6, cost: 90000, star: 2, upkeep: 700, col: '#93a4b8', desc: 'Four guards who put out fires and catch thieves. The closer they are, the sooner they arrive.' },
+  clinic:  { name: 'Clinic', icon: '🩺', w: 10, cost: 220000, star: 3, upkeep: 900, col: '#93a4b8', desc: 'Looks after tenants who feel unwell. Without one, they get unhappy.' },
+  dock:    { name: 'Loading Dock', icon: '📦', w: 14, cost: 110000, star: 2, upkeep: 400, maxF: -1, col: '#93a4b8', desc: 'Basement only. Keeps 10 shops, restaurants or venues well stocked, and they earn a quarter more.' },
+  data:    { name: 'Data Center', icon: '🖥️', w: 10, cost: 160000, star: 3, host: 20000, maxF: -3, col: '#93a4b8', desc: 'Floor B3 or deeper. Pays every Monday with nobody to keep happy. The deeper it is, the cooler it runs and the more it pays.' },
+  power:   { name: 'Geothermal Plant', icon: '🌋', w: 14, cost: 350000, star: 3, maxF: -6, col: '#93a4b8', desc: 'Floor B6 or deeper. Heat from the rock runs the tower and cuts daily upkeep in half, by up to $8,000 a day for each plant.' },
+  recycle: { name: 'Recycling Center', icon: '♻️', maxF: -1, w: 14, cost: 200000, star: 3, upkeep: 600, col: '#93a4b8', desc: 'Basement only. Each one handles 1,800 people a day. Trash that piles up bothers everyone.' },
+  metro:   { name: 'Subway Station', icon: '🚇', maxF: -2, w: 20, cost: 900000, star: 4, upkeep: 2000, col: '#93a4b8', desc: 'Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city.' },
   garden:  { name: 'Sky Garden', icon: '🌳', w: 20, cost: 2000000, star: 4, price: 30, upkeep: 5000, col: '#4f9e58', desc: 'Floor 50 or higher. A landmark for 5★. Paid per visitor.' },
 };
 const SHAFTS = {
   elev:    { name: 'Elevator', icon: '🛗', base: 150000, perFloor: 5000, car: 60000, upkeep: 300, cap: 20, speed: 2, span: 30, star: 1 },
   express: { name: 'Express Elevator', icon: '⚡', base: 400000, perFloor: 10000, car: 150000, upkeep: 600, cap: 30, speed: 5, span: 99, star: 2 },
+  service: { name: 'Staff Elevator', icon: '🧺', base: 90000, perFloor: 3000, car: 40000, upkeep: 200, cap: 12, speed: 2, span: 60, star: 2 },
 };
-const STAIR_COST = 5000;
+const STAIR_COST = 5000, ESCAL_COST = 25000;
+const flightCost = t => t === 'escal' ? ESCAL_COST : STAIR_COST;
 const catOf = t => (TYPES[t] && TYPES[t].cat) || t;
 const isCat = (u, c) => catOf(u.type) === c;
 const countCat = c => catObjs(c).length;
@@ -56,15 +76,15 @@ const basePrice = t => { const T = TYPES[t]; return T.rent || T.sale || T.night 
 const priced = t => !!(TYPES[t] && basePrice(t));
 function tierPrice(t, tier) { const b = basePrice(t) * PRICE_MULT[tier]; return b >= 1000 ? Math.round(b / 100) * 100 : Math.round(b); }
 const priceOf = u => tierPrice(u.type, u.tier || 0);
-const priceUnit = t => (t = catOf(t)) === 'office' ? '/week' : t === 'condo' ? ' sale' : t === 'hotel' ? '/night' : t === 'parking' ? '/car' : t === 'cinema' ? '/ticket' : '/visit';
+const priceUnit = t => (t = catOf(t)) === 'office' ? '/week' : t === 'condo' ? ' sale' : t === 'hotel' ? '/night' : ({ parking: '/car', cinema: '/ticket', theatre: '/ticket', restaurant: '/meal', bowling: '/game', ballroom: '/guest' })[t] || '/visit';
 const defTier = t => (G.defTier && G.defTier[t]) || 0;
-function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u) - (TYPES[u.type].picky || 0), 0, 100); }
+function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u) - (TYPES[u.type].picky || 0) - (G.trash || 0) - (u.pests ? 30 : 0) + spaLift(u), 0, 100); }
 // [label, have, need, tool that helps]
 const STAR_REQS = {
-  2: [['Population', g => g.pop, 250, 'office']],
-  3: [['Population', g => g.pop, 1000, 'office'], ['Hotel room', () => countCat('hotel'), 1, 'hotel'], ['Boutique', () => count('shop'), 1, 'shop'], ['Café', () => count('cafe'), 1, 'cafe']],
-  4: [['Population', g => g.pop, 2200, 'office'], ['Cinema', () => count('cinema'), 1, 'cinema'], ['Parking garages', () => count('parking'), 2, 'parking']],
-  5: [['Population', g => g.pop, 3500, 'hq'], ['Sky Garden', () => count('garden'), 1, 'garden'], ['Express elevator', () => count('express'), 1, 'express']],
+  2: [['People', () => reach(), 250, 'office']],
+  3: [['People', () => reach(), 1000, 'office'], ['Hotel room', () => countCat('hotel'), 1, 'hotel'], ['Boutique', () => count('shop'), 1, 'shop'], ['Café', () => count('cafe'), 1, 'cafe'], ['Security office', () => count('guard'), 1, 'guard']],
+  4: [['People', () => reach(), 2400, 'office'], ['Cinema', () => count('cinema'), 1, 'cinema'], ['Parking garages', () => count('parking'), 2, 'parking'], ['Clinic', () => count('clinic'), 1, 'clinic'], ['Recycling center', () => count('recycle'), 1, 'recycle']],
+  5: [['People', () => reach(), 4000, 'hq'], ['Sky Garden', () => count('garden'), 1, 'garden'], ['Express elevator', () => count('express'), 1, 'express'], ['Subway station', () => count('metro'), 1, 'metro']],
 };
 
 // ---------- helpers ----------
@@ -95,7 +115,7 @@ let rec = null, undoStack = [];
 
 function newGame() {
   G = { v: 1, defTier: {}, money: 2000000, tick: 7 * TPH, stars: 1, nextId: 1, won: false, pop: 0,
-    objs: {}, grid: [], ledger: { inc: 0, exp: 0, days: [] }, log: [], hist: [] };
+    objs: {}, grid: [], ledger: { inc: 0, exp: 0, days: [] }, log: [], hist: [], ...freshLife() };
   for (let i = 0; i < NF; i++) G.grid.push(new Int32Array(COLS));
   people = []; active = new Set(); heap = []; undoStack = []; invalidate();
   // a free starter lobby
@@ -112,6 +132,7 @@ function lobbyAt(f, x) { for (const o of objsOf('lobby')) if (o.f === f && x >= 
 const supported = (f, x) => f === 0 || (f > 0 ? cell(f - 1, x) !== 0 : cell(f + 1, x) !== 0);
 function addObj(o) { o.id = G.nextId++; G.objs[o.id] = o; initObj(o); ix = null; if (rec) rec.ids.push(o.id); HOOK.built(o); return o; }
 function initObj(o) {
+  if (SHOWS[o.type] && !o.show) o.show = { t: showTitle(o.type, o.id), f: 1 };
   if (TYPES[o.type]) {
     if (o.ev == null) o.ev = 70;
     if (o.tier == null) o.tier = 0;
@@ -127,11 +148,11 @@ function initObj(o) {
 const newCar = s => ({ pos: clamp(0, s.bot, s.top), prev: clamp(0, s.bot, s.top), dir: 0, pass: [], dwell: 0, target: null });
 const NONE = [];
 function index() {
-  ix = { all: Object.values(G.objs), type: {}, cat: {}, shafts: [] };
+  ix = { all: Object.values(G.objs), type: {}, cat: {}, shafts: [], steps: [], fun: [] };
   for (const o of ix.all) {
     (ix.type[o.type] || (ix.type[o.type] = [])).push(o);
     const c = catOf(o.type); (ix.cat[c] || (ix.cat[c] = [])).push(o);
-    if (SHAFTS[o.type]) ix.shafts.push(o);
+    if (SHAFTS[o.type]) ix.shafts.push(o); else if (VENUE[o.type]) ix.fun.push(o); else if (o.type === 'stairs' || o.type === 'escal') ix.steps.push(o);
   }
   return ix;
 }
@@ -139,10 +160,12 @@ const allObjs = () => (ix || index()).all;
 const objsOf = t => (ix || index()).type[t] || NONE;
 const catObjs = c => (ix || index()).cat[c] || NONE;
 const count = t => objsOf(t).length;
-const shafts = () => (ix || index()).shafts;
+const shafts = () => (ix || index()).shafts, flights = () => (ix || index()).steps, venues = () => (ix || index()).fun;
+const doorLobbies = () => objsOf('lobby').filter(L => L.f === 0);
 function serves(s, f) {
   if (f < s.bot || f > s.top) return false;
-  if (s.type === 'elev') return true;
+  if (s.skip && s.skip.includes(f)) return false;
+  if (s.type !== 'express') return true;
   return f === s.bot || f === s.top || f === 0 || f % 10 === 0;
 }
 
@@ -165,12 +188,12 @@ function hpop() { const top = heap[0], last = heap.pop();
 const sched = (t, p, to) => hpush({ t: Math.max(t, G.tick + 1), p, to });
 
 // ---------- routing ----------
-function route(a, b) {
+function route(a, b, staff) { // staff may use the staff elevators too
   if (a === b) return [];
-  const key = a + '|' + b; if (routeCache.has(key)) return routeCache.get(key);
+  const key = (staff ? 's' : '') + a + '|' + b; if (routeCache.has(key)) return routeCache.get(key);
   const dist = new Float64Array(NF).fill(Infinity), prev = new Array(NF).fill(null), done = new Uint8Array(NF);
   dist[a - MINF] = 0;
-  const S = shafts(), stairs = objsOf('stairs');
+  const S = staff ? shafts() : shafts().filter(s => s.type !== 'service'), stairs = flights();
   for (;;) {
     let u = -1, best = Infinity;
     for (let i = 0; i < NF; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
@@ -178,9 +201,9 @@ function route(a, b) {
     const relax = (fv, c, kind) => { const v = fv - MINF; if (dist[u] + c < dist[v]) { dist[v] = dist[u] + c; prev[v] = { from: fu, kind }; } };
     for (const s of S) if (serves(s, fu)) {
       const sp = SHAFTS[s.type].speed;
-      for (let g = s.bot; g <= s.top; g++) if (g !== fu && serves(s, g)) relax(g, 14 + Math.abs(g - fu) / sp, 'e');
+      for (let g = s.bot; g <= s.top; g++) if (g !== fu && serves(s, g)) relax(g, (s.type === 'service' ? 9 : 14) + Math.abs(g - fu) / sp, 'e');
     }
-    for (const st of stairs) { if (st.f === fu) relax(fu + 1, 8, 's'); if (st.f + 1 === fu) relax(fu - 1, 8, 's'); }
+    for (const st of stairs) { const c = st.type === 'escal' ? 4.5 : 8; if (st.f === fu) relax(fu + 1, c, 's'); if (st.f + 1 === fu) relax(fu - 1, c, 's'); }
   }
   let res = null;
   if (dist[b - MINF] < Infinity) {
@@ -193,11 +216,12 @@ function pickTransport(p, leg) {
   let best = null, bs = Infinity;
   if (leg.kind === 's') {
     const lo = Math.min(leg.from, leg.to);
-    for (const st of objsOf('stairs')) if (st.f === lo) { const d = Math.abs(st.x - p.x); if (d < bs) { bs = d; best = st; } }
+    for (const st of flights()) if (st.f === lo) { const d = Math.abs(st.x - p.x) - (st.type === 'escal' ? 12 : 0); if (d < bs) { bs = d; best = st; } }
   } else {
-    for (const s of shafts()) if (serves(s, leg.from) && serves(s, leg.to)) {
+    const crew = isCrew(p);
+    for (const s of shafts()) if ((crew || s.type !== 'service') && serves(s, leg.from) && serves(s, leg.to)) {
       const q = s.q[leg.from]; const ql = q ? q.u.length + q.d.length : 0;
-      const sc = ql * 1.5 / s.cars.length + Math.abs(s.x - p.x) / 8 - (s.type === 'express' ? Math.abs(leg.to - leg.from) / 3 : 0);
+      const sc = ql * 1.5 / s.cars.length + Math.abs(s.x - p.x) / 8 - (s.type === 'express' ? Math.abs(leg.to - leg.from) / 3 : s.type === 'service' ? 30 : 0);
       if (sc < bs) { bs = sc; best = s; }
     }
   }
@@ -209,6 +233,12 @@ const BIZ = {
   office: { a: ['Bright', 'North', 'Copper', 'Blue Heron', 'Paper Kite', 'Slate', 'Juniper', 'Tidewater', 'Third Rail', 'Open Field', 'Quiet Fox', 'Lantern', 'Granite', 'Hazel', 'Sundial', 'Westerly', 'Kestrel', 'Marigold', 'Longview', 'Cobalt', 'Fernhill', 'Harbor', 'Signal', 'Tandem', 'Oak & Iron', 'Lowercase', 'Parallel', 'Driftwood', 'Meridian Park', 'Silver Birch'], b: ['Labs', 'Studio', 'Partners', 'Analytics', 'Legal', 'Capital', 'Robotics', 'Architects', 'Media', 'Health', 'Energy', 'Logistics', 'Design', 'Software', 'Research', 'Insurance', 'Biotech', 'Consulting', 'Travel', 'Foods'] },
   cafe: { a: ['Second Pour', 'The Early Bird', 'Saffron & Rye', 'Tin Kettle', 'Plum Street', 'Little Harbor', 'Morning Table', 'The Copper Spoon', 'Fig & Barley', 'Corner Window', 'Salt Bakery', 'Green Apron'], b: ['Café', 'Kitchen', 'Coffee', 'Eatery'] },
   shop: { a: ['Loom & Thread', 'Field Notes Goods', 'Velvet Room', 'Ottoline', 'Pine & Co.', 'Marlowe Lane', 'Sable', 'The Hat Box', 'Lark', 'Indigo Row', 'Weekend Supply', 'Maison Petal', 'Bluebird Books', 'Form & Vessel'], b: [''] },
+  restaurant: { a: ['The Long Table', 'Ember & Ash', 'Olive & Thyme', 'Casa Luna', 'The Brass Fork', 'Jade Garden', 'Little Lisbon', 'Smoke & Salt', 'Paper Crane', 'Nonna Pia'], b: [''] },
+  arcade: { a: ['Pixel Palace', 'High Score', 'Coin Drop', 'Turbo Town', 'Extra Life'], b: [''] },
+  bowling: { a: ['Rolling Thunder', 'Tenpin Social', 'The Seventh Frame', 'Gutter Club'], b: [''] },
+  club: { a: ['Club Nocturne', 'Basement Sun', 'The Blue Hour', 'Room 909', 'Velvet Static'], b: [''] },
+  theatre: { a: ['The Marigold', 'The Old Vine', 'Lantern', 'The Halcyon'], b: ['Theater', 'Playhouse'] },
+  ballroom: { a: ['The Crystal Room', 'Magnolia Hall', 'The Gilded Room', 'Moonlight Hall'], b: [''] },
   cinema: { a: ['The Aurora', 'Lumen', 'The Starling', 'Paradise Row', 'The Velvet'], b: ['Cinema', 'Picture House'] },
 };
 function bizName(o) {
@@ -229,18 +259,20 @@ function takeSeat(p, u) { const used = new Set(u.who.map(q => q.seat)); let i = 
 function setIn(p, id) { leaveSpot(p); const u = G.objs[id]; p.st = IN; p.at = id; p.f = u.f; p.x = u.x + u.w / 2; takeSeat(p, u); }
 function setOut(p) { leaveSpot(p); p.st = OUT; p.at = 0; }
 function leaveSpot(p) { if (p.st === IN && p.at) { const u = G.objs[p.at]; if (u) { const i = u.who.indexOf(p); if (i >= 0) u.who.splice(i, 1); } } p.at = 0; }
-function lobbyPoint() { const Ls = objsOf('lobby'); if (!Ls.length) return null; const L = pick(Ls); return { f: L.f, x: L.x + 0.5 + Math.random() * (L.w - 1), id: L.id }; }
+function lobbyPoint() { const Ls = doorLobbies(); if (!Ls.length) return null; const L = pick(Ls); return { f: L.f, x: L.x + 0.5 + Math.random() * (L.w - 1), id: L.id }; }
 
 function startTrip(p, destId) {
   if (p.dead) return;
   if (p.st === WALK || p.st === WAIT || p.st === RIDE || p.st === STAIRS) { sched(G.tick + 12, p, destId); return; }
-  if (destId && !G.objs[destId]) return;
+  if (destId && !G.objs[destId]) { if (p.kind !== 'visitor') return; destId = 0; }
+  if (destId && p.kind !== 'guard' && shut(G.objs[destId])) { if (p.st === OUT) { if (p.kind === 'visitor') p.dead = true; return; } if (p.at === destId) return; destId = 0; }
   if (destId && p.st === IN && p.at === destId) return;
   if (!destId && p.st === OUT) { if (p.kind === 'visitor') p.dead = true; return; }
   const wasIn = p.st === IN ? p.at : 0;
   if (p.st === OUT) {
     let e = null;
     if (p.car) { const pk = G.objs[p.car]; if (pk) { e = { f: pk.f, x: pk.x + Math.random() * pk.w }; earn(priceOf(pk), pk, false); } }
+    if (!e) e = metroPoint(p, true);
     if (!e) e = lobbyPoint();
     if (!e) { noAccess(p, destId); return; }
     p.f = e.f; p.x = p.ox = e.x; p.fresh = true;
@@ -250,23 +282,24 @@ function startTrip(p, destId) {
   else {
     let e = null;
     if (p.car) { const pk = G.objs[p.car]; if (pk) e = { f: pk.f, x: pk.x + Math.random() * pk.w }; }
+    if (!e) e = metroPoint(p);
     if (!e) e = lobbyPoint();
     if (!e) { finishOut(p); return; }
     tf = e.f; tx = e.x;
   }
-  const legs = route(p.f, tf);
+  const legs = route(p.f, tf, isCrew(p));
   if (!legs) {
     if (wasIn) { setIn(p, wasIn); }
     if (destId) noAccess(p, destId); else { recordTrip(p, 120); finishOut(p); }
     return;
   }
-  p.dest = destId; p.legs = legs; p.li = 0; p.fx = tx; p.waitT = 0; p.atT = false; p.t0 = G.tick;
+  p.dest = destId; p.legs = legs; p.li = 0; p.fx = tx; p.waitT = 0; p.fl = 0; p.atT = false; p.t0 = G.tick;
   active.add(p); advance(p);
 }
 function noAccess(p, destId) {
   const u = G.objs[p.home] || G.objs[destId];
   if (u && u.ev != null) { u.noAccess = G.tick; u.ev += (0 - u.ev) * 0.15; }
-  if (p.kind === 'visitor' || (p.kind === 'guest' && !destId)) p.dead = true;
+  if (p.kind === 'visitor' || p.kind === 'thief' || (p.kind === 'guest' && !destId)) { if (p.st === IN) setOut(p); p.dead = true; }
 }
 function advance(p) {
   for (let guard = 0; guard < 6; guard++) {
@@ -285,7 +318,7 @@ function advance(p) {
     }
     const t = G.objs[p.tid];
     if (!t) { p.atT = false; continue; }
-    if (t.type === 'stairs') { p.st = STAIRS; p.timer = 4; p.waitT += 3; p.sx = p.x; return; }
+    if (t.type === 'stairs' || t.type === 'escal') { const e = t.type === 'escal'; p.st = STAIRS; p.timer = p.climb = e ? 2 : 4; if (!e) p.waitT += 3; if (++p.fl > 4) p.waitT += 8; p.sx = p.x; return; }
     const q = t.q[p.f] || (t.q[p.f] = { u: [], d: [] });
     (leg.to > p.f ? q.u : q.d).push(p); t.nq++; t.cl = null;
     p.st = WAIT; p.qT = G.tick; p.qTo = leg.to; p.sid = t.id; return;
@@ -304,18 +337,20 @@ function arrive(p) {
     if (!u) { finishOut(p); return; }
     p.st = IN; p.at = u.id; takeSeat(p, u);
     const T = TYPES[u.type];
-    if (T.price && p.home !== u.id) earn(priceOf(u), u, Math.random() < 0.3);
+    if (isCrew(p) || p.kind === 'thief') { crewArrive(p, u); return; }
+    if (T.price && p.home !== u.id) { earn(isFun(u.type) ? Math.round(priceOf(u) * stocked()) : priceOf(u), u, Math.random() < 0.3); if (isFun(u.type)) u.seen = (u.seen || 0) + 1; }
     if (isCat(u, 'hotel') && p.home === u.id && !u.paid) { u.paid = true; earn(priceOf(u), u, true); }
-    if (p.kind === 'visitor') { p.evU = u.id; sched(G.tick + randInt(p.stay[0], p.stay[1]), p, 0); }
+    if (p.kind === 'visitor') { if (!p.evU) G.visN++; p.evU = u.id; const V = VENUE[u.type], s = V ? V.stay : p.stay, t = G.tick + randInt(s[0], s[1]); sched(t, p, nextStop(p, u, t)); }
     recordTrip(p);
   } else { recordTrip(p); finishOut(p); }
 }
 function finishOut(p) {
   active.delete(p); setOut(p);
-  if (p.kind === 'visitor') p.dead = true;
+  if (p.kind === 'visitor') { p.dead = true; if (p.vip) verdict(p); }
+  if (p.kind === 'thief') thiefGone(p);
   if (p.kind === 'guest' && p.checkout) {
     p.dead = true; const u = G.objs[p.home];
-    if (u) { u.people = u.people.filter(x => x !== p); if (u.names) u.names = u.names.filter(n => n !== p.name); if (!u.people.length) { u.occ = false; u.paid = false; u.names = null; } }
+    if (u) { u.people = u.people.filter(x => x !== p); if (u.names) u.names = u.names.filter(n => n !== p.name); if (!u.people.length) { u.occ = false; u.paid = false; u.names = null; checkedOut(u); } }
   }
 }
 function recordTrip(p, extra = 0) {
@@ -356,7 +391,7 @@ function shouldStop(s, c, f) {
 function carTick(s, c) {
   c.prev = c.pos;
   if (c.dwell > 0) { c.dwell--; return; }
-  if (!s.nq && !c.pass.length) { c.dir = 0; c.target = null; return; }
+  if (!s.nq && !c.pass.length) { c.dir = 0; c.target = null; if (s.rest) { const to = s.rest > 0 ? s.top : Math.max(0, s.bot), d = to - c.pos, k = SHAFTS[s.type].speed; if (d) c.pos += clamp(d, -k, k); } return; }
   const S = SHAFTS[s.type];
   const f = c.pos;
   if (serves(s, f)) {
@@ -380,7 +415,7 @@ function carTick(s, c) {
     if (q && c.dir) {
       const list = c.dir > 0 ? q.u : q.d;
       while (list.length && c.pass.length < S.cap) {
-        const p = list.shift(); s.nq--; s.cl = null; p.waitT += G.tick - p.qT; p.st = RIDE; c.pass.push(p); did = true;
+        const p = list.shift(); s.nq--; s.cl = null; p.waitT += (G.tick - p.qT) * (cosy(f) ? .5 : 1); p.st = RIDE; c.pass.push(p); did = true;
       }
     }
     if (did) { c.dwell = 1; return; }
@@ -413,6 +448,15 @@ function carTick(s, c) {
     if (shouldStop(s, c, nf)) break;
   }
 }
+function toggleStop(s, f) { // an elevator can pass by floors it isn't needed on
+  const L = new Set(s.skip || []); if (L.has(f)) L.delete(f); else { let n = 0; for (let g = s.bot; g <= s.top; g++) if (g !== f && serves(s, g)) n++; if (n < 2) { toast('An elevator needs at least two stops', 'bad'); return false; } L.add(f); }
+  s.skip = [...L]; invalidate(); if (!L.has(f)) return true;
+  const out = []; for (const k in s.q) for (const w of ['u', 'd']) s.q[k][w] = s.q[k][w].filter(p => { if (+k !== f && p.qTo !== f) return true; p.waitT += G.tick - p.qT; out.push(p); return false; });
+  for (const c of s.cars) { c.pass = c.pass.filter(p => p.qTo !== f || (out.push(p), false)); if (c.target === f) c.target = null; }
+  s.nq = 0; s.cl = null; for (const k in s.q) s.nq += s.q[k].u.length + s.q[k].d.length; for (const p of out) { p.st = WALK; failTrip(p); }
+  for (const p of [...active]) if (p.tid === s.id && p.atT && p.st === WALK) { p.atT = false; advance(p); }
+  return true;
+}
 function giveUpSweep() {
   for (const s of shafts()) if (s.nq) for (const k in s.q) {
     const q = s.q[k];
@@ -432,12 +476,14 @@ function planPerson(p, d0, wd) {
   const H = h => d0 + Math.round(h * TPH);
   const u = G.objs[p.home]; if (!u) return [];
   const ev = [];
-  const cafes = objsOf('cafe'), shops = objsOf('shop');
+  const cafes = count('foodhall') ? [...objsOf('cafe'), ...objsOf('foodhall'), ...objsOf('foodhall')] : objsOf('cafe'), shops = objsOf('shop');
   if (p.kind === 'worker' && wd < 5) {
     ev.push([H(rand(7.4, 9)), u.id]);
     if (cafes.length && Math.random() < 0.5) { const t = H(rand(11.75, 12.6)); ev.push([t, pick(cafes).id], [t + randInt(150, 260), u.id]); }
-    ev.push([H(rand(17, 18.8)), 0]);
+    const go = Math.random() < .12 && nightOut(d0, 17, 18.8);
+    if (go) ev.push(go, [go[0] + randInt(300, 700), 0]); else ev.push([H(rand(17, 18.8)), 0]);
   } else if (p.kind === 'resident') {
+    if (Math.random() < .18) { const go = nightOut(d0, 20.6, 21.5); if (go) ev.push(go, [go[0] + randInt(300, 620), u.id]); }
     if (wd < 5 && Math.random() < 0.65) { ev.push([H(rand(7, 9.2)), 0], [H(rand(17, 20.5)), u.id]); }
     else if (wd >= 5 && shops.length && Math.random() < 0.45) { const t = H(rand(10, 15)); ev.push([t, pick(shops).id], [t + randInt(240, 540), u.id]); }
     else if (cafes.length && Math.random() < 0.15) { const t = H(rand(9, 11)); ev.push([t, pick(cafes).id], [t + randInt(150, 300), u.id]); }
@@ -456,21 +502,18 @@ function newDay() {
   G.ledger.days.unshift({ day: d, inc: G.ledger.inc, exp: G.ledger.exp });
   G.ledger.days.length = Math.min(G.ledger.days.length, 14);
   let hs = 0, hn = 0; for (const o of allObjs()) if (o.occ && o.ev != null) { hs += rating(o); hn++; }
-  G.hist.push([d, Math.round(G.money), G.pop, G.ledger.inc, G.ledger.exp, hn ? Math.round(hs / hn) : 0]);
+  G.hist.push([d, Math.round(G.money), G.pop, G.ledger.inc, G.ledger.exp, hn ? Math.round(hs / hn) : 0, G.visN, Math.round(G.fame)]);
   if (G.hist.length > 240) G.hist.splice(0, G.hist.length - 240);
   G.ledger.inc = 0; G.ledger.exp = 0;
   // upkeep
-  let up = 0;
-  for (const o of allObjs()) {
-    if (SHAFTS[o.type]) up += SHAFTS[o.type].upkeep * o.cars.length;
-    else if (TYPES[o.type] && TYPES[o.type].upkeep) up += TYPES[o.type].upkeep;
-  }
-  if (up) spend(up);
+  const up = upkeep(); if (up) spend(up);
+  lifeDay(d, wd);
   // weekly rent
   if (wd === 0) {
     let rent = 0;
     for (const o of allObjs()) if (isCat(o, 'office') && o.occ) { const r = priceOf(o); rent += r; o.earned = (o.earned || 0) + r; }
     if (rent) { G.money += rent; G.ledger.inc += rent; toast('Weekly office rent collected: ' + fmt(rent)); }
+    let host = 0; for (const o of objsOf('data')) if (!shut(o) && accessible(o)) { const r = hostPay(o.f); host += r; earn(r, o); } if (host) toast('Data centers paid ' + fmt(host));
   }
   // tenant reviews
   for (const o of allObjs()) {
@@ -485,12 +528,13 @@ function newDay() {
   save();
 }
 function noisePenalty(u) {
-  if (!isCat(u, 'condo')) return 0;
-  for (const dx of [-1, u.w]) { const c = cell(u.f, u.x + dx); const o = c > 0 && G.objs[c];
-    if (o && (o.type === 'cafe' || o.type === 'cinema' || o.type === 'shop')) return 15; }
-  return 0;
+  const home = isCat(u, 'condo'); if (!home && !isCat(u, 'hotel')) return 0;
+  if (u.nr === srev) return u.nz; // worked out again only after something is built
+  let n = 0; const at = (f, x, k) => { const c = cell(f, x), t = c > 0 && G.objs[c].type; if (t) n = Math.max(n, (LOUD[t] || 0) * k, home && k === 1 && (t === 'cafe' || t === 'cinema' || t === 'shop') ? 15 : 0); };
+  at(u.f, u.x - 1, 1); at(u.f, u.x + u.w, 1); for (let i = 0; i < u.w; i++) { at(u.f - 1, u.x + i, .8); at(u.f + 1, u.x + i, .8); }
+  u.nr = srev; return u.nz = Math.round(n);
 }
-function accessible(u) { return objsOf('lobby').length > 0 && route(0, u.f) !== null; }
+function accessible(u) { return doorLobbies().length > 0 && route(0, u.f) !== null; }
 function vacate(u, why) {
   for (const p of u.people) killPerson(p);
   u.people = []; u.names = null; u.occ = false; u.strikes = 0; u.ev = 70; u.paid = false; u.soldFor = 0; rev++;
@@ -517,7 +561,7 @@ function hourly(h) {
   if (h >= 6 && h <= 22) {
     const sf = 1 + 0.25 * (G.stars - 1);
     for (const u of allObjs()) {
-      if ((!isCat(u, 'office') && !isCat(u, 'condo')) || u.occ) continue;
+      if ((!isCat(u, 'office') && !isCat(u, 'condo')) || u.occ || shut(u)) continue;
       if (!accessible(u)) { u.noAccess = G.tick; continue; }
       const pr = (isCat(u, 'office') ? 0.12 : 0.08) * sf * (rating(u) / 70) * DEMAND[u.tier] * (TYPES[u.type].demand || 1);
       if (Math.random() < pr) moveIn(u);
@@ -527,9 +571,9 @@ function hourly(h) {
   if (h === 16) {
     const cafes = objsOf('cafe');
     for (const u of catObjs('hotel')) {
-      if (u.occ) continue;
+      if (u.occ || u.dirty || shut(u)) continue;
       if (!accessible(u)) { u.noAccess = G.tick; continue; }
-      const pr = clamp((0.3 + 0.1 * G.stars + (rating(u) - 60) / 150) * DEMAND[u.tier] * (TYPES[u.type].demand || 1), 0.05, 0.95);
+      const pr = clamp((0.3 + 0.1 * G.stars + G.fame / 400 + (rating(u) - 60) / 150) * DEMAND[u.tier] * (TYPES[u.type].demand || 1), 0.05, 0.95);
       if (Math.random() >= pr) continue;
       u.occ = true; u.paid = false; u.people = []; u.names = null;
       const gn = roomNames(u, TYPES[u.type].cap);
@@ -537,24 +581,13 @@ function hourly(h) {
         const p = makePerson('guest', u.id, gn[i]); u.people.push(p);
         const tin = G.tick + randInt(30, 5 * TPH); sched(tin, p, u.id);
         if (cafes.length && Math.random() < 0.4) { const tc = Math.max(tin + 200, dayStart() + 19 * TPH); sched(tc, p, pick(cafes).id); sched(tc + randInt(200, 330), p, u.id); }
+        else if (Math.random() < .35) { const go = nightOut(dayStart(), 20, 21.6); if (go && go[0] > tin + 150) { sched(go[0], p, go[1]); sched(go[0] + randInt(300, 700), p, u.id); } }
         hpush({ t: dayStart() + TPD + Math.round(rand(7, 10.5) * TPH), p, to: 0, checkout: true });
       }
     }
   }
-  // visitors
-  const pop = G.pop, pk = objsOf('parking'), carShare = Math.min(0.5, 0.12 * pk.length);
-  const spawn = (u, n, stay) => {
-    n = Math.round(n * DEMAND[u.tier] * (0.6 + rating(u) / 175));
-    for (let i = 0; i < n; i++) {
-      const p = makePerson('visitor', 0); p.stay = stay;
-      if (pk.length && Math.random() < carShare) p.car = pick(pk).id;
-      sched(G.tick + randInt(0, TPH - 1), p, u.id);
-    }
-  };
-  if (h >= 10 && h <= 19) for (const u of objsOf('shop')) spawn(u, vary(Math.min(6, 0.5 + pop / 600) * (wd >= 5 ? 1.5 : 1)), [120, 240]);
-  if (h >= 8 && h <= 20) for (const u of objsOf('cafe')) spawn(u, vary(Math.min(7, 0.5 + pop / 500)), [120, 240]);
-  if (h === 13 || h === 16 || h === 19) for (const u of objsOf('cinema')) spawn(u, vary(Math.min(45, 4 + pop / 90)), [680, 760]);
-  if (h >= 10 && h <= 20) for (const u of objsOf('garden')) spawn(u, vary(Math.min(14, 2 + pop / 400)), [270, 540]);
+  visitors(h, wd);
+  lifeHour(h);
   people = people.filter(p => !p.dead || active.has(p));
   updatePop();
   checkStars();
@@ -571,7 +604,7 @@ function checkStars() {
   if (STAR_REQS[next].every(r => r[1](G) >= r[2])) {
     G.stars = next;
     const un = Object.entries(TYPES).filter(([, t]) => t.star === next).map(([, t]) => t.name)
-      .concat(Object.values(SHAFTS).filter(t => t.star === next).map(t => t.name));
+      .concat(Object.values(SHAFTS).filter(t => t.star === next).map(t => t.name), next === 2 ? ['Escalator'] : []);
     toast(`★ Skyward is now a ${next}-star tower!` + (un.length ? ' Unlocked: ' + un.join(', ') : ''), 'big');
     HOOK.stars(next);
     if (next === 5 && !G.won) { G.won = true; HOOK.win(); }
@@ -582,7 +615,7 @@ function checkStars() {
 function fastForward(n) { // exactly the same rules as step(), jumping over the stretches when nobody is moving
   const end = G.tick + n;
   while (G.tick < end) {
-    if (!active.size) { const t = Math.min(end, (Math.floor(G.tick / TPH) + 1) * TPH, heap.length ? heap[0].t : Infinity); if (t - 1 > G.tick) { for (const s of shafts()) for (const c of s.cars) { c.dwell = 0; c.prev = c.pos; c.dir = 0; c.target = null; } G.tick = t - 1; } }
+    if (!active.size) { const t = Math.min(end, (Math.floor(G.tick / TPH) + 1) * TPH, heap.length ? heap[0].t : Infinity); if (t - 1 > G.tick) { const n = t - 1 - G.tick; for (const s of shafts()) for (const c of s.cars) { const go = s.rest ? (s.rest > 0 ? s.top : Math.max(0, s.bot)) - c.pos : 0, k = SHAFTS[s.type].speed * Math.max(0, n - c.dwell); c.pos += clamp(go, -k, k); c.dwell = 0; c.prev = c.pos; c.dir = 0; c.target = null; } G.tick = t - 1; } }
     step();
   }
 }
@@ -593,6 +626,7 @@ function step() {
   if (tod % TPH === 0) hourly(tod / TPH);
   while (heap.length && heap[0].t <= G.tick) {
     const e = hpop();
+    if (e.run) { e.run(); continue; }
     if (e.p.dead) continue;
     if (e.checkout) e.p.checkout = true;
     startTrip(e.p, e.to);
@@ -600,9 +634,9 @@ function step() {
   for (const p of active) {
     p.ox = p.x;
     if (p.st === WALK) {
-      const d = p.tx - p.x;
-      if (Math.abs(d) <= WALK_STEP) { p.x = p.tx; if (p.li >= p.legs.length) { if (Math.abs(p.x - p.fx) <= 0.8) arrive(p); } else advance(p); }
-      else p.x += Math.sign(d) * WALK_STEP;
+      const d = p.tx - p.x, k = p.run ? WALK_STEP * 2 : WALK_STEP;
+      if (Math.abs(d) <= k) { p.x = p.tx; if (p.li >= p.legs.length) { if (Math.abs(p.x - p.fx) <= 0.8) arrive(p); } else advance(p); }
+      else p.x += Math.sign(d) * k;
     } else if (p.st === STAIRS) {
       if (--p.timer <= 0) { const leg = p.legs[p.li]; p.f = leg.to; p.li++; p.atT = false; advance(p); }
     }
@@ -616,7 +650,8 @@ function invalidate() { routeCache.clear(); ix = null; rev++; srev++; HOOK.chang
 function checkUnit(type, f, x) {
   const T = TYPES[type]; const w = T.w;
   if (G.stars < T.star) return { ok: false, why: `Needs ${T.star}★` };
-  if (type === 'parking' && f >= 0) return { ok: false, why: 'Parking goes in the basement' };
+  if (T.maxF && f > T.maxF) return { ok: false, why: T.maxF === -1 ? `${T.name} goes in the basement` : `${T.name} needs floor B${-T.maxF} or deeper` };
+  if (type === 'metro' && count('metro')) return { ok: false, why: 'One Subway Station is enough' };
   if (['office', 'condo', 'hotel'].includes(catOf(type)) && f < 1) return { ok: false, why: 'Build this on floor 1 or higher' };
   if (T.minF && f < T.minF) return { ok: false, why: `${T.name} needs floor ${T.minF}+` };
   if (type === 'garden' && f < 50) return { ok: false, why: 'Sky Garden needs floor 50+' };
@@ -633,19 +668,20 @@ function checkUnit(type, f, x) {
 }
 function placeUnit(type, f, x) {
   const r = checkUnit(type, f, x); if (!r.ok) { toast(r.why, 'bad'); return null; }
-  spend(r.cost);
+  spend(r.cost); if (f < 0) dig(f, [...Array(TYPES[type].w).keys()].map(i => x + i).filter(q => !cell(f, q)));
   const u = addObj({ type, f, x, w: TYPES[type].w, tier: defTier(type) });
   for (let i = 0; i < u.w; i++) setCell(f, x + i, u.id);
+  staffUp(u);
   invalidate(); updatePop(); checkStars();
   return u;
 }
 function checkRange(kind, f, x1, x2) { // floor slab or lobby drag
   const a = Math.max(0, Math.min(x1, x2)), b = Math.min(COLS - 1, Math.max(x1, x2));
-  if (kind === 'lobby' && f !== 0) return { ok: false, why: 'Lobbies go on the ground floor' };
+  if (kind === 'lobby' && (f < 0 || f % 10)) return { ok: false, why: 'Lobbies go on the ground floor, or on 10, 20, 30…' };
   if (f < MINF || f > MAXF) return { ok: false, why: 'Out of bounds' };
   let cells = [];
   if (kind === 'lobby') {
-    for (let x = a; x <= b; x++) { const c = cell(f, x); if (c !== 0 && c !== -1) return { ok: false, why: 'Space is taken' }; cells.push(x); }
+    for (let x = a; x <= b; x++) { const c = cell(f, x); if (c !== 0 && c !== -1) return { ok: false, why: 'Space is taken' }; if (f && !supported(f, x)) return { ok: false, why: 'Needs floor below' }; cells.push(x); }
     if (cells.length < 4) return { ok: false, why: 'Lobby must be at least 4 wide', cells };
     const cost = cells.length * TYPES.lobby.perCell; if (cost > G.money) return { ok: false, why: 'Not enough money', cost, cells };
     return { ok: true, cost, cells, a, b };
@@ -659,7 +695,7 @@ function placeRange(kind, f, x1, x2) {
   const r = checkRange(kind, f, x1, x2); if (!r.ok) { toast(r.why, 'bad'); return null; }
   spend(r.cost);
   if (kind === 'lobby') { const L = addObj({ type: 'lobby', f, x: r.a, w: r.b - r.a + 1 }); for (const x of r.cells) setCell(f, x, L.id); }
-  else for (const x of r.cells) setCell(f, x, -1);
+  else { for (const x of r.cells) setCell(f, x, -1); dig(f, r.cells); }
   invalidate();
 }
 function checkShaft(type, x, f1, f2) {
@@ -683,19 +719,20 @@ function placeShaft(type, x, f1, f2) {
   for (let f = r.bot; f <= r.top; f++) for (let i = 0; i < 3; i++) setCell(f, x + i, s.id);
   invalidate();
 }
-function checkStairs(f, x) {
+function checkStairs(f, x, type = 'stairs') {
+  if (type === 'escal' && G.stars < 2) return { ok: false, why: 'Needs 2★' };
   if (x < 0 || x + 3 > COLS || f < MINF || f + 1 > MAXF) return { ok: false, why: 'Out of bounds' };
   for (let i = 0; i < 3; i++) {
-    const c = cell(f, x + i); if (c !== 0 && c !== -1) return { ok: false, why: 'Space is taken' };
+    const c = cell(f, x + i); if (c !== 0 && !freeForShaft(c)) return { ok: false, why: 'Space is taken' };
     if (c === 0 && !supported(f, x + i)) return { ok: false, why: 'Needs floor below' };
     if (!cell(f + 1, x + i)) return { ok: false, why: 'Build the floor above first' };
   }
-  if (STAIR_COST > G.money) return { ok: false, why: 'Not enough money' };
-  return { ok: true, cost: STAIR_COST };
+  if (flightCost(type) > G.money) return { ok: false, why: 'Not enough money' };
+  return { ok: true, cost: flightCost(type) };
 }
-function placeStairs(f, x) {
-  const r = checkStairs(f, x); if (!r.ok) { toast(r.why, 'bad'); return null; }
-  spend(r.cost); const s = addObj({ type: 'stairs', f, x, w: 3 });
+function placeStairs(f, x, type = 'stairs') {
+  const r = checkStairs(f, x, type); if (!r.ok) { toast(r.why, 'bad'); return null; }
+  spend(r.cost); const s = addObj({ type, f, x, w: 3 });
   for (let i = 0; i < 3; i++) setCell(f, x + i, s.id);
   invalidate();
 }
@@ -714,7 +751,7 @@ function demolish(id) {
     delete G.objs[id]; ix = null;
     for (let f = o.bot; f <= o.top; f++) for (let i = 0; i < 3; i++) setCell(f, o.x + i, lobbyAt(f, o.x + i));
     for (const p of stuck) { p.st = WALK; failTrip(p); }
-  } else for (let i = 0; i < o.w; i++) if (cell(o.f, o.x + i) === id) setCell(o.f, o.x + i, -1);
+  } else for (let i = 0; i < o.w; i++) if (cell(o.f, o.x + i) === id) setCell(o.f, o.x + i, o.type === 'stairs' || o.type === 'escal' ? lobbyAt(o.f, o.x + i) : -1);
   delete G.objs[id];
   HOOK.removed(o);
   invalidate(); updatePop();
@@ -818,6 +855,10 @@ const BLOCKS = [
 const PLAN0 = {
   c1: .3, c2: .3, c3: .3, c4: .25,        // share of homes to aim for at 1, 2, 3 and 4+ stars (offices take what is left)
   h2: .2, h3: .2, h4: .2,                 // share of hotel rooms from 2 stars on
+  v1: 0, v2: .04, v3: .06, v4: .06,       // share of places to go out: cafés, arcades, clubs, theaters
+  show: .45,                              // change a film or play once its pull has dropped this far
+  deep: 3,                                // how many basement levels to put to work
+  save: .7,                               // this close to the people a star needs, start saving for the big things it asks for
   fancy: .55,                             // how often to pick the biggest room that fits
   po: 0, pc: 0, ph: 0, pf: 0,             // opening price for offices, homes, hotels and places: 0 high, 1 medium, 2 low
   pat: 2, up: 88,                         // days empty before a price cut; rating that earns a rise
@@ -853,20 +894,45 @@ const gardenSpot = () => { // a wide, empty, high floor kept free for the Sky Ga
   for (let f = 50; f <= MAXF; f++) { let ok = true; for (let i = 0; i < 20; i++) if (cell(f, ra + i) !== -1) { ok = false; break; } if (ok) return f; }
   return 0;
 };
-const ROOM_NAMES = { office: 'offices', condo: 'homes', hotel: 'hotel rooms' };
+const ROOM_NAMES = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun: 'places to go out' };
 function market() { // how much of each kind there is, and how much of it stands empty
-  const m = { all: 0, office: 0, condo: 0, hotel: 0, no: 0, nc: 0, vo: 0, vc: 0 };
-  for (const u of allObjs()) { const c = TYPES[u.type] && TYPES[u.type].cat; if (!c) continue; m[c] += u.w; m.all += u.w; if (c === 'office') { m.no++; if (!u.occ) m.vo++; } else if (c === 'condo') { m.nc++; if (!u.occ) m.vc++; } }
+  const m = { all: 0, office: 0, condo: 0, hotel: 0, fun: 0, no: 0, nc: 0, vo: 0, vc: 0 };
+  for (const u of allObjs()) { const c = u.f > 0 && TYPES[u.type] && (TYPES[u.type].cat || (isFun(u.type) && u.type !== 'garden' && u.type !== 'observatory' && 'fun')); if (!c) continue; m[c] += u.w; m.all += u.w; if (c === 'office') { m.no++; if (!u.occ) m.vo++; } else if (c === 'condo') { m.nc++; if (!u.occ) m.vc++; } }
   return m;
 }
 function nextKind(m = market()) { // the kind furthest below its share, leaving out kinds nobody is taking up
-  const p = plan(), st = Math.min(4, G.stars), c = p['c' + st], h = st > 1 ? p['h' + st] : 0, all = m.all + 1;
+  const p = plan(), st = Math.min(4, G.stars), c = p['c' + st], h = st > 1 ? p['h' + st] : 0, v = p['v' + st], all = m.all + 1;
   if (st >= 2 && !m.hotel) return 'hotel'; // 3 stars asks for one
-  const gap = { office: Math.max(.04, 1 - c - h) - m.office / all, condo: c - m.condo / all, hotel: h - m.hotel / all };
+  if (climbing()) return m.nc && m.vc / m.nc < .2 ? 'condo' : 'office';
+  const gap = { office: Math.max(.04, 1 - c - h - v) - m.office / all, fun: v > .01 ? v - m.fun / all : -9, condo: c - m.condo / all, hotel: h - m.hotel / all };
   if (m.no >= 6 && m.vo / m.no >= p.slack) gap.office = -9; if (m.nc >= 4 && m.vc / m.nc >= p.slack) gap.condo = -9; if (st < 2) gap.hotel = -9;
   const k = Object.keys(gap).sort((a, b) => gap[b] - gap[a])[0]; return gap[k] < -1 ? null : k;
 }
 const floorKind = () => nextKind() || 'office';
+// how much autopilot likes having the first one of each; every further one counts for less
+const FUN = { theatre: 15, aquarium: 14, club: 12, ballroom: 11, cinema: 11, bowling: 9, arcade: 7, restaurant: 7, shop: 4, cafe: 3 };
+function has(f, a, b, test) { for (let x = a; x <= b; x++) { const c = cell(f, x); if (c > 0 && TYPES[G.objs[c].type] && test(G.objs[c].type)) return true; } return false; }
+const sleeps = t => TYPES[t].cat === 'condo' || TYPES[t].cat === 'hotel';
+function fillFun(a, b, f, out) { // a good mix of places to go, keeping loud ones away from anyone asleep
+  let cash = spare() * .55, x = a; const have = {}, quiet = has(f - 1, a, b, sleeps) || has(f + 1, a, b, sleeps); for (const t in FUN) have[t] = count(t) + out.filter(o => o[0] === t).length;
+  for (;;) {
+    let best = null, bv = 0; for (const t in FUN) { const T = TYPES[t]; if (T.star > G.stars || T.cost > cash || have[t] >= 2 + towerTop() / 14 || x + T.w - 1 > b || (quiet && LOUD[t])) continue; const v = FUN[t] / (1 + have[t] * .8) / Math.sqrt(T.w) * rand(.75, 1.25); if (v > bv) { bv = v; best = t; } }
+    if (!best) break; out.push([best, x]); have[best]++; cash -= TYPES[best].cost; x += TYPES[best].w;
+  }
+  fillWing(x, b, 'office', f, out);
+}
+function wanted() { // staff rooms the tower should have by now, most pressing first
+  const out = [], st = G.stars; if (st < 2) return out; const top = towerTop(), rooms = countCat('hotel');
+  if (rooms > 10 && count('clean') < Math.ceil(rooms / 70)) out.push('clean');
+  if ((st >= 3 || reach() > 450) && count('guard') < 1 + Math.floor(top / 40)) out.push('guard');
+  if (st >= 3 && !count('clinic')) out.push('clinic'); return out;
+}
+function fillStaff(a, b, out) { for (const t of wanted()) if (!out.some(o => o[0] === t) && a + TYPES[t].w - 1 <= b) { out.push([t, a]); a += TYPES[t].w; } return a; }
+function fillKind(a, b, kind, f, out) {
+  if (kind === 'fun') { if (f <= 4 && plan()['v' + Math.min(4, G.stars)] >= .15 && a === BLOCKS[0].wings[0][0]) a += 3; fillFun(a, b, f, out); return; } // leaves a gap for escalators
+  if (kind !== 'office' && (has(f - 1, a, b, t => LOUD[t]) || has(f + 1, a, b, t => LOUD[t]))) kind = 'office'; // nobody wants to sleep next to a nightclub
+  fillWing(a, b, kind, f, out);
+}
 function floorPlan(B, f) { // for a floor that is completely open
   const out = [], [[la, lb], [ra, rb]] = B.wings, main = B === BLOCKS[0];
   if (main && f === 1) { out.push(['cafe', la]); fillWing(la + 12, lb, 'office', f, out); if (G.stars >= 2) for (let i = 0; i < 3; i++) out.push(['shop', ra + i * 6]); return { out, kind: 'shops and a café' }; }
@@ -874,8 +940,8 @@ function floorPlan(B, f) { // for a floor that is completely open
   if (!main && f === 1) { out.push(['cafe', B === BLOCKS[1] ? la : ra]); fillWing(B === BLOCKS[1] ? ra : la, B === BLOCKS[1] ? rb : lb, 'office', f, out); return { out, kind: 'a café and offices' }; }
   if (main && f >= 52 && !count('garden') && !gardenSpot()) { right = null; label += ', with a wing kept free for a Sky Garden'; }
   else if (main && G.stars >= 3 && !count('cinema')) { if (kind === 'condo') { kind = 'office'; label = ROOM_NAMES.office; } out.push(['cinema', ra]); right = null; label += ' and a cinema'; }
-  fillWing(la, lb, kind, f, out);
-  if (right) fillWing(ra, rb, right, f, out);
+  const la2 = fillStaff(la, lb, out); fillKind(la2, lb, kind, f, out);
+  if (right) fillKind(ra, rb, right, f, out);
   return { out, kind: label };
 }
 function patchPlan(B, f, runs) { // for a floor that already has something on it
@@ -885,7 +951,8 @@ function patchPlan(B, f, runs) { // for a floor that already has something on it
     if (cafe && b - a >= 11) { out.push(['cafe', a]); a += 12; cafe = false; }
     if (cinema && b - a >= 15) { out.push(['cinema', a]); a += 16; cinema = false; }
     while (shops > 0 && b - a >= 5) { out.push(['shop', a]); a += 6; shops--; }
-    fillWing(a, b, kind, f, out);
+    if (b >= a) a = fillStaff(a, b, out);
+    fillKind(a, b, kind, f, out);
   }
   return { out, kind: ROOM_NAMES[kind] };
 }
@@ -939,7 +1006,7 @@ function buildFloor(B, { f, rt, runs, fresh }) {
   const open = openRuns(B, f, rt.cols), whole = B.wings.every(([a, b]) => open.some(r => r[0] === a && r[1] === b));
   const todo = whole && !needShop(f) && (f === 1 || count('cafe')) ? floorPlan(B, f) : patchPlan(B, f, runs);
   let slabs = 0; for (let x = B.L; x <= B.R; x++) if (cell(f, x) === 0) slabs++;
-  if (rt.cost + slabs * SLAB_COST + todo.out.reduce((a, [t]) => a + TYPES[t].cost, 0) > spare()) return false;
+  if (rt.cost + slabs * SLAB_COST + todo.out.reduce((a, [t]) => a + TYPES[t].cost, 0) > spare() - nestEgg()) return false;
   if (checkRange('floor', f, B.L, B.R).ok) placeRange('floor', f, B.L, B.R);
   ensureShafts(rt, f);
   for (const [t, x] of todo.out) if (checkUnit(t, f, x).ok) opening(placeUnit(t, f, x));
@@ -953,7 +1020,7 @@ let served = -1;
 function apServe() { // rooms nobody can get to
   if (served === srev) return; let short = false;
   for (const B of BLOCKS) for (let f = 1, top = blockTop(B); f <= top; f++) {
-    if (shafts().some(s => near(B, s) && s.bot <= f && s.top >= f) || (f === 1 && objsOf('stairs').some(s => s.f === 0 && near(B, s)))) continue;
+    if (shafts().some(s => near(B, s) && s.bot <= f && s.top >= f) || (f === 1 && flights().some(s => s.f === 0 && near(B, s)))) continue;
     let rooms = false; for (let x = B.L; x <= B.R && !rooms; x++) { const c = cell(f, x), o = c > 0 && G.objs[c]; rooms = !!(o && TYPES[o.type]); } if (!rooms) continue;
     const rt = reachPlan(B, f); if (rt && rt.cost && rt.cost <= spare()) { ensureShafts(rt, f); apLog(`Brought an elevator to floor ${f}`); return; } short = true;
   }
@@ -975,11 +1042,20 @@ function apAmenities() {
   }
   // a basement garage with stairs up to the lobby
   if (G.stars >= 3 && count('parking') < 2 && spare() > 200000) {
-    if (checkRange('floor', -1, M.L, 54).ok) placeRange('floor', -1, M.L, 54);
-    const spots = [36, 44]; for (let x = M.L; x <= M.R - 7; x++) spots.push(x);
-    for (const x of spots) if (count('parking') < 2 && checkUnit('parking', -1, x).ok) { placeUnit('parking', -1, x); apLog('Opened a parking garage on B1'); }
-    if (count('parking') && !objsOf('stairs').some(st => st.f === -1) && !shafts().some(s => s.bot < 0)) { const x = [52, ...spots].find(x => checkStairs(-1, x).ok); if (x != null) placeStairs(-1, x); }
+    for (let i = 0; i < 2; i++) if (count('parking') < 2) { const u = digFor('parking'); if (u) apLog(`Opened a parking garage on ${flName(u.f)}`); }
   }
+  // below ground: recycling, and later the subway with escalators up to the street
+  if (G.stars >= 3 && count('recycle') < Math.max(1, Math.ceil((reach() * 1.1 - 1500) / 1800)) && count('parking') >= 2 && spare() > TYPES.recycle.cost + 40000 && digFor('recycle')) apLog('Opened a recycling center in the basement');
+  if (G.stars >= 4 && !count('metro') && spare() > TYPES.metro.cost + 200000 && digFor('metro')) apLog('Dug down to the subway. Trains start running today');
+  apBelow();
+  // escalators through the busy low floors
+  if (G.stars >= 2 && spare() > ESCAL_COST) for (let f = 0; f <= 3; f++) if (!flights().some(s => s.f === f && near(M, s)) && (has(f + 1, M.L, 54, isFun)) && checkStairs(f, M.L, 'escal').ok) { placeStairs(f, M.L, 'escal'); apLog(`Put in an escalator to ${flName(f + 1)}`); break; }
+  // staff rooms still missing once there are no more floors to add
+  if (h2full() && spare() > 300000) { const t = wanted()[0], f = t && clearWing(2, TYPES[t].w); if (f && checkUnit(t, f, ra).ok) { placeUnit(t, f, ra); apLog(`Opened ${TYPES[t].name.toLowerCase()} on ${flName(f)}`); } }
+  if (G.stars >= 5 && !count('observatory') && spare() > TYPES.observatory.cost + 300000 && towerTop() >= 68) { const f = clearWing(65, 18); if (f && checkUnit('observatory', f, ra).ok) { opening(placeUnit('observatory', f, ra)); apLog(`Opened the observatory on ${flName(f)}`); } }
+  // keep things running
+  for (const u of allObjs()) if (u.broke && spare() > repairCost(u)) { repair(u); apLog(`Repaired the fire damage on ${flName(u.f)}`); }
+  for (const u of venues()) if (u.show && u.show.f < plan().show && !shut(u)) { const big = spare() > 25 * SHOWS[u.type].cost[1]; if (spare() > 6 * SHOWS[u.type].cost[0] && newShow(u, big)) apLog(`Booked a new ${SHOWS[u.type].word}: ${u.show.t}`); }
   // big amenities on a full tower: use the reserved wing, or clear a high one
   const top = towerTop();
   if (G.stars >= 4 && !count('garden') && top >= 50 && spare() > TYPES.garden.cost + 200000) {
@@ -991,6 +1067,42 @@ function apAmenities() {
     const f = clearWing(2, 16); if (f && checkUnit('cinema', f, ra).ok) { placeUnit('cinema', f, ra); apLog(`Opened a cinema on ${flName(f)}`); }
   }
 }
+// The basement of the main tower: rooms on both sides of a gap kept for escalators (61) and an elevator (64).
+function digFor(t, floors) {
+  const M = BLOCKS[0], w = TYPES[t].w, fs = floors || [0, 1, 2, 3, 4, 5].map(i => (TYPES[t].maxF || -1) - i).filter(f => f >= MINF);
+  for (const f of fs) {
+    for (let g = -1; g >= f; g--) { const r = checkRange('floor', g, M.L, M.R); if (r.ok) placeRange('floor', g, M.L, M.R); else if (r.why === 'Not enough money') return null; }
+    for (let x = M.L; x <= M.R - w + 1; x++) if ((x + w <= 61 || x >= 67) && checkUnit(t, f, x).ok) { const u = opening(placeUnit(t, f, x)); if (u && t !== 'power' && t !== 'dock') linkDown(f); return u; }
+  }
+  return null;
+}
+function linkDown(f) { // a way to get to a basement floor: escalators for the first three, an elevator below that
+  if (route(0, f)) return; const M = BLOCKS[0], xs = [61, 64]; for (let x = M.L; x <= M.R - 2; x++) xs.push(x);
+  if (f >= -3) { for (let g = f; g < 0; g++) if (!route(g, g + 1)) { let x = xs.find(x => checkStairs(g, x, 'escal').ok), t = 'escal'; if (x == null) { t = 'stairs'; x = xs.find(x => checkStairs(g, x).ok); } if (x != null) placeStairs(g, x, t); } return; }
+  const s = shafts().find(s => s.type === 'elev' && s.bot < 0 && s.top >= 0 && near(M, s)); if (s) { while (s.bot > f) { const b = s.bot; extendShaft(s, -1); if (s.bot === b) break; } return; }
+  xs.unshift(64); const x = xs.find(x => checkShaft('elev', x, f, 0).ok); if (x != null) placeShaft('elev', x, f, 0);
+}
+let dugAt = -1;
+function apBelow() { // one more useful thing underground, as deep as the plan likes to go
+  const st = G.stars, p = plan(), deep = Math.min(-MINF, Math.round(p.deep)); if (st < 2) return;
+  if (dugAt !== srev && spare() > 200000) { dugAt = srev; const cut = allObjs().find(o => o.f < 0 && TYPES[o.type] && o.type !== 'power' && o.type !== 'dock' && !route(0, o.f)); if (cut) linkDown(cut.f); }
+  if (!deep) return; const v = p['v' + Math.min(4, st)], shops = venues().length + count('cafe') + count('shop'), want = [], floors = (a, up) => { const L = []; for (let f = a; f >= -deep; f--) L.push(f); return up ? L.reverse() : L; };
+  if (shops >= 6 && count('dock') < Math.ceil((shops - 3) / 10)) want.push(['dock', floors(-1)]);
+  if (G.pop > 350 && count('foodhall') < 1 + (v >= .15 && count('metro') ? 1 : 0)) want.push(['foodhall', floors(-1)]);
+  if (st >= 3 && count('parking') >= 2) {
+    if (!count('spa') && (countCat('hotel') >= 14 || v >= .15)) want.push(['spa', floors(-1)]);
+    if (v >= .1 || deep > 5) for (const t of ['club', 'bowling', 'arcade']) if (!objsOf(t).some(u => u.f < 0)) want.push([t, floors(-1)]);
+    if (deep > 5 && !count('power') && upkeep() > 7000) want.push(['power', floors(-6)]);
+    if (deep > 3 && count('data') < 2 * (deep - 3)) want.push(['data', floors(-3, true)]);
+  }
+  for (const [t, fs] of want) if (fs.length && spare() - nestEgg() > TYPES[t].cost * (t === 'data' ? 2 : 1.3) + 90000) { const u = digFor(t, fs); if (u) { apLog(`Opened ${/^[aeiou]/i.test(TYPES[t].name) ? 'an' : 'a'} ${TYPES[t].name.toLowerCase()} on ${flName(u.f)}`); return; } }
+}
+const climbing = () => G.stars === 4 && !count('garden') && towerTop() < 52 && reach() >= .9 * STAR_REQS[5][0][2]; // only height is missing: a Sky Garden needs floor 50
+function nestEgg() { // money set aside for what the next star asks for
+  if (G.stars !== 4 || reach() < plan().save * STAR_REQS[5][0][2]) return 0;
+  return (count('metro') ? 0 : TYPES.metro.cost + 200000) + (count('garden') || towerTop() < 50 ? 0 : TYPES.garden.cost + 200000);
+}
+const h2full = () => towerTop() >= MAXF && !openFloor(BLOCKS[0]);
 function clearWing(minF, w) { // the east wing with the fewest tenants makes way
   const ra = BLOCKS[0].wings[1][0]; let best = 0, bn = Infinity;
   for (let f = minF; f <= towerTop(); f++) {
@@ -1023,7 +1135,7 @@ function apPrices() { // once a day
       if (u.vac >= pat && u.tier < 2) { u.tier++; u.vac = 0; lower++; }
     } else { u.vac = 0;
       if (T.cat === 'office' && u.strikes && u.tier < 2) { u.tier++; lower++; }
-      else if (T.cat !== 'condo' && rating(u) >= plan().up && u.tier > 0) { u.tier--; raise++; }
+      else if (T.cat !== 'condo' && rating(u) >= plan().up && u.tier > (T.cat ? 0 : Math.round(plan().pf))) { u.tier--; raise++; }
       else if (!T.cat && rating(u) < 40 && u.tier < 2) { u.tier++; lower++; }
     }
   }
@@ -1039,9 +1151,9 @@ function autopilot(h) {
   for (let i = 0; i < Math.round(plan().pace); i++) if (!grow()) break;
 }
 function grow() { // one more floor, where the plan wants it
-  if (!nextKind()) return false; // most of what we have should be taken first
+  if (!nextKind() && !wanted().length) return false; // most of what we have should be taken first
   const p = plan(), M = BLOCKS[0], spot = openFloor(M), top = spot ? spot.f - 1 : towerTop(), full = !spot && top >= MAXF;
-  if (top >= p.side || full) for (const B of BLOCKS.slice(1)) {
+  if ((top >= p.side || full) && !climbing()) for (const B of BLOCKS.slice(1)) {
     const k = B === BLOCKS[1] ? p.west : p.east, lim = full ? MAXF - (B === BLOCKS[2] ? 12 : 3) : Math.floor(top * k); if (lim < 1) continue;
     const gap = groundGap(B); if (gap) { if (gap * TYPES.lobby.perCell < spare() * .4 && widenLobby(B)) { apLog(`Broke ground on the ${B.name}`); return true; } continue; }
     const s = openFloor(B); if (s && s.f <= lim && buildFloor(B, s)) return true;
@@ -1054,12 +1166,12 @@ function snapshot() {
     const slabs = [];
     for (let f = MINF; f <= MAXF; f++) { let x = 0; while (x < COLS) { if (cell(f, x) === -1) { let n = 0; while (x + n < COLS && cell(f, x + n) === -1) n++; slabs.push([f, x, n]); x += n; } else x++; } }
     const objs = allObjs().map(o => {
-      if (SHAFTS[o.type]) return { id: o.id, type: o.type, x: o.x, w: 3, f: o.bot, bot: o.bot, top: o.top, cars: o.cars.length };
+      if (SHAFTS[o.type]) return { id: o.id, type: o.type, x: o.x, w: 3, f: o.bot, bot: o.bot, top: o.top, cars: o.cars.length, rest: o.rest || undefined, skip: o.skip && o.skip.length ? o.skip : undefined };
       const r = { id: o.id, type: o.type, f: o.f, x: o.x, w: o.w };
-      if (TYPES[o.type]) { r.occ = o.occ; r.ev = Math.round(o.ev); r.strikes = o.strikes; r.earned = o.earned || 0; r.paid = !!o.paid; r.tier = o.tier; if (o.soldFor) r.soldFor = o.soldFor; if (o.occ && o.names) r.names = o.names; if (o.biz) r.biz = o.biz; if (o.nth) r.nth = o.nth; }
+      if (TYPES[o.type]) { r.occ = o.occ; r.ev = Math.round(o.ev); r.strikes = o.strikes; r.earned = o.earned || 0; r.paid = !!o.paid; r.tier = o.tier; if (o.soldFor) r.soldFor = o.soldFor; if (o.occ && o.names) r.names = o.names; if (o.biz) r.biz = o.biz; if (o.nth) r.nth = o.nth; for (const k of ['dirty', 'pests', 'broke', 'show', 'party', 'book', 'seen', 'last']) if (o[k]) r[k] = o[k]; if (o.fire) r.fire = 1; }
       return r;
     });
-    const data = { v: 1, auto: !!G.auto, pilot: G.pilot || undefined, defTier: G.defTier, money: G.money, tick: G.tick, stars: G.stars, nextId: G.nextId, won: G.won, ledger: G.ledger, log: G.log.slice(0, 60), hist: G.hist, slabs, objs, speed, sv: 2, pop: G.pop, name: G.name || '', saved: Date.now() };
+    const data = { v: 1, auto: !!G.auto, pilot: G.pilot || undefined, defTier: G.defTier, money: G.money, tick: G.tick, stars: G.stars, nextId: G.nextId, won: G.won, ledger: G.ledger, log: G.log.slice(0, 60), hist: G.hist, slabs, objs, speed, sv: 2, pop: G.pop, name: G.name || '', saved: Date.now(), life: Object.fromEntries(Object.keys(freshLife()).map(k => [k, G[k]])) };
   return data;
 }
 function save() {
@@ -1070,7 +1182,8 @@ function save() {
 function peek(i) { try { return JSON.parse(localStorage.getItem(SAVE_KEYS[i]) || 'null'); } catch (e) { return null; } }
 function load(d = peek(slot)) {
   if (!d || d.v !== 1 || !Array.isArray(d.objs)) return false;
-  G = { v: 1, auto: !!d.auto, pilot: d.pilot || null, defTier: d.defTier || {}, money: d.money, tick: d.tick, stars: d.stars, nextId: d.nextId, won: d.won, pop: 0, objs: {}, grid: [], ledger: d.ledger, log: d.log || [], hist: d.hist || [], name: d.name || '' };
+  G = { v: 1, auto: !!d.auto, pilot: d.pilot || null, defTier: d.defTier || {}, money: d.money, tick: d.tick, stars: d.stars, nextId: d.nextId, won: d.won, pop: 0, objs: {}, grid: [], ledger: d.ledger, log: d.log || [], hist: d.hist || [], name: d.name || '', ...cleanLife(d.life) };
+  vip = null; engine = false;
   for (let i = 0; i < NF; i++) G.grid.push(new Int32Array(COLS));
   people = []; active = new Set(); heap = []; undoStack = []; invalidate();
   for (const [f, x, n] of d.slabs) for (let i = 0; i < n; i++) setCell(f, x + i, -1);
@@ -1084,6 +1197,7 @@ function load(d = peek(slot)) {
   // bring the tenants back
   const d0 = dayStart(), wd = dow();
   for (const u of allObjs()) {
+    if (TYPES[u.type] && TYPES[u.type].crew) staffUp(u);
     if (!u.occ) continue;
     if (isCat(u, 'office') || isCat(u, 'condo')) {
       for (let i = 0; i < TYPES[u.type].cap; i++) {
@@ -1104,6 +1218,9 @@ function load(d = peek(slot)) {
   }
   if (d.speed != null) speed = d.sv ? d.speed : d.speed && d.speed + 1; // older saves had one speed fewer
   updatePop();
+  if (!d.life) { G.grace = today() + 4; G.fame = fameTarget() * .8; G.vis = Math.round(60 * (venues().length + count('cafe') + count('shop'))); G.vipAt = today() + 5; } // a tower from before there was staff: a few days to settle in
+  for (const u of allObjs()) if (u.fire) { u.fire = 0; ignite(u); }
+  if (G.gift) later(3, payGift);
   return true;
 }
 

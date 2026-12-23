@@ -1,7 +1,8 @@
 'use strict';
 /* Autopilot's memory and everything you can see of it: the notebook kept on this device, practice towers in the
    background, the card that says what it is thinking, and the Autopilot report. The learning itself is in pilot.js. */
-const BOOK_KEY = 'skyward-pilot-v1';
+const BOOK_KEY = 'skyward-pilot-v2'; // the rules changed, so older notes no longer apply
+try { localStorage.removeItem('skyward-pilot-v1'); } catch (e) {}
 let book = (() => { try { const t = localStorage.getItem(BOOK_KEY); if (t) return tidyBook(JSON.parse(t)); } catch (e) {} return tidyBook(typeof START_BOOK === 'undefined' ? null : START_BOOK); })();
 const saveBook = () => { try { localStorage.setItem(BOOK_KEY, JSON.stringify(book)); } catch (e) {} };
 const planName = s => STRATS[s].name, dayNow = () => Math.floor(G.tick / TPD);
@@ -28,12 +29,12 @@ HOOK.pilotDay = () => {
 HOOK.toast = (text, kind) => { // its everyday news goes on the card instead of piling up on screen
   if (kind === 'auto' && text.startsWith('Autopilot: ')) { deed = text.slice(11).replace(/^./, c => c.toUpperCase()); deedAt = performance.now(); if (prefs.think) return; } showToast(text, kind);
 };
-const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms' };
+const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun: 'places to go out' };
 let nextUp = '', nextAt = 0;
 function thought() {
   if (performance.now() - deedAt < 4200 && deed) return deed; const h = (G.tick % TPD) / TPH; if (!speed) return 'Paused.';
   if (h >= 22 || h < 6) return 'The builders are home for the night. Back at 6 AM.';
-  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(); nextUp = !k ? 'Waiting for the empty rooms to fill before building more.' : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
+  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(), egg = nestEgg(); nextUp = egg && spare() < egg ? 'Putting money aside for what the next star asks for.' : !k ? 'Waiting for the empty rooms to fill before building more.' : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
   return nextUp;
 }
 

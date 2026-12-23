@@ -50,6 +50,14 @@ const ICON = {
   twins: '<path d="M4.5 20V6h5.5v14M14 20V3.8h5.5V20M10 12h4M2.8 20h18.4"/>',
   bed: '<path d="M3.5 19V6.5M3.5 16h17M20.5 19v-5.5a3 3 0 0 0-3-3H10V16"/><circle cx="6.8" cy="12" r="1.7"/>',
   users: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.4 2.6-5.2 5.5-5.2s5.1 1.8 5.5 5.2M15.5 5.7a3 3 0 0 1 0 5.6M17.2 14.2c1.9.7 3 2.3 3.3 4.8"/>',
+  mask: '<path d="M4 5.2c5 1.900 11 1.900 16 0v6.600c0 5-4 8.200-8 8.200s-8-3.200-8-8.200z"/><path d="M8 10.600c.8-.9 2.100-.9 2.900 0M13.100 10.600c.8-.9 2.100-.9 2.900 0M8.700 14.300c1.800 2.100 4.800 2.100 6.600 0"/>',
+  ticket: '<path d="M3.500 7h17v3.200a1.900 1.900 0 0 0 0 3.600V17h-17v-3.200a1.900 1.900 0 0 0 0-3.600z"/><path d="M14.500 9.500v.01M14.500 12v.01M14.500 14.500v.01"/>',
+  cup: '<path d="M5 9h11v5.500a4.500 4.500 0 0 1-4.500 4.500h-2A4.500 4.500 0 0 1 5 14.500zM16 10.500h1.500a2.300 2.300 0 0 1 0 4.600H16M8.500 3.500v2.500M12.500 3.500v2.500"/>',
+  shield: '<path d="M12 3.500 5 6.200v5.300c0 4.400 2.900 7.400 7 9 4.100-1.600 7-4.600 7-9V6.200z"/><path d="m9 12 2.200 2.200 4-4.200"/>',
+  flame: '<path d="M12.300 3c.6 3.700 5.200 5.500 5.200 10.500a5.500 5.500 0 0 1-11 .2c0-2.300 1.100-3.900 2.400-5.100.2 1.400.9 2.300 1.900 2.600-.3-2.900.1-5.900 1.500-8.200z"/>',
+  fix: '<path d="m4.500 19.500 7-7M10.700 10a4.700 4.700 0 0 1 6-5.800l-2.800 2.800 3 3 2.800-2.800a4.700 4.700 0 0 1-5.800 6"/>',
+  dig: '<path d="M4 4.500h16M12 8v11.500M7 14.500l5 5 5-5M4 9h2.500M17.500 9H20"/>',
+  crown: '<path d="M4 17.500 3 8l5 3.500L12 5l4 6.500L21 8l-1 9.500z"/>',
   bolt: '<path d="M13 3 5.5 13.5H11L10 21l8.5-11.5h-6z"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
@@ -91,7 +99,7 @@ function updateHud() {
   const net = G.ledger.inc - G.ledger.exp, d = Math.floor(G.tick / TPD);
   setHTML($('sMoney'), `${icon('cash')}<span><b class="${G.money < 0 ? 'neg' : ''}">${fmt(G.money)}</b><small>${net >= 0 ? '+' : ''}${fmt(net)} today</small></span>`);
   setHTML($('sTime'), `${icon('clock')}<span><b>${clockText()}</b><small>${DAYN[d % 7]}, day ${d + 1} · ${SEASONS[Math.floor((d % 28) / 7)]}</small></span>`);
-  setHTML($('sPop'), `${icon('people')}<span><b>${G.pop.toLocaleString()}</b><small>tenants</small></span>`);
+  setHTML($('sPop'), `${icon('people')}<span><b>${reach().toLocaleString()}</b><small>people</small></span>`);
   const m = averageMood(); setHTML($('sMood'), `${icon('smile')}<span><b>${m ? Math.round(m) + '%' : '–'}</b><small>${m ? moodWord(m) : 'no tenants'}</small></span>`);
   [...$('speeds').children].forEach((b, i) => { const on = i === speed; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
   document.body.classList.toggle('rating', rateView); $('bAuto').classList.toggle('on', !!G.auto); $('bView').classList.toggle('on', rateView); $('bUndo').disabled = !undoStack.length; $('rateKey').classList.toggle('hidden', !rateView);
@@ -122,28 +130,32 @@ function doUndo() { if (undoLast()) { Sound.play('undo'); save(); refreshPanel()
 const CATS = [
   { id: 'look', name: 'Look', icon: 'look' }, null,
   { id: 'floors', name: 'Floors', icon: 'floors', tools: ['floor', 'lobby'] },
-  { id: 'travel', name: 'Elevators', icon: 'lift', tools: ['elev', 'express', 'stairs'] },
+  { id: 'travel', name: 'Elevators', icon: 'lift', tools: ['elev', 'express', 'service', 'stairs', 'escal'] },
   { id: 'office', name: 'Offices', icon: 'office', tools: ['startup', 'office', 'exec', 'hq'] },
   { id: 'condo', name: 'Homes', icon: 'home', tools: ['studio', 'condo', 'loft', 'penthouse'] },
   { id: 'hotel', name: 'Hotel', icon: 'hotel', tools: ['hotel', 'twin', 'suite'] },
-  { id: 'fun', name: 'Places', icon: 'shop', tools: ['cafe', 'shop', 'parking', 'cinema', 'garden'] }, null,
+  { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'foodhall', 'shop'] },
+  { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'spa', 'aquarium', 'garden', 'observatory'] },
+  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'dock', 'clinic', 'parking', 'recycle', 'metro', 'data', 'power'] }, null,
   { id: 'demolish', name: 'Remove', icon: 'del' },
 ];
 const EXTRA = {
   floor: { name: 'Empty floor', star: 1, desc: 'Drag along a level. Rooms lay their own floor, so this is for walkways and gaps.' },
   stairs: { name: 'Stairs', star: 1, desc: 'Links two floors. Good for short hops, and takes pressure off elevators.' },
   elev: { name: 'Elevator', star: 1, desc: 'Drag up or down to span up to 30 floors. Tap it afterwards to add cars.' },
+  escal: { name: 'Escalator', star: 2, desc: 'Links two floors like stairs, but quicker and no effort at all. Made for busy floors near the lobby.' },
   express: { name: 'Express', star: 2, desc: 'Fast, any height. Stops at the ground, every 10th floor and its ends.' },
+  service: { name: 'Staff elevator', star: 2, desc: 'Only cleaners and guards ride it. They get around faster and stay out of everyone else\'s way.' },
 };
 const toolInfo = t => EXTRA[t] || TYPES[t];
-const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' ? STAIR_COST : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
-const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' ? fmt(STAIR_COST) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
-const KIND_UI = { floors: '#e3c070', travel: '#f4f6fa', office: '#5b9ef0', condo: '#ee9a45', hotel: '#ea78b4', fun: '#3cc3a4', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
+const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' || t === 'escal' ? flightCost(t) : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
+const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' || t === 'escal' ? fmt(flightCost(t)) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
+const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#5b9ef0', condo: '#ee9a45', hotel: '#ea78b4', food: '#f0705a', fun: '#f0c419', staff: '#a9b9cc', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
 let tool = 'look', openCat = 'look'; const lastTool = {};
 const BUILDING = () => tool !== 'look';
 
 const thumbs = new Map(), thumbQueue = [];
-const THUMB = { lobby: ['prop', 'lounge', 4], elev: ['prop', 'door', 3], express: ['prop', 'door', 3], stairs: ['prop', 'stairs', 3] };
+const THUMB = { lobby: ['prop', 'lounge', 4], elev: ['prop', 'door', 3], express: ['prop', 'door', 3], service: ['prop', 'door', 3], stairs: ['prop', 'stairs', 3], escal: ['prop', 'escal', 3] };
 function wantThumb(t) { if (t !== 'floor' && !thumbs.has(t) && !thumbQueue.includes(t)) thumbQueue.push(t); }
 function makeThumb() { // one picture at a time, just before a frame is drawn
   const t = thumbQueue.shift(); if (!t) return; const [k, n, w] = THUMB[t] || ['room', t, TYPES[t].w];
@@ -163,7 +175,7 @@ function buildDock() {
 }
 function buildTray() {
   const c = CATS.find(q => q && q.id === openCat), T = $('tray'), keep = T.querySelector('.cards'), sx = keep && T.dataset.c === openCat ? keep.scrollLeft : 0;
-  if (openCat === 'demolish') { T.dataset.c = openCat; T.innerHTML = `<div class="about"><p><b>Remove.</b> Tap a room, elevator or stairs to take it out, or drag along empty floor to clear it. You don't get money back, but you can undo a build.</p></div>`; T.classList.remove('hidden'); return; }
+  if (openCat === 'demolish') { T.dataset.c = openCat; T.innerHTML = `<div class="about"><p><b>Remove.</b> Tap a room, elevator, escalator or stairs to take it out, or drag along empty floor to clear it. You don't get money back, but you can undo a build.</p></div>`; T.classList.remove('hidden'); return; }
   if (!c.tools) { T.classList.add('hidden'); T.dataset.c = ''; return; }
   const info = toolInfo(tool);
   T.innerHTML = `<div class="cards">` + c.tools.map(t => {
@@ -180,13 +192,14 @@ function chooseCat(id) {
   if (id === 'look' || id === 'demolish') tool = id;
   else { const c = CATS.find(q => q && q.id === id); tool = lastTool[id] || c.tools.find(t => G.stars >= toolInfo(t).star) || c.tools[0]; if (G.stars < toolInfo(tool).star) tool = 'look'; closePanel(); }
   View.ghost = null; ghostLabel = null; buildDock(); updateHud();
-  if (openCat !== 'look') { // the tray would cover the street: lift the view so there is something to build on
-    const lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + cam.y * cam.z; if (g > lim && g < innerHeight + 60) flyTo(cam.x, cam.y - (g - lim) / cam.z, cam.z, 380);
-  }
+  if (openCat !== 'look') showGround();
+}
+function showGround() { // the tray would cover the street, or the basement for rooms that belong there: lift the view so there is something to build on
+  const low = TYPES[tool] && TYPES[tool].maxF ? TYPES[tool].maxF - 1 : 0, lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + (cam.y - low * 3) * cam.z; if (g > lim && (low || g < innerHeight + 60)) flyTo(cam.x, cam.y - (g - lim) / cam.z, cam.z, 380);
 }
 function chooseTool(t) {
   const I = toolInfo(t); if (G.stars < I.star) return showToast(`${I.name} unlocks at ${I.star} stars`, 'bad');
-  tool = t; lastTool[openCat] = t; buildTray(); updateHud();
+  tool = t; lastTool[openCat] = t; buildTray(); updateHud(); showGround();
 }
 const moreCats = () => { const c = $('cats'); c.classList.toggle('more', c.scrollWidth - c.scrollLeft - c.clientWidth > 8); }; // a faded edge says there is more to scroll to
 // the top bar wraps on narrow screens, so whatever hangs below it asks how tall it is

@@ -30,6 +30,8 @@ const Sound = (() => {
     bad: () => { tone(196, 0, .13, .2, 'triangle'); tone(155, .1, .18, .2, 'triangle'); },
     crash: () => { hit(700, 0, .4, 1.2); hit(180, .03, .5, 1.4); },
     undo: () => { tone(520, 0, .08, .13, 'triangle'); tone(390, .07, .12, .13, 'triangle'); },
+    alarm: () => { for (let i = 0; i < 3; i++) { tone(880, i * .34, .16, .16, 'square'); tone(660, i * .34 + .17, .16, .16, 'square'); } },
+    ooh: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * .07, .6, .12, 'triangle')),
     star: () => [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, i * .11, .7, .17, 'triangle'); tone(f * 2, i * .11, .4, .05); }),
     shutter: () => { hit(3200, 0, .04, .8, 'highpass'); hit(2200, .08, .05, .7, 'highpass'); },
   };

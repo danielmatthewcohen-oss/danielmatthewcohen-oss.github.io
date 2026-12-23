@@ -4,11 +4,11 @@ const { Worker, isMainThread, parentPort } = require('worker_threads'), fs = req
 const js = f => { try { return fs.readFileSync(path.join(__dirname, '../js', f), 'utf8') + '\n'; } catch (e) { return ''; } };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 if (!isMainThread) {
-  global.port = parentPort; vm.runInThisContext(js('sim.js') + js('pilot.js') + `HOOK.pilotDay = pilotDay;
+  global.port = parentPort; vm.runInThisContext(js('sim.js') + js('life.js') + js('pilot.js') + `HOOK.pilotDay = pilotDay;
     port.on('message', job => { Math.random = seeded01(job.seed); startPractice(job); let r; while (!(r = practiceDay(job))); r.happy = Math.round(G.pilot.hap / G.pilot.n); port.postMessage(r); });`);
 } else {
   Object.assign(global, { fs, A: process.argv.slice(2), spawn: () => new Worker(__filename), cores: os.cpus().length });
-  vm.runInThisContext(js('sim.js') + js('pilot.js') + js('start.js') + `(() => {
+  vm.runInThisContext(js('sim.js') + js('life.js') + js('pilot.js') + js('start.js') + `(() => {
     const each = A[0] === 'each', a = each ? A.slice(1) : A, file = a[1], start = typeof START_BOOK !== 'undefined' ? START_BOOK : null; let b = tidyBook(file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : start), left = +a[0] || (each ? 1 : 20), seed = Date.now() % 1e8, t0 = Date.now(), open = 0;
     const jobs = each ? (a[3] ? a[3].split(',') : SIDS).flatMap(s => Array.from({ length: left }, (_, i) => ({ s, g: b.s[s].g, seed: 100 + i }))) : null, sums = {};
     const line = (j, r, up) => console.log(Math.round((Date.now() - t0) / 1000) + 's', each ? '' : b.tries, j.s, each ? '' : j.own ? 'as is' : 'tweak', r.score, r.cut ? 'stopped' : '', JSON.stringify(r.at), 'pop', r.pop, 'top', r.top, fmt(r.money), 'happy', r.happy, up ? 'BETTER' : '');

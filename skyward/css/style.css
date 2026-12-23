@@ -313,7 +313,7 @@ body.shoot #hud, body.shoot #dock, body.shoot #mini, body.shoot #panel, body.sho
   #tray { flex-direction: row; align-items: center; padding: 7px; } .cards { flex: 1 1 auto; min-width: 0; } .card { width: 118px; } .card .pic { height: 32px; } .card .tx { padding: 4px 9px 5px; } .card .lk { top: 7px; }
   #alert { flex-wrap: nowrap; width: max-content; padding: 6px 8px 6px 12px; } #alert > span { flex: 1 1 300px; } #alert .btn { flex: none; min-height: 40px; } .about { flex: none; } .about p { display: none; } .pr small { display: none; } .act .btn { min-height: 40px; } #tray[data-c=demolish] .about p { display: block; }
   #panel, #panel.page, #panel.tall { left: auto; right: calc(12px + var(--sr)); width: 340px; height: auto; max-height: calc(100vh - var(--hud, 60px) - 82px); top: calc(var(--hud, 60px) + 8px); bottom: auto; } #mini { height: 40vh; }
-  .grab { display: none; } #panel .dk { padding-top: 7px; } #panel:not(.page) #pBody { padding-top: 14px; } body:has(#panel.tall) #toasts { top: calc(var(--hud, 60px) + 8px); bottom: auto; }
+  .grab { display: none; } #panel .dk { padding-top: 7px; } #panel:not(.page) #pBody { padding-top: 14px; } body:has(#panel.tall) #toasts { top: calc(var(--hud, 60px) + 8px); bottom: auto; } .panel-open #toasts { left: 12px; transform: none; width: calc(100vw - 376px - var(--sr)); align-items: flex-start; }
   .building #mini { display: none; } .building #coach { width: auto; padding: 8px 14px; } .building #coach p, .building #coach .dots { display: none; }
 }
 .calm *, .calm *::before, .calm *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }

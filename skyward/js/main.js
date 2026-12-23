@@ -1,7 +1,8 @@
 'use strict';
 /* Start-up, the main loop, and keeping the frame rate smooth. */
 HOOK.money = (u, n) => { if (u.f == null) return; floater(u.x + u.w / 2, u.f * 3 + 2.6, '+' + fmt(n)); if (speed < 4) Sound.play('coin'); };
-HOOK.stars = n => { Sound.play('star'); fireworks(12); buildDock(); updateHud(); };
+HOOK.stars = n => { Sound.play('star'); fireworks(12); buildDock(); updateHud(); starMoment(n); };
+HOOK.first = o => firstMoment(o);
 HOOK.icon = () => { Sound.play('star'); fireworks(30); setTimeout(showIcon, 1500); };
 HOOK.title = n => { if (n < 2) return; Sound.play('star'); fireworks(30); setTimeout(() => titleCard(n), 1500); };
 HOOK.win = () => setTimeout(showWin, 1800);
@@ -25,7 +26,7 @@ function tunePicture(dt, busy) { // draws fewer pixels when frames run late, and
 let acc = 0, last = 0, slowAt = 0, started = false, sized = '';
 function tick(now) {
   requestAnimationFrame(tick); if (!started || View.lost) { last = now; return; }
-  if (now - last < (modalOpen() ? 45 : 11.5)) return; // 60 a second is plenty, and behind a dialog even less will do
+  if (now - last < (modalOpen() || (typeof pageCovers === 'function' && pageCovers()) ? 45 : 11.5)) return; // 60 a second is plenty, and behind a dialog even less will do
   const dt = Math.min(.25, Math.max(0, (now - last) / 1000)); last = now; const t0 = performance.now(), size = innerWidth + 'x' + innerHeight + '@' + devicePixelRatio; if (size !== sized) { sized = size; View.resize(); miniKey = ''; }
   if (speed && !modalOpen()) { acc += dt * SPEEDS[speed]; let n = 0; while (acc >= 1) { step(); acc -= 1; if (++n % 4 === 0 && performance.now() - t0 > 11) { acc = Math.min(acc, .99); break; } } }
   const busy = performance.now() - t0, frac = speed ? Math.min(1, acc) : 1;
@@ -37,7 +38,7 @@ function tick(now) {
 function afterLoad(fly) {
   G.pilot = tidyPilot(G.pilot); if (G.auto && !G.pilot) takeOff();
   acc = 0; floats = []; sparks = []; rateView = false; openCat = tool = 'look'; View.ghost = null; ghostLabel = null; stopCam(); follow = null; resetAlerts(); stopsOpen = false; buildDock(); updateHud(); const v = homeView();
-  if (fly && !calm()) { Object.assign(cam, { x: v.x - 26, y: v.y + 34, z: Math.max(minZoom(), v.z * .42) }); clampCam(); flyTo(v.x, v.y, v.z, 2300); } else Object.assign(cam, v); startCoach();
+  watchFrom(); if (fly && !calm()) { Object.assign(cam, { x: v.x - 26, y: v.y + 34, z: Math.max(minZoom(), v.z * .42) }); clampCam(); flyTo(v.x, v.y, v.z, 2300); } else Object.assign(cam, v); startCoach();
 }
 const fail = msg => { if (!window.bootLost) bootFail(msg); };
 
@@ -47,13 +48,14 @@ async function boot() {
   const slow = setTimeout(() => { if ($('bootAgain').classList.contains('hidden')) $('bootMsg').textContent = 'Getting the graphics ready. It only takes this long the first time.'; }, 2500);
   if (!await View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
   slot = isInt(prefs.slot, 0, 3) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }
-  if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); clearTimeout(slow); started = true; last = performance.now(); afterLoad(true);
-  for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb); setTimeout(whatsNew, 2600);
+  const gone = ok && (peek(slot) || {}).saved; if (!ok) { newGame(); likeLastTime(); } buildHud(); applyQuality(); clearTimeout(slow); started = true; last = performance.now(); afterLoad(true);
+  for (const c of CATS) if (c && c.tools) c.tools.forEach(wantThumb); setTimeout(whatsNew, 2600); if (gone) setTimeout(() => backAgain(Date.now() - gone), 3200);
   setTimeout(() => { $('boot').classList.add('gone'); setTimeout(() => $('boot').remove(), 800); }, 350);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); save(); });
 cv.addEventListener('webglcontextrestored', () => { View.init(cv).then(() => { applyQuality(); miniKey = ''; }); });
-document.addEventListener('visibilitychange', () => { if (!started) return; runPractice(); if (document.hidden) { if (!save()) showToast('This device is out of space, so the tower could not be saved', 'bad'); Sound.sleep(true); } else { last = performance.now(); Sound.sleep(false); } });
+document.addEventListener('visibilitychange', () => { if (!started) return; runPractice(); if (document.hidden) { hidAt = Date.now(); if (!save()) showToast('This device is out of space, so the tower could not be saved', 'bad'); Sound.sleep(true); } else { last = performance.now(); Sound.sleep(false); if (hidAt) backAgain(Date.now() - hidAt); hidAt = 0; } });
+let hidAt = 0;
 window.addEventListener('pagehide', () => { if (started) save(); });
 requestAnimationFrame(tick); setTimeout(() => boot().catch(e => { console.error(e); fail('Something went wrong while starting. Please reload the page.'); }), 40);

@@ -29,7 +29,7 @@ function moveCam(dt, frac) {
   if (keys.size) { const v = 620 / cam.z * dt; if (keys.has('l')) cam.x -= v; if (keys.has('r')) cam.x += v; if (keys.has('u')) cam.y += v; if (keys.has('d')) cam.y -= v; follow = null; flight = null; }
   if (follow && !flight && (!gesture || gesture.type !== 'pan')) {
     if (follow.dead) { showToast(`${follow.name} has left the building`); follow = null; }
-    else { const p = View.personPos(follow, frac); if (p) { const k = 1 - Math.exp(-dt * 5); cam.x += (p.x - cam.x) * k; cam.y += (p.y + 1.1 - cam.y) * k; } }
+    else { const p = View.personPos(follow, frac); if (p) { const k = 1 - Math.exp(-dt * 5); const s = typeof viewShift === 'function' ? viewShift() : [0, 0]; cam.x += (p.x - s[0] / cam.z - cam.x) * k; cam.y += (p.y + 1.1 + s[1] / cam.z - cam.y) * k; } }
   }
   if (gesture && gesture.type === 'build' && gesture.long) { // building near an edge scrolls the view along
     const m = 54, { px, py } = gesture, v = 300 / cam.z * dt, dx = px < m ? -1 : px > innerWidth - m ? 1 : 0, dy = py < m + 60 ? 1 : py > innerHeight - m ? -1 : 0;
@@ -72,7 +72,8 @@ function endPointer(e) {
     const old = g.trail.find(t => e.timeStamp - t[0] < 90); if (old && up && !calm()) { const dt = Math.max(.012, (e.timeStamp - old[0]) / 1000); glide.x = clamp(-(e.clientX - old[1]) / dt, -3600, 3600) / cam.z; glide.y = clamp((e.clientY - old[2]) / dt, -3600, 3600) / cam.z; }
     return;
   }
-  if (up) commitBuild(g.start, g.cur); View.ghost = null; ghostLabel = null;
+  if (up) { const id = !g.long && TYPES[tool] && cell(g.cur.f, g.cur.cx), o = id > 0 && G.objs[id]; if (o && o.type !== 'lobby' && !planAt(g.start, g.cur).ok) { Sound.play('tap'); selectObj(id); } else commitBuild(g.start, g.cur); } View.ghost = null; // a tap on a room shows the room, also with something to build in hand
+  ghostLabel = null;
 }
 cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !pointers.size) { View.ghost = null; ghostLabel = null; } });
@@ -121,6 +122,27 @@ function planAt(s, c) {
   for (let d = 1; d <= reach; d++) for (const k of [d, -d]) { const p = planFill(tool, s.f, xa + k, c.f, xa + k + dx); if (p.n > best.n) best = p; } return best;
 }
 function slideTo(x, check) { if (!check(x).ok) for (const k of [1, -1, 2, -2, 3, -3]) if (check(x + k).ok) return x + k; return x; }
+// where it fits: every free stretch glows while a room is in hand, and one tap flies to the best of them
+let spotMark = null, spotN = 0, spotFor = '';
+function showSpot(by) { // by: the room this is meant to help, if there is one
+  const t = tool, S = SHAFTS[t]; if (t !== spotFor) { spotFor = t; spotN = 0; } let L;
+  if (S) L = bestShafts(t, by); else if (TYPES[t] && t !== 'lobby') { L = bestSpots(t); if (by) L.sort((a, b) => Math.abs(a.f - by.f) - Math.abs(b.f - by.f)); } else return false;
+  const what = toolInfo(t).name; if (!L.length) { showToast(TYPES[t] && G.stars < TYPES[t].star ? `${what} unlocks at ${TYPES[t].star} stars` : `There is no room for ${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what} yet. Add a floor, or remove something`, 'bad'); return false; }
+  const q = L[spotN++ % L.length], h = q.h || 1, dock = $('dock').getBoundingClientRect(), hide = innerHeight - Math.min(innerHeight, dock.top), z = clamp(Math.min(innerWidth * .5 / Math.max(q.w, 24), (innerHeight - hide - 150) / (h * 3 + 8)), minZoom(), 24), s = typeof viewShift === 'function' ? viewShift() : [0, 0];
+  spotMark = { t, f: q.f, x: q.x, w: q.w, h, at: performance.now() }; follow = null; flyTo(q.x + q.w / 2 - s[0] / z, (q.f + h / 2) * 3 - (hide / 2 - 30) / z, z, 700); return true;
+}
+function bestShafts(t, by) { // free columns, the ones that reach the most floors first
+  const out = [], top = Math.min(G.top, Math.max(towerTop(), 1)), S = SHAFTS[t]; if (G.stars < S.star) return out;
+  for (let x = G.lotL; x + 3 <= G.lotR; x++) { let f = by ? by.f : 0; if (!colFree(x, f, f) || !cell(f, x + 1)) continue; let a = f, b = f; while (b < top && b - a + 2 <= spanOf(t) && colFree(x, b + 1, b + 1)) b++; while (a > (by ? MINF : 0) && b - a + 2 <= spanOf(t) && colFree(x, a - 1, a - 1) && (a - 1 >= 0 || cell(a - 1, x + 1))) a--; if (b > a) out.push({ f: a, x, w: 3, h: b - a + 1, v: Math.min(b - a, 40) - Math.abs(x - 60) * .05 }); }
+  out.sort((p, q) => q.v - p.v); const far = []; for (const q of out) if (!far.some(r => Math.abs(r.x - q.x) < 8)) far.push(q); return far.slice(0, 8);
+}
+HOOK.tool = (t, o) => { const c = CATS.find(q => q && q.tools && q.tools.includes(t)); if (!c) return false; lastTool[c.id] = t; openCat = ''; chooseCat(c.id); spotN = 0; spotFor = t; if (tool === t) setTimeout(() => { if (tool === t) showSpot(o); }, 90); return true; };
+function drawSpots() {
+  const T = TYPES[tool]; if (spotMark && (spotMark.t !== tool || performance.now() - spotMark.at > 60000)) spotMark = null; if (!T || tool === 'lobby') { if (!spotMark) return; }
+  const v = View, beat = calm() ? .5 : .5 + .5 * Math.sin(v.time * 3.2), poor = T && G.money < T.cost, col = poor ? '255,192,70' : '110,235,170', box = (q, w, h, pad = 0) => { const a = v.project(q.x, (q.f + h) * 3 - .3, 0), b = v.project(q.x + w, q.f * 3 + .05, 0); return [a.x - pad, a.y - pad, b.x - a.x + pad * 2, b.y - a.y + pad * 2]; };
+  if (T && tool !== 'lobby') for (const q of spotsFor(tool)) { const [x, y, w, h] = box(q, q.w, 1); if (y > v.H || y + h < 0 || x > v.W || x + w < 0) continue; oc.fillStyle = `rgba(${col},${.16 + beat * .1})`; oc.strokeStyle = `rgba(${col},.85)`; oc.lineWidth = 1.5; oc.beginPath(); oc.roundRect(x, y, w, Math.max(3, h), Math.min(6, h / 3)); oc.fill(); oc.stroke(); }
+  if (spotMark && !View.ghost) { const q = spotMark, [x, y, w, h] = box(q, q.w, q.h, 2 + beat * 3); oc.strokeStyle = '#ffd27a'; oc.lineWidth = 3; oc.beginPath(); oc.roundRect(x, y, w, h, 7); oc.stroke(); pill(x + w / 2, y - 18, SHAFTS[tool] ? `Drag from ${flName(q.f)} up to ${flName(q.f + q.h - 1)}` : `Tap here, ${flName(q.f)}`, { size: 14, bg: '#ffd27a', fg: '#2a1e05' }); }
+}
 function updateGhost(s, c) {
   let list, text, ok = false; const T = TYPES[tool], n1 = (r, more = '') => (ok = r.ok, r.ok ? fmt(r.cost) + more : r.why);
   if (T && tool !== 'lobby') { const p = planAt(s, c); ok = p.ok; list = p.list; text = p.ok ? (p.n > 1 ? `${p.n} rooms · ` : '') + fmt(p.cost) : p.why; list = list.map(g => ({ ...g, w: T.w })); }
@@ -149,7 +171,7 @@ function commitBuild(s, c) {
       else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), ok = checkShaft(tool, x, s.f, c.f).ok; placeShaft(tool, x, s.f, c.f); if (ok) for (let f = Math.min(s.f, c.f); f <= Math.max(s.f, c.f); f++) joinUp(f, x, 3); }
       else if (tool === 'stairs' || tool === 'escal') placeStairs(c.f, slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), tool);
     });
-    if (G.money < before) { Sound.play('build'); floater((s.wx + c.wx) / 2, Math.max(s.f, c.f) * 3 + 3, '−' + fmt(before - G.money), '#ffd9d6'); save(); coachCheck(); }
+    if (G.money < before) { spotMark = null; Sound.play('build'); floater((s.wx + c.wx) / 2, Math.max(s.f, c.f) * 3 + 3, '−' + fmt(before - G.money), '#ffd9d6'); save(); coachCheck(); }
   } finally { byHand = false; updateHud(); }
 }
 function askRemove(o, then) {
@@ -166,7 +188,8 @@ function floater(x, y, text, col = '#b9f7d2') { if (floats.length < 40) floats.p
 function dust(o) { if (calm() || sparks.length > 500) return; const f0 = o.top != null ? o.bot : o.f, f1 = o.top != null ? o.top : o.f; for (let i = 0; i < 26; i++) sparks.push({ x: o.x + Math.random() * o.w, y: (f0 + Math.random() * (f1 - f0 + 1)) * 3, vx: (Math.random() - .5) * 3, vy: 1 + Math.random() * 2.5, g: 2, r: .12 + Math.random() * .22, t: 0, len: .5 + Math.random() * .6, col: '215,205,190', soft: 1 }); }
 function fireworks(n) { if (!calm()) { fires = n; fireAt = 0; } }
 function burst() {
-  const v = View, x = cam.x + (Math.random() - .5) * v.W / cam.z * .8, y = cam.y + (.12 + Math.random() * .3) * v.H / cam.z, col = ['255,210,122', '255,140,120', '130,200,255', '190,160,255', '140,240,190'][Math.floor(Math.random() * 5)], k = 150 / cam.z;
+  const v = View, roof = (towerTop() + 1) * 3, top = v.project((BLOCKS[0].L + BLOCKS[0].R) / 2, roof, 0); let x = cam.x + (Math.random() - .5) * v.W / cam.z * .8, y = cam.y + (.12 + Math.random() * .3) * v.H / cam.z; const col = ['255,210,122', '255,140,120', '130,200,255', '190,160,255', '140,240,190'][Math.floor(Math.random() * 5)], k = 150 / cam.z;
+  if (top.y > 90 && top.y < v.H * .75 && top.x > 0 && top.x < v.W) { x = cam.x + (top.x - v.W / 2 + (Math.random() - .5) * Math.min(v.W * .5, 380)) / cam.z; y = roof + (40 + Math.random() * Math.max(30, top.y - 110)) / cam.z; } // off the roof when it can be seen
   for (let i = 0; i < 64; i++) { const a = Math.random() * 6.283, s = (.35 + Math.random() * .65) * k; sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: k * .55, r: 2.1 / cam.z, t: 0, len: 1 + Math.random() * .8, col, drag: 1.3 }); }
 }
 function pill(x, y, text, o = {}) {
@@ -180,16 +203,21 @@ function drawOverlay(dt) {
     let lo = 60; for (let x = G.lotL; x < G.lotR; x++) if (cell(0, x)) { lo = x; break; } const x = clamp(v.project(lo, 0).x - 26, 24, v.W - 100), every = cam.z >= 7 ? 1 : cam.z >= 3 ? 5 : 10; oc.font = `650 12px ${FONT}`;
     for (let f = Math.max(MINF, f0); f <= Math.min(MAXF, f1); f++) if (f % every === 0) { const y = v.project(0, f * 3 + 1.4).y, t = f === 0 ? 'G' : f < 0 ? 'B' + -f : String(f); oc.lineWidth = 3; oc.strokeStyle = 'rgba(10,14,22,.65)'; oc.strokeText(t, x, y); oc.fillStyle = f % 10 === 0 ? '#ffd27a' : 'rgba(255,255,255,.9)'; oc.fillText(t, x, y); }
   }
+  if (BUILDING() && tool !== 'look') drawSpots();
   if (!rateView && prefs.names && cam.z >= 20) for (const o of allObjs()) {
     if (!TYPES[o.type] || o.type === 'lobby' || !seen(o)) continue; const c = catOf(o.type), biz = o.biz && (c !== 'office' || (o.occ && cam.z >= 32)), empty = (c === 'office' || c === 'condo') && !o.occ && cam.z >= 26; if (!biz && !empty) continue;
     const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05); if (biz) pill(p.x, p.y, o.biz, { size: clamp(cam.z * .3, 10, 15), bg: c === 'office' ? 'rgba(14,19,29,.6)' : 'rgba(74,38,10,.86)', fg: c === 'office' ? '#e6edf8' : '#ffe2a8' }); else pill(p.x, p.y, c === 'office' ? 'For lease' : 'For sale', { size: clamp(cam.z * .28, 10, 14), bg: 'rgba(255,255,255,.88)', fg: '#1c2432' });
   }
-  if (cam.z >= 3 && f0 <= 1 && !rateView) for (const q of lotsForSale()) { const p = v.project(q.x, 5.4, 0); pill(p.x, p.y, `Lot for sale, ${fmt(q.cost)}`, { size: clamp(cam.z * .8, 10, 13), bg: G.money >= q.cost ? '#ffd27a' : 'rgba(14,19,29,.82)', fg: G.money >= q.cost ? '#2a1e05' : '#fff' }); }
+  if (cam.z >= 3 && f0 <= 1 && !rateView) for (const q of lotsForSale()) { const p = v.project(q.x, 5.4, 0); if (p.x < 60 || p.x > v.W - 60 || p.y < 150 || p.y > v.H - 60) continue; pill(p.x, p.y, `Lot for sale, ${fmt(q.cost)}`, { size: clamp(cam.z * .8, 10, 13), bg: G.money >= q.cost ? '#ffd27a' : 'rgba(14,19,29,.82)', fg: G.money >= q.cost ? '#2a1e05' : '#fff' }); }
   if (cam.z >= 5) for (const o of allObjs()) { // rooms that need help
-    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.hurt || o.pests || o.dirty > 1; if (!(o.strikes || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
+    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.hurt || o.pests || o.dirty > 1; if (!((o.strikes && !o.tb) || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
     oc.fillStyle = hot || (o.strikes && !cut) || o.broke ? '#ff6b64' : '#ffc046'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
   }
   if (!rateView && prefs.names && cam.z >= 30) for (const o of venues()) if (seen(o) && (o.show || o.book) && !shut(o)) { const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05), s = clamp(cam.z * .26, 10, 13); pill(p.x, p.y + clamp(cam.z * .3, 10, 15) * 1.95, o.show ? (o.show.big ? '★ ' : '') + o.show.t : o.book, { size: s, bg: 'rgba(14,19,29,.72)', fg: '#ffd27a' }); }
+  if (!rateView && cam.z >= 5) { // a story worth reading, and the regulars
+    const d = today() + 1, S = new Set(); for (const e of G.log) { if (e.d < d - 1) break; if (e.big && e.id && G.objs[e.id] && G.objs[e.id].f != null) S.add(e.id); if (S.size > 5) break; } const R = typeof castList === 'function' ? castList() : [], mark = (o, text) => { if (!o || o.f == null || !seen(o)) return; const p = v.project(o.x + .5, o.f * 3 + 2.3, 0), r = clamp(cam.z * .42, 6, 11); if (text && cam.z >= 13) return void pill(p.x + 30, p.y - r, text, { size: clamp(cam.z * .5, 10, 13), bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.arc(p.x, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#2a1e05'; oc.font = `800 ${r * 1.3}px ${FONT}`; oc.fillText('★', p.x, p.y + .5); };
+    for (const c of R) if (c.room) { mark(G.objs[c.room], c.name); S.delete(c.room); } for (const id of S) mark(G.objs[id]);
+  }
   if (vip && !vip.dead && vip !== selPerson && cam.z >= 5) { const q = v.personPos(vip, 1); if (q) { const p = v.project(q.x, q.y + 2.3, q.z); pill(p.x, p.y - 14, 'VIP', { size: 11, bg: '#ffd27a', fg: '#2a1e05' }); } }
   if (selPerson && !selPerson.dead) { const q = v.personPos(selPerson, 1); if (q) { const p = v.project(q.x, q.y + (q.sit ? 1.55 : 2.05), q.z), y = p.y - 13 - (calm() ? 0 : Math.sin(v.time * 4) * 2); pill(p.x, y - 6, selPerson.name, { size: 13, bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.moveTo(p.x - 5, y + 5); oc.lineTo(p.x + 5, y + 5); oc.lineTo(p.x, y + 11); oc.fill(); } }
   if (ghostLabel) { const p = v.project(ghostLabel.x, ghostLabel.y, 0), y = Math.max(96, p.y - 20 - (gesture && gesture.touch ? 22 : 0)); pill(p.x, y, `${ghostLabel.f} · ${ghostLabel.text}`, { size: 14, bg: ghostLabel.ok ? 'rgba(14,19,29,.9)' : '#ff6b64', fg: ghostLabel.ok ? '#fff' : '#2a0503' }); }
@@ -223,3 +251,5 @@ function fitMini() { // zoom the map to what has been built, with room to grow
 function miniGo(e) { fitMini(); const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 7 - e.clientY) / (r.height - 14), 0, 1); stopCam(); follow = null; cam.y = (miniBox.b + t * miniBox.n) * 3; const x = miniBox.x + clamp((e.clientX - r.left - (r.width > 60 ? 23 : 7)) / (r.width - (r.width > 60 ? 30 : 14)), 0, 1) * miniBox.w; if (innerWidth / cam.z < lotW() * .8) cam.x += (x - cam.x) * .35; clampCam(); }
 mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); mini._d = true; miniGo(e); }); mini.addEventListener('pointermove', e => { if (mini._d) miniGo(e); });
 for (const n of ['pointerup', 'pointercancel']) mini.addEventListener(n, () => { mini._d = false; });
+ICON.fit = '<path d="M4 9V4.5h4.5M20 9V4.5h-4.5M4 15v4.5h4.5M20 15v4.5h-4.5M9 9.5h6v5H9z"/>'; const homeB = document.createElement('button'); homeB.id = 'whole'; homeB.className = 'glass'; homeB.title = 'Whole tower (H)'; homeB.setAttribute('aria-label', 'Show the whole tower'); homeB.innerHTML = icon('fit'); mini.after(homeB);
+homeB.onclick = () => { Sound.play('tap'); follow = null; const v = homeView(); flyTo(v.x, v.y, v.z, 700); };

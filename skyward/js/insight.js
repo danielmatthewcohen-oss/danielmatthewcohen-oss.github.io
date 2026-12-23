@@ -1,0 +1,156 @@
+'use strict';
+/* Skyward — why a room is unhappy, what would fix it, what needs you first, and where a room would fit.
+   Rules only: nothing here draws or touches the page, so it also runs in Node for tests. */
+
+const calls1 = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many || one + 's'}`;
+const nameOf = o => o.biz && (catOf(o.type) !== 'office' || o.occ) ? o.biz : o.type === 'stairs' ? 'Stairs' : o.type === 'escal' ? 'Escalator' : (SHAFTS[o.type] || TYPES[o.type]).name;
+const spanName = s => `${flName(s.bot)} to ${flName(s.top)}`;
+const waitWord = t => { const m = Math.max(1, Math.round(t / 6)); return calls1(m, 'minute'); }; // six ticks to a minute
+const strandedNow = o => !!(o.noAccess && G.tick - o.noAccess < TPH * 3);
+const leavesAt = o => typeof leaveLine === 'function' ? leaveLine(o) : 35; // tenants below this start packing
+const heldType = t => !!(G.hold && G.hold[t]);
+
+// ---------- elevators ----------
+function shaftWait(s) { // how long people wait here on an ordinary trip, in minutes: today once enough have ridden, otherwise yesterday
+  const a = s.wt || [0, 0], b = s.wy || [0, 0], q = a[1] >= 60 || !b[1] ? a : b; return { avg: q[1] ? q[0] / q[1] / 6 : 0, n: q[1] };
+}
+function shaftFix(s) { // the cheapest thing that shortens the queue here
+  const S = SHAFTS[s.type];
+  if (s.cars.length < 8) return { label: 'Add a car', cost: S.car, do: 'car', id: s.id };
+  if (G.stars >= 5 && !s.fast && s.type !== 'service') return { label: 'Modernize it', cost: fastCost(s), do: 'fast', id: s.id };
+  return { label: 'Build a second one', do: 'tool', type: s.type, id: s.id };
+}
+function reachFix(o) { // the shortest way to connect a floor nobody can get to
+  let best = null, far = 99; if (!doorLobbies().length) return { label: 'Build a lobby', do: 'tool', type: 'lobby' };
+  for (const s of shafts()) {
+    if (s.type !== 'elev' || (o.f <= s.top && o.f >= s.bot)) continue; const up = o.f > s.top, n = up ? o.f - s.top : s.bot - o.f; if (n >= far || s.top - s.bot + 1 + n > spanOf(s.type) || o.f > G.top || route(0, s.bot) === null) continue;
+    let ok = true; for (let k = 1; ok && k <= n; k++) for (let i = 0; i < 3; i++) { const f = up ? s.top + k : s.bot - k; if (!freeForShaft(cell(f, s.x + i)) || (!cell(f, s.x + i) && !supported(f, s.x + i) && k === 1)) { ok = false; break; } }
+    if (ok) { far = n; best = s; }
+  }
+  if (best) return { label: `Extend the elevator to ${flName(o.f)}`, cost: SHAFTS.elev.perFloor * far, do: 'reach', id: best.id, f: o.f };
+  return { label: 'Build an elevator', do: 'tool', type: 'elev', id: o.id };
+}
+
+function slowLeg(o) { // the elevator on the way here with the most people waiting for each car, when no trip has been timed yet
+  let best = null, most = 1.5; const L = route(0, o.f); if (!L) return null;
+  for (const g of L) if (g.kind === 'e') for (const s of shafts()) if (s.type !== 'service' && serves(s, g.from) && serves(s, g.to)) { const v = Math.max(shaftWait(s).avg, s.nq / s.cars.length / 2); if (v > most) { most = v; best = s; } }
+  return best;
+}
+const changes = o => (route(0, o.f) || []).filter(g => g.kind === 'e').length;
+
+// ---------- one room ----------
+function noisyOne(u) { // the neighbour making the most noise
+  let best = null, most = 0; const at = (f, x, k) => { const c = cell(f, x), o = c > 0 && G.objs[c], n = o ? (LOUD[o.type] || 0) * k : 0; if (n > most) { most = n; best = o; } };
+  at(u.f, u.x - 1, 1); at(u.f, u.x + u.w, 1); for (let i = 0; i < u.w; i++) { at(u.f - 1, u.x + i, .8); at(u.f + 1, u.x + i, .8); } return best;
+}
+const cheaper = o => (o.tier || 0) < 2 && priced(o.type) ? { label: `Lower the price to ${TIERS[o.tier + 1]}`, do: 'tier', id: o.id, tier: o.tier + 1 } : null;
+function roomWhy(o) { // what is costing this room its happiness, the biggest first
+  const L = []; if (!o || o.ev == null) return L; const T = TYPES[o.type], add = (k, lost, text, fix, id) => L.push({ k, lost: Math.round(lost), text, fix: fix || undefined, id });
+  if (o.fire) add('fire', 100, 'It is on fire', { label: 'Call the fire brigade', cost: engineCost(), do: 'engine' });
+  if (o.broke || o.hurt) add('repair', 100, o.broke ? 'It burned and is closed' : o.how === 'w' ? 'It is under water and closed' : 'It is damaged and closed', { label: 'Repair it', cost: repairCost(o), do: 'repair', ids: [o.id] });
+  if (strandedNow(o) || !accessible(o)) add('cut', 100, 'Nobody can get here', reachFix(o));
+  else if (o.ev < 88) {
+    const s = (o.ts && G.objs[o.ts]) || slowLeg(o), lost = 100 - o.ev, legs = changes(o);
+    if (o.tb) add('wait', lost, 'Trips were slow, and they are getting better');
+    else if (s && SHAFTS[s.type]) add('wait', lost, `${o.tw ? `People wait about ${waitWord(o.tw)} on a trip` : 'Trips take too long'}. Slowest part: ${SHAFTS[s.type].name.toLowerCase()} ${spanName(s)}, ${calls1(s.cars.length, 'car')}`, shaftFix(s), s.id);
+    else if (legs > 2) add('wait', lost, `It takes ${legs} elevators to get here, and every change means another wait`, { label: 'Build an Express Elevator', do: 'tool', type: 'express', id: o.id });
+    else if (o.tw > 12 || o.ev < 70) add('wait', lost, o.tw > 6 ? `People spend about ${waitWord(o.tw)} waiting or on the stairs` : 'Trips were slow over the last day or two');
+  }
+  const r = RATE_ADJ[o.tier || 0]; if (r < 0) add('price', -r, 'A High price makes people pickier', cheaper(o));
+  const n = noisePenalty(o); if (n) { const q = noisyOne(o); add('noise', n, q ? `${nameOf(q)} is loud` : 'The neighbors are loud', null, q && q.id); }
+  if (o.pests) add('pests', 30, 'Pests, because it was not cleaned in time', { label: 'Build Housekeeping', do: 'tool', type: 'clean' });
+  if (G.trash) add('trash', G.trash, trashRoom() >= reach() ? 'Trash is piled up, and is being cleared' : 'Trash is piling up in the tower', trashRoom() >= reach() ? null : { label: 'Build a Recycling Center', do: 'tool', type: 'recycle' });
+  if (o.fam && typeof cramped === 'function' && cramped(o)) add('cramped', 8, 'The family has outgrown this home', { label: 'Build a Family Home', do: 'tool', type: 'family' });
+  if (T.picky) add('picky', T.picky, 'These tenants have high standards');
+  return L.sort((a, b) => b.lost - a.lost);
+}
+
+// ---------- the whole tower ----------
+const floorsOf = L => { let a = 1e9, b = -1e9; for (const o of L) { a = Math.min(a, o.f); b = Math.max(b, o.f); } return a === b ? `on ${flName(a)}` : `on ${flName(a)} to ${flName(b)}`; };
+const kindsOf = L => { const c = catOf(L[0].type), same = L.every(o => o.type === L[0].type), one = L.every(o => catOf(o.type) === c); return !one || !TYPES[L[0].type].cat ? 'room' : same && L.length > 1 ? TYPES[L[0].type].name.toLowerCase().replace(/^hq|corporate hq/, 'HQ') : c === 'condo' ? 'home' : c === 'hotel' ? 'hotel room' : 'office'; };
+let trKey = '', trWas = [];
+function troubles() { // up to eight things worth looking at, the worst first; rooms with the same cause count as one
+  const key = [rev, Math.floor(G.tick / 45), G.auto ? 1 : 0, Math.floor(G.money / 20000)].join(); if (key === trKey) return trWas; trKey = key;
+  const out = [], put = (k, w, title, detail, list, who, fix) => out.push({ k, w, n: list.length, title, detail, ids: list.map(o => o.id), who, fix: fix || undefined }), auto = G.auto ? 'auto' : 'you', rooms = allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby');
+  const F = rooms.filter(o => o.fire); if (F.length) put('fire', 1000, `Fire ${floorsOf(F)}`, engine ? 'The fire brigade is on its way' : count('guard') ? 'Security is on it' : 'There is no security in the tower', F, engine || count('guard') ? 'better' : 'you', engine ? null : { label: 'Call the fire brigade', cost: engineCost(), do: 'engine' });
+  if (G.money < 0) put('broke', 900, `The tower owes ${fmt(-G.money)}`, 'Nothing can be built until the money is back. Prices and empty rooms are the place to start', [], 'you');
+  const H = rooms.filter(o => o.broke || o.hurt); if (H.length) put('repair', 500 + H.length, `${calls1(H.length, 'room needs', 'rooms need')} repairs`, `${H.length === 1 ? nameOf(H[0]) + ', ' + flName(H[0].f) : 'They stay closed until then'}`, H, auto, { label: H.length === 1 ? 'Repair it' : 'Repair them all', cost: H.reduce((a, o) => a + repairCost(o), 0), do: 'repair', ids: H.map(o => o.id) });
+  // no way in, floor by floor
+  const cut = {}; for (const o of rooms) if (o.ev != null && strandedNow(o)) (cut[o.f] = cut[o.f] || []).push(o);
+  for (const f in cut) { const L = cut[f]; put('cut', 400 + L.length, `Nobody can reach ${flName(+f)}`, `${calls1(L.length, 'room')} with no elevator or stairs`, L, auto, reachFix(L[0])); }
+  // unhappy tenants, grouped by what bothers them most
+  const by = {}; for (const o of rooms) {
+    if (o.ev == null || !o.occ || !['office', 'condo'].includes(catOf(o.type)) || strandedNow(o)) continue; const r = rating(o); if (!o.strikes && r >= Math.min(45, leavesAt(o))) continue;
+    const W = roomWhy(o), w = W.find(q => q.fix) || W[0]; if (!w) continue; const better = r >= leavesAt(o) || (W[0].k === 'wait' && o.tb), k = better ? 'better' : w.k + (w.k === 'wait' ? w.id || '' : '');
+    (by[k] = by[k] || { L: [], w, better }).L.push(o);
+  }
+  for (const k in by) {
+    const { L, w, better } = by[k], n = L.length, leaving = L.some(o => o.strikes), kind = kindsOf(L), what = `${calls1(n, kind)} ${floorsOf(L)}`; L.sort((a, b) => (b.strikes || 0) - (a.strikes || 0) || rating(a) - rating(b));
+    if (better) { put('better', 5 + n * .1, `${what} getting happier`, 'What bothered them has been dealt with. Give it a day or two', L, 'better'); continue; }
+    const fix = w.k === 'price' ? { label: `Lower ${n === 1 ? 'the price' : 'their prices'}`, do: 'lower', ids: L.map(o => o.id) } : w.fix;
+    put(w.k, (leaving ? 200 : 60) + n * 3, `${what} may move out`.replace('may move out', leaving ? 'may move out' : n === 1 ? 'is unhappy' : 'are unhappy'), w.text, L, G.auto && !(w.k === 'price' && L.some(o => heldType(o.type))) && w.k !== 'noise' && w.k !== 'cramped' ? 'auto' : 'you', fix);
+  }
+  // slow elevators nobody has complained about yet
+  for (const s of shafts()) { const { avg, n } = shaftWait(s); if (avg < 3 || n < 60 || by['wait' + s.id]) continue; put('queue', 40 + avg * 2, `Slow ${SHAFTS[s.type].name.toLowerCase()}, ${spanName(s)}`, `People wait ${calls1(Math.round(avg), 'minute')} on average, with ${calls1(s.cars.length, 'car')}`, [s], auto, shaftFix(s)); }
+  const D = catObjs('hotel').filter(o => o.dirty > 1 && !o.occ); if (D.length) put('dirty', 80 + D.length, `${calls1(D.length, 'hotel room')} waiting to be cleaned`, count('clean') ? 'Housekeeping can\'t keep up' : 'There is no Housekeeping in the tower', D, auto, { label: 'Build Housekeeping', do: 'tool', type: 'clean' });
+  if (G.trash) { const ok = trashRoom() >= reach(); put('trash', ok ? 4 : 90 + G.trash, ok ? 'Trash is being cleared' : 'Trash is piling up', ok ? `The recycling keeps up again. Gone in ${calls1(Math.max(1, Math.ceil(G.trash / 5)), 'day')}` : `${reach().toLocaleString()} people a day, and room for the trash of ${trashRoom().toLocaleString()}`, objsOf('recycle').slice(0, 1), ok ? 'better' : auto, ok ? null : { label: 'Build a Recycling Center', do: 'tool', type: 'recycle' }); }
+  if (G.stars >= 3 && G.pop > 800 && !count('clinic')) put('sick', 50, 'Nowhere to go when you feel unwell', 'A few tenants get ill every day, and it makes them unhappy', [], auto, { label: 'Build a Clinic', do: 'tool', type: 'clinic' });
+  // empty rooms, type by type
+  for (const t of Object.keys(TYPES)) { if (!['office', 'condo'].includes(TYPES[t].cat)) continue; const L = objsOf(t), E = L.filter(o => !o.occ && !strandedNow(o) && !shut(o)); if (E.length < 4 || E.length < L.length * .2) continue; const hi = E.filter(o => (o.tier || 0) < 2); put('empty', 20 + E.length, `${calls1(E.length, 'empty ' + (t === 'hq' ? 'HQ' : TYPES[t].name.toLowerCase()))}`, `Out of ${L.length}. A lower price fills them faster`, E, G.auto && !heldType(t) ? 'auto' : 'you', hi.length ? { label: 'Lower their prices', do: 'lower', ids: hi.map(o => o.id) } : null); }
+  const S = venues().filter(o => o.show && o.show.f < .28 && !shut(o)); if (S.length) put('shows', 15 + S.length, S.length === 1 ? `${nameOf(S[0])} needs something new` : `${S.length} places need something new`, 'Everyone has seen what is on, so fewer people come', S, auto, { label: S.length === 1 ? 'Book a new show' : 'Book new shows', cost: S.reduce((a, o) => a + SHOWS[o.type].cost[0], 0), do: 'shows', ids: S.map(o => o.id) });
+  return trWas = out.sort((a, b) => (a.who === 'better') - (b.who === 'better') || b.w - a.w).slice(0, 8);
+}
+// do what a fix says; true when something changed. Tools are picked up by HOOK.tool, which the interface provides.
+function doFix(x) {
+  if (!x) return false; const o = x.id && G.objs[x.id]; trKey = '';
+  if (x.cost && G.money < x.cost && !['repair', 'shows'].includes(x.do)) { toast('Not enough money', 'bad'); return false; }
+  switch (x.do) {
+    case 'car': if (!o || o.cars.length >= 8) return false; spend(SHAFTS[o.type].car); o.cars.push(newCar(o)); toast(`Added a car to the ${SHAFTS[o.type].name.toLowerCase()} ${spanName(o)}`); return true;
+    case 'fast': if (!o || !modernize(o)) return false; toast('Modernized. Quicker motors and roomier cars'); return true;
+    case 'reach': { if (!o) return false; for (let i = 0; i < 40 && (x.f > o.top || x.f < o.bot); i++) { const a = o.top - o.bot; extendShaft(o, x.f > o.top ? 1 : -1); if (o.top - o.bot === a) return i > 0; } for (const u of allObjs()) if (u.f === x.f) u.noAccess = 0; toast(`The elevator now goes to ${flName(x.f)}`); return true; }
+    case 'tier': if (!o) return false; o.tier = x.tier; rev++; return true;
+    case 'lower': { let n = 0; for (const i of x.ids) { const u = G.objs[i]; if (u && u.tier < 2) { u.tier++; n++; } } rev++; if (n) toast(`Lowered the price of ${calls1(n, 'room')}`); return n > 0; }
+    case 'repair': { let n = 0; for (const i of x.ids) { const u = G.objs[i]; if (!u || (!u.broke && !u.hurt)) continue; if (G.money < repairCost(u)) { if (!n) toast('Not enough money', 'bad'); break; } if (repair(u)) n++; } if (n) toast(`Repaired ${calls1(n, 'room')}`); return n > 0; }
+    case 'shows': { let n = 0; for (const i of x.ids) { const u = G.objs[i]; if (!u || !SHOWS[u.type]) continue; if (G.money < SHOWS[u.type].cost[0]) { if (!n) toast('Not enough money', 'bad'); break; } if (newShow(u, false)) n++; } if (n) toast(`Booked ${calls1(n, 'new show')}`); return n > 0; }
+    case 'engine': callEngine(); return true;
+    case 'tool': return !!(HOOK.tool && HOOK.tool(x.type, o || null));
+  }
+  return false;
+}
+
+// ---------- before you build ----------
+const guestsPerDay = t => { // what the ones already here see, or a fair guess for the first
+  const L = venuesOf(t).filter(o => o.last > 0); if (L.length) return Math.round(L.reduce((a, o) => a + o.last, 0) / L.length);
+  let n = 0; const u = { type: t, f: 1, tier: defTier(t), party: t === 'ballroom' ? [18] : null }; if (VENUE[t]) for (let h = 0; h < 24; h++) n += guests(u, h, false); else n = t === 'cafe' ? 60 : 40; return Math.round(n * Math.min(1.6, crowd()) * DEMAND[u.tier] * .95);
+};
+const venuesOf = t => objsOf(t);
+const roughDays = d => d < 14 ? calls1(Math.max(1, Math.round(d)), 'day') : calls1(Math.round(d / 7), 'week');
+function roomFacts(t) { // { line, people 0..5, payback in days or 0 }
+  const T = TYPES[t], S = SHAFTS[t]; if (S) return { line: `Up to ${calls1(spanOf(t) >= NF ? G.top : spanOf(t), 'floor')}. ${fmt(S.perFloor)} a floor, ${fmt(S.car)} for each extra car`, people: 0, payback: 0 };
+  if (!T || t === 'lobby') return { line: '', people: 0, payback: 0 }; const p = tierPrice(t, defTier(t)), c = T.cat, wide = `${T.w} wide`, people = T.cap ? clamp(Math.round(T.cap / T.w * 5), 1, 5) : 0;
+  if (c === 'office') { const d = T.cost / p * 7; return { line: `${calls1(T.cap, 'worker')}, ${wide}. ${fmt(p)} a week, pays for itself in ${roughDays(d)}`, people, payback: Math.round(d) }; }
+  if (c === 'condo') return { line: `${calls1(T.cap, 'resident')}, ${wide}. Sells once, ${fmt(p - T.cost)} more than it costs`, people, payback: 0 };
+  if (c === 'hotel') { const L = objsOf(t), full = L.length > 5 ? clamp(L.filter(o => o.occ).length / L.length, .3, .95) : .6, night = p * full - (T.upkeep || 0), d = T.cost / Math.max(1, night); return { line: `${calls1(T.cap, 'guest')}, ${wide}. ${fmt(p)} a night, pays for itself in about ${roughDays(d)}`, people, payback: Math.round(d) }; }
+  if (t === 'parking') return { line: `${wide}. ${fmt(p)} for every car`, people: 0, payback: 0 };
+  if (T.price && t !== 'arena' && t !== 'forum') { const n = guestsPerDay(t), day = n * p - (T.upkeep || 0), d = T.cost / Math.max(1, day), many = count(t) > 0; return { line: day <= 0 ? `${wide}. About ${calls1(n, 'guest')} a day, which would not cover the upkeep yet` : `${wide}. ${many ? 'Yours see' : 'Expect'} about ${calls1(n, 'guest')} a day at ${fmt(p)}${d > 200 ? ', too few to pay for itself soon' : `, so it pays for itself in ${roughDays(d)}`}`, people: 0, payback: day > 0 ? Math.round(d) : 0 }; }
+  if (t === 'data') return { line: `${wide}. ${fmt(hostPay(-3))} a week on B3, more the deeper you go`, people: 0, payback: Math.round(T.cost / hostPay(-3) * 7) };
+  if (t === 'power') { const up = fullUpkeep(), n = Math.round(Math.min(8000, Math.max(0, up / 2 - saved(up)))); return { line: `${wide}. ${n ? `Would save you ${fmt(n)} a day right now` : 'Your upkeep is already cut in half'}`, people: 0, payback: n ? Math.round(T.cost / n) : 0 }; }
+  if (t === 'recycle') return { line: `${wide}. Handles 1,800 people a day. You have ${reach().toLocaleString()} and room for ${trashRoom().toLocaleString()}`, people: 0, payback: 0 };
+  return { line: `${wide}.${T.upkeep ? ` Costs ${fmt(T.upkeep)} a day to run` : ''}`, people: 0, payback: 0 };
+}
+
+// ---------- where it fits ----------
+let spKey = '', spWas = [];
+function spotsFor(t) { // every stretch of floor where this room would fit: { f, x, w, need, in }
+  const key = t + srev + '|' + G.lotL + '|' + G.top + '|' + G.stars; if (key === spKey) return spWas; spKey = key; const out = spWas = [], T = TYPES[t]; if (!T || t === 'lobby' || G.stars < T.star || (t === 'metro' && count('metro'))) return out;
+  const lo = T.maxF ? MINF : Math.max(T.minF || (['office', 'condo', 'hotel'].includes(catOf(t)) ? 1 : MINF), t === 'garden' ? 50 : MINF), hi = Math.min(T.maxF || G.top, G.top, towerTop() + 1);
+  for (let f = lo; f <= hi; f++) {
+    let a = null, floor = 0; const end = b => { if (a !== null && b - a >= T.w) out.push({ f, x: a, w: b - a, need: T.w, in: floor }); a = null; floor = 0; };
+    for (let x = G.lotL; x < G.lotR; x++) { const c = cell(f, x); if (c === -1 || (c === 0 && supported(f, x))) { if (a === null) a = x; if (c === -1) floor++; } else end(x); } end(G.lotR);
+  }
+  return out;
+}
+function bestSpots(t) { // the same places, the most sensible first: people can get there, the floor exists, close to the middle
+  return spotsFor(t).map(s => { const run = [...Array(s.w - s.need + 1).keys()], on = q => { let n = 0; for (let i = 0; i < s.need; i++) if (cell(s.f, q + i) === -1) n++; return n; }; let x = s.x, best = -1e9; for (const i of run) { const v = on(s.x + i) * 3 - Math.min(i, s.w - s.need - i) * .2 - Math.abs(s.x + i - 60) * .02; if (v > best) { best = v; x = s.x + i; } } // snug against one end, so the rest stays useful
+    const there = doorLobbies().length && (s.f === 0 || route(0, s.f) !== null); return { f: s.f, x, w: s.need, v: best + (there ? 60 : 0) - (s.f < 0 ? -s.f : s.f) * .15 }; }).sort((p, q) => q.v - p.v);
+}

@@ -79,6 +79,7 @@ const ICON = {
   tree: '<path d="M12 20.500v-5M12 3.500 6.500 10H9l-3.700 5h13.400L15 10h2.500z"/>',
   recycle: '<path d="m8.300 8.200 3.700-5 3.700 5M6.500 10.500 3.600 16a2 2 0 0 0 1.800 3H9M17.500 10.500l2.900 5.500a2 2 0 0 1-1.800 3H14M16.300 16.700 14 19l2.300 2.300M4 11.200l2.700-.8.700 2.700"/>',
 };
+ICON.find = '<circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/>'; ICON.left = '<path d="M19 12H5.500M11 6.500 5.500 12l5.500 5.500"/>'; ICON.go = '<path d="m9.500 6 6 6-6 6"/>';
 ICON.heart = ICON.heat; ICON.briefcase = ICON.office;
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
 
@@ -90,15 +91,20 @@ const calm = () => prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').
 
 // ---------- messages ----------
 const TOAST_ICON = { bad: 'x', warn: 'warn', auto: 'auto', big: 'star' };
-function showToast(text, kind = '') {
-  const box = $('toasts'), quiet = kind === 'auto' || kind === 'warn' || !kind;
+let quietTill = 0, held3 = [], lastToast = null; // during a celebration nothing else asks for attention
+function holdCards(ms) { const t = performance.now() + ms; if (t <= quietTill) return; quietTill = t; setTimeout(() => { if (performance.now() < quietTill - 30) return; const L = held3; held3 = []; for (const q of L) showToast(...q); }, ms + 40); }
+function showToast(text, kind = '', o = {}) { // o: an icon, a second line, and what a tap does
+  if (kind === 'big' && text[0] === '★') { if (typeof starMoment === 'function') return; holdCards(6000); } // the celebration says it better
+  if (kind !== 'big' && kind !== 'bad' && performance.now() < quietTill) { held3.push([text, kind, o]); if (held3.length > 2) held3.shift(); return; }
+  const box = $('toasts'), quiet = kind === 'auto' || kind === 'warn' || kind === 'news' || !kind;
   if (kind === 'bad') Sound.play('bad');
   if (kind === 'bad') for (const t of [...box.children]) if (t.dataset.k === 'bad') t.remove(); // only the latest reason matters
   if (quiet && box.childElementCount >= (speed >= 4 ? 1 : 3)) { const old = [...box.children].find(t => t.dataset.k !== 'big'); if (!old) return; old.remove(); }
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.dataset.k = kind;
-  el.innerHTML = icon(TOAST_ICON[kind] || 'bell') + '<span></span>'; el.lastChild.textContent = text; box.append(el);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, kind === 'big' ? 6500 : kind === 'bad' ? 2200 : 3600);
+  el.innerHTML = icon(o.ic || TOAST_ICON[kind] || 'bell') + '<span></span>'; el.lastChild.textContent = text; if (o.more) { const m = document.createElement('small'); m.textContent = o.more; el.lastChild.append(m); } if (o.go) toastGo(el, o.go); box.append(el); lastToast = el;
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, kind === 'big' ? 6500 : kind === 'bad' ? 2200 : kind === 'news' || o.go ? 6000 : 3600); return el;
 }
+function toastGo(el, go) { if (!el) return; el.classList.add('tap'); el.insertAdjacentHTML('beforeend', icon('go')); el.onclick = () => { Sound.play('tap'); el.remove(); go(); }; }
 
 // ---------- top bar ----------
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
@@ -118,26 +124,29 @@ function updateHud() {
   setHTML($('sStars'), [1, 2, 3, 4, 5].map(i => `<svg class="i f${i > G.stars ? ' off' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON.star}</svg>`).join(''));
   const w = Math.round(starProgress() * 100) + '%'; if ($('sNext').style.width !== w) $('sNext').style.width = w;
   const net = G.ledger.inc - G.ledger.exp, d = Math.floor(G.tick / TPD);
-  setHTML($('sMoney'), `${icon('cash')}<span><b class="${G.money < 0 ? 'neg' : ''}">${fmt(G.money)}</b><small>${net >= 0 ? '+' : ''}${fmt(net)} today</small></span>`);
-  setHTML($('sTime'), `${icon('clock')}<span><b>${clockText()}</b><small>${DAYN[d % 7]}, day ${d + 1} · ${SEASONS[Math.floor((d % 28) / 7)]}</small></span>`);
+  setHTML($('sMoney'), `${icon('cash')}<span><b class="${G.money < 0 ? 'neg' : ''}">${fmt(G.money)}</b><small>${net >= 0 ? '+' : ''}${fmt(net)}<i class="ssn"> today</i></small></span>`);
+  setHTML($('sTime'), `${icon('clock')}<span><b>${clockText()}</b><small>${DAYN[d % 7]}, day ${d + 1}<i class="ssn"> · ${SEASONS[Math.floor((d % 28) / 7)]}</i></small></span>`);
   setHTML($('sPop'), `${icon('people')}<span><b>${reach().toLocaleString()}</b><small>people</small></span>`);
   const m = averageMood(); setHTML($('sMood'), `${icon('smile')}<span><b>${m ? Math.round(m) + '%' : '–'}</b><small>${m ? moodWord(m) : 'no tenants'}</small></span>`);
-  [...$('speeds').children].forEach((b, i) => { const on = i === speed; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
+  [...$('speeds').children].forEach((b, i) => { const on = i === speed; b.classList.toggle('cur', i === (speed || lastSpeed)); if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
   document.body.classList.toggle('rating', rateView); $('bAuto').classList.toggle('on', !!G.auto); $('bView').classList.toggle('on', rateView); $('bUndo').disabled = !undoStack.length; $('rateKey').classList.toggle('hidden', !rateView);
+  if (performance.now() - needAt > 2500 && typeof troubles === 'function') { needAt = performance.now(); const n = troubles().filter(t => t.who === 'you').length; setHTML($('sNeed'), n ? String(n) : ''); $('sNeed').classList.toggle('hidden', !n); } // how many things need you
   // prices turn red when there isn't enough money
   for (const c of document.querySelectorAll('.card[data-t]')) c.classList.toggle('poor', G.money < toolCost(c.dataset.t));
 }
-let rateView = false, lastSpeed = 1;
+let rateView = false, lastSpeed = 1, needAt = 0;
 function setSpeed(i) { if (i) lastSpeed = i; speed = i; updateHud(); }
 function buildHud() {
-  $('speeds').innerHTML = ['pause', 'p1', 'p2', 'p3', 'p4'].map((n, i) => `<button data-s="${i}" aria-label="${['Pause', 'Slow, watch people walk', 'Normal speed', 'Fast', 'Fastest'][i]}">${icon(n)}</button>`).join('');
-  $('speeds').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { Sound.play('tap'); setSpeed(+b.dataset.s); } };
-  $('bAuto').innerHTML = icon('auto'); $('bView').innerHTML = icon('heat'); $('bUndo').innerHTML = icon('undo'); $('bMenu').innerHTML = icon('menu');
-  $('bAuto').onclick = toggleAuto; $('bUndo').onclick = doUndo; $('bMenu').onclick = () => { Sound.play('tap'); showMenu(); };
+  const tip = (id, text, key) => { $(id).title = key ? `${text} (${key})` : text; $(id).setAttribute('aria-label', text); };
+  $('speeds').innerHTML = [['pause', 'Pause', 'Space'], ['p1', 'Slow, watch people walk', 1], ['p2', 'Normal speed', 2], ['p3', 'Fast', 3], ['p4', 'Fastest', 4]].map(([n, t, k], i) => `<button data-s="${i}" aria-label="${t}" title="${t} (${k})">${icon(n)}</button>`).join('');
+  $('speeds').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; Sound.play('tap'); const s = +b.dataset.s; setSpeed(s && s === speed && phone() ? s % 4 + 1 : !s && !speed ? lastSpeed : s); }; // a phone shows one speed, and each tap goes one faster
+  $('bAuto').innerHTML = icon('auto'); $('bView').innerHTML = icon('heat'); $('bUndo').innerHTML = icon('undo'); $('bFind').innerHTML = icon('find'); $('bMenu').innerHTML = icon('menu');
+  tip('bGoals', 'Today: goals, news and what needs you', 'G'); tip('sMoney', 'Money'); tip('sPop', 'People'); tip('sMood', 'Happiness, and what bothers people'); tip('bAuto', 'Autopilot on or off'); tip('bView', 'Color rooms by happiness', 'V'); tip('bUndo', 'Undo the last build', 'Z'); tip('bFind', 'Find a person, a place or a floor', 'F'); tip('bMenu', 'Menu', 'M'); tip('brain', 'Autopilot'); tip('aim', 'What to aim for', 'G');
+  $('bAuto').onclick = toggleAuto; $('bUndo').onclick = doUndo; $('bMenu').onclick = () => { Sound.play('tap'); showMenu(); }; $('bFind').onclick = () => { Sound.play('tap'); if (desk === 'find') closePanel(); else openFind(); };
   $('bView').onclick = () => { Sound.play('tap'); rateView = !rateView; updateHud(); };
   $('rateKey').innerHTML = [['#3f8cff', 'Happy'], ['#ffc531', 'Getting by'], ['#ff4646', 'Unhappy']].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
-  $('bGoals').onclick = () => { Sound.play('tap'); showReports('goals'); };
-  $('stats').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { Sound.play('tap'); showReports(b.dataset.tab); } };
+  $('bGoals').onclick = () => { Sound.play('tap'); tapPage('goals'); };
+  $('stats').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { Sound.play('tap'); tapPage(b.dataset.tab); } };
 }
 function toggleAuto() {
   Sound.play('tap'); G.auto = !G.auto;
@@ -172,7 +181,7 @@ const toolInfo = t => EXTRA[t] || TYPES[t];
 const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' || t === 'escal' ? flightCost(t) : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
 const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' || t === 'escal' ? fmt(flightCost(t)) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
 const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#6497f7', condo: '#fbab66', hotel: '#ef86d3', food: '#f5625c', fun: '#f8db38', staff: '#bac7d0', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
-let tool = 'look', openCat = 'look'; const lastTool = {};
+let tool = 'look', openCat = 'look', reading = ''; const lastTool = {}; // reading: a locked card someone wants to know more about
 const BUILDING = () => tool !== 'look';
 
 const thumbs = new Map(), thumbQueue = [];
@@ -198,18 +207,18 @@ function buildTray() {
   const c = CATS.find(q => q && q.id === openCat), T = $('tray'), keep = T.querySelector('.cards'), sx = keep && T.dataset.c === openCat ? keep.scrollLeft : 0;
   if (openCat === 'demolish') { T.dataset.c = openCat; T.innerHTML = `<div class="about"><p><b>Remove.</b> Tap a room, elevator, escalator or stairs to take it out, or drag along empty floor to clear it. You don't get money back, but you can undo a build.</p></div>`; T.classList.remove('hidden'); return; }
   if (!c.tools) { T.classList.add('hidden'); T.dataset.c = ''; return; }
-  const info = toolInfo(tool);
+  const read = reading && c.tools.includes(reading) ? reading : tool, info = c.tools.includes(read) && toolInfo(read), room = TYPES[read] && read !== 'lobby', shut2 = info && G.stars < info.star, facts = info && typeof roomFacts === 'function' ? roomFacts(read).line : '', spot = typeof showSpot === 'function' && !shut2 && (room || SHAFTS[read]);
   T.innerHTML = `<div class="cards">` + c.tools.map(t => {
     const I = toolInfo(t), lock = G.stars < I.star;
-    return `<button style="--k:${kindCss(t === 'floor' ? 'lobby' : t)}" class="card${tool === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${tool === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
-  }).join('') + `</div>` + (info && c.tools.includes(tool) ? `<div class="about"><p>${info.desc}${TYPES[tool] && tool !== 'lobby' ? ' <b>Drag to fill a block.</b>' : ''}</p>${priced(tool) ? `<div class="seg" role="group" aria-label="Starting price">${priceSeg(tool, defTier(tool), 'data-d')}</div>` : ''}</div>` : '');
+    return `<button style="--k:${kindCss(t === 'floor' ? 'lobby' : t)}" class="card${read === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${read === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
+  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Show me a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
   T.classList.remove('hidden'); T.dataset.c = openCat;
   T.querySelectorAll('[data-pic]').forEach(el => { if (el.dataset.pic !== 'floor') fillPic(el); });
-  const cards = T.querySelector('.cards'), on = cards.querySelector('.on'); cards.scrollLeft = sx || (on ? on.offsetLeft - 60 : 0);
+  const cards = T.querySelector('.cards'), on = cards.querySelector('.on'); cards.scrollLeft = sx || (on ? on.offsetLeft - 60 : 0); document.documentElement.style.setProperty('--tray', T.offsetHeight + 'px');
 }
 const priceSeg = (type, tier, attr) => TIERS.map((n, i) => `<button ${attr}="${i}" class="${i === tier ? 'on' : ''}" aria-pressed="${i === tier}"><b>${fmt(tierPrice(type, i))}</b>${n}</button>`).join('');
 function chooseCat(id) {
-  if (id === openCat && id !== 'look') id = 'look'; openCat = id;
+  if (id === openCat && id !== 'look') id = 'look'; openCat = id; reading = '';
   if (id === 'look' || id === 'demolish') tool = id;
   else { const c = CATS.find(q => q && q.id === id); tool = lastTool[id] || c.tools.find(t => G.stars >= toolInfo(t).star) || c.tools[0]; if (G.stars < toolInfo(tool).star) tool = 'look'; closePanel(); }
   View.ghost = null; ghostLabel = null; buildDock(); updateHud();
@@ -219,8 +228,8 @@ function showGround() { // the tray would cover the street, or the basement for 
   const low = TYPES[tool] && TYPES[tool].maxF ? TYPES[tool].maxF - 1 : 0, lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + (cam.y - low * 3) * cam.z; if (g > lim && (low || g < innerHeight + 60)) flyTo(cam.x, cam.y - (g - lim) / cam.z, cam.z, 380);
 }
 function chooseTool(t) {
-  const I = toolInfo(t); if (G.stars < I.star) return showToast(`${I.name} unlocks at ${I.star} stars`, 'bad');
-  tool = t; lastTool[openCat] = t; buildTray(); updateHud(); showGround();
+  const I = toolInfo(t); if (G.stars < I.star) { reading = t; return buildTray(); }
+  reading = ''; tool = t; lastTool[openCat] = t; buildTray(); updateHud(); showGround();
 }
 const moreCats = () => { const c = $('cats'); c.classList.toggle('more', c.scrollWidth - c.scrollLeft - c.clientWidth > 8); }; // a faded edge says there is more to scroll to
 // the top bar wraps on narrow screens, so whatever hangs below it asks how tall it is
@@ -230,5 +239,16 @@ $('cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { Soun
 $('tray').onclick = e => {
   const t = e.target.closest('[data-t]'), d = e.target.closest('[data-d]');
   if (t) { Sound.play('tap'); chooseTool(t.dataset.t); }
-  if (d) { Sound.play('tap'); G.defTier[tool] = +d.dataset.d; buildTray(); save(); }
+  if (d) { Sound.play('tap'); G.defTier[tool] = +d.dataset.d; takePrice(tool); buildTray(); save(); }
+  if (e.target.closest('[data-spot]')) { Sound.play('tap'); showSpot(); }
 };
+
+// ---------- keys ----------
+let lastCat = 'floors';
+window.addEventListener('keydown', e => { // the ones that open pages; moving, speed and undo are in input.js
+  const t = e.target, k = e.key.toLowerCase(), done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (t.id === 'find') { if (k === 'escape') { done(); goBack(); } else if (k === 'enter') { done(); const b = P.querySelector('#pBody .ppl button, #pBody .chips button'); if (b) { t.blur(); b.click(); } } return; }
+  if (t.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || !started || document.body.classList.contains('shoot') || !$('ask').classList.contains('hidden')) return;
+  if (k === 'm') { done(); if (modalOpen()) closeModal(); else showMenu(); return; } if (!'gpfb'.includes(k) || k.length > 1) return; done(); if (modalOpen()) closeModal();
+  if (k === 'g') tapPage('goals'); else if (k === 'p') tapPage('prices'); else if (k === 'f') { if (desk === 'find') closePanel(); else openFind(); } else { if (openCat === 'look') chooseCat(lastCat); else { lastCat = openCat; chooseCat('look'); } }
+});

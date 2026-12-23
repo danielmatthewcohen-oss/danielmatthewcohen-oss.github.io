@@ -14,36 +14,38 @@
 <link rel="manifest" href="manifest.webmanifest">
 <title>Skyward — Tower Tycoon</title>
 <link rel="stylesheet" href="css/style.css?v=17">
+<link rel="stylesheet" href="css/moments.css?v=17">
 </head>
 <body>
 <canvas id="cv" aria-label="Your tower"></canvas>
 <canvas id="ov" aria-hidden="true"></canvas>
 
 <header id="hud">
-  <button class="glass" id="bGoals" aria-label="Goals and reports"><span id="sStars"></span><span class="track"><i id="sNext"></i></span></button>
+  <button class="glass" id="bGoals"><span id="sStars"></span><span class="track"><i id="sNext"></i></span><span id="sNeed" class="count hidden"></span></button>
   <div class="glass" id="stats">
-    <button class="stat" data-tab="money" id="sMoney" aria-label="Money"></button>
+    <button class="stat" data-tab="money" id="sMoney"></button>
     <div class="stat" id="sTime"></div>
-    <button class="stat" data-tab="tower" id="sPop" aria-label="Population"></button>
-    <button class="stat" data-tab="tenants" id="sMood" aria-label="Average happiness"></button>
+    <button class="stat" data-tab="people" id="sPop"></button>
+    <button class="stat" data-tab="tenants" id="sMood"></button>
   </div>
   <div class="glass" id="speeds" role="group" aria-label="Game speed"></div>
   <div class="glass" id="acts">
-    <button id="bAuto" aria-label="Autopilot"></button>
-    <button id="bView" aria-label="Color rooms by happiness"></button>
-    <button id="bUndo" aria-label="Undo last build"></button>
-    <button id="bMenu" aria-label="Menu"></button>
+    <button id="bAuto"></button>
+    <button id="bView"></button>
+    <button id="bUndo"></button>
+    <button id="bFind"></button>
+    <button id="bMenu"></button>
   </div>
 </header>
 
 <div id="alert" class="glass hidden" role="alert"></div>
 <div id="toasts" aria-live="polite"></div>
 <canvas id="mini" class="glass" aria-label="Floor map: drag to move"></canvas>
-<aside id="panel" class="glass hidden"></aside>
+<aside id="panel" class="glass hidden" aria-label="Details"></aside>
 <div id="coach" class="glass hidden"></div>
 <div id="side">
-  <button id="brain" class="glass hidden" data-tab="pilot"></button>
-  <button id="aim" class="glass hidden" aria-label="What to aim for"></button>
+  <button id="brain" class="glass hidden"></button>
+  <button id="aim" class="glass hidden"></button>
 </div>
 <div id="rateKey" class="glass hidden"></div>
 
@@ -76,6 +78,7 @@ window.addEventListener('error', function (e) { var t = e.target; if (t && (t.ta
 <script src="js/scenarios.js?v=17"></script>
 <script src="js/pilot.js?v=17"></script>
 <script src="js/start.js?v=17"></script>
+<script src="js/insight.js?v=17"></script>
 <script src="js/models.js?v=17"></script>
 <script src="js/rooms.js?v=17"></script>
 <script src="js/shaders.js?v=17"></script>
@@ -90,6 +93,7 @@ window.addEventListener('error', function (e) { var t = e.target; if (t && (t.ta
 <script src="js/alerts.js?v=17"></script>
 <script src="js/aims.js?v=17"></script>
 <script src="js/offline.js?v=17"></script>
+<script src="js/moments.js?v=17"></script>
 <script src="js/main.js?v=17"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
 </body>

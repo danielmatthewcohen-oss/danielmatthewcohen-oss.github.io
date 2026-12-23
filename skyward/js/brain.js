@@ -1,6 +1,6 @@
 'use strict';
 /* Autopilot's memory and everything you can see of it: the notebook kept on this device, practice towers in the
-   background, the card that says what it is thinking, and the Autopilot report. The learning itself is in pilot.js. */
+   background, the card that says what it is thinking, and the Autopilot page. The learning itself is in pilot.js. */
 const BOOK_KEY = 'skyward-pilot-v2'; // the rules changed, so older notes no longer apply
 try { localStorage.removeItem('skyward-pilot-v1'); } catch (e) {}
 let book = (() => { try { const t = localStorage.getItem(BOOK_KEY); if (t) return tidyBook(JSON.parse(t)); } catch (e) {} return tidyBook(typeof START_BOOK === 'undefined' ? null : START_BOOK); })();
@@ -61,7 +61,7 @@ function runPractice() { // called a few times a second: practise only while aut
     worker.onmessage = e => {
       const m = e.data; if (!drill || (m.id && m.id !== drill.id)) return; if (m.error) { noDrill = true; drilling = false; worker.terminate(); worker = drill = null; return; }
       if (!m.res) { drill.day = m.day; drill.star = m.star; return; }
-      const up = learn(book, drill, m.res), s = drill.s; saveBook(); if (up) showToast(`Autopilot found a better way to do ${planName(s)}`, 'auto'); drill = null; if (drilling) nextDrill(); if (tab === 'pilot' && modalOpen()) showReports('pilot', true);
+      const up = learn(book, drill, m.res), s = drill.s; saveBook(); if (up) showToast(`Autopilot found a better way to do ${planName(s)}`, 'auto'); drill = null; if (drilling) nextDrill();
     };
   }
   if (drill) worker.postMessage({ rest }); else nextDrill();
@@ -71,32 +71,37 @@ function nextDrill() { const j = nextJob(book); drill = { ...j, id: book.tries +
 // ---------- the card ----------
 function drawBrain() {
   const el = $('brain'), show = G.auto && prefs.think && G.pilot && coach < 0; el.classList.toggle('hidden', !show); if (!show) return;
-  setHTML(el, `${icon(STRATS[G.pilot.s].icon)}<span><b>${planName(G.pilot.s)}</b><em>${esc(thought())}</em>${drill && drilling ? `<small>Practicing ${planName(drill.s)}, day ${drill.day || 1}</small><span class="track"><i style="width:${(drill.day || 0) / HORIZON * 100}%"></i></span>` : ''}</span>`);
+  setHTML(el, `${icon(STRATS[G.pilot.s].icon)}<span><b>${planName(G.pilot.s)}</b><em>${esc(thought())}</em></span>`);
 }
+$('brain').onclick = () => { Sound.play('tap'); tapPage('pilot/plan'); };
 
-// ---------- the report ----------
-TABS.splice(1, 0, ['pilot', 'Autopilot']);
+// ---------- the page ----------
 const swRow = (k, t, s) => `<button class="set" data-sw="${k}" role="switch" aria-checked="${!!prefs[k]}"><span><b>${t}</b><small>${s}</small></span><i class="sw${prefs[k] ? ' on' : ''}"></i></button>`;
 const bestDay = q => { const k = [5, 4, 3, 2].find(n => q.at[n]); return k ? `${k} stars by day ${q.at[k]}` : ''; };
-BODY.pilot = () => {
-  const p = G.pilot, top = bestStrat(book), ups = SIDS.reduce((a, s) => a + book.s[s].up, 0), free = !STRATS[prefs.strat], order = SIDS.slice().sort((a, b) => book.s[b].m - book.s[a].m);
-  return `<div class="pilot"><div>${icon('auto')}<span><b>${G.auto && p ? `Running this tower: ${planName(p.s)}` : 'Autopilot is off'}</b><small>${G.auto && p ? (p.whole && p.n < HORIZON ? `Day ${p.n} of ${HORIZON}. It will be scored like the practice towers.` : STRATS[p.s].desc) : 'Turn it on and it builds, prices and runs the tower for you.'}</small></span></div><button class="btn ${G.auto ? '' : 'pri'}" data-pilot="flip">${G.auto ? 'Turn off' : 'Turn on'}</button></div>
-    <div class="tiles">${tile('Practice towers', book.tries.toLocaleString(), book.towers ? `and ${plural(book.towers, 'real one')}` : 'built out of sight')}${tile('Best score', book.s[top].n ? Math.round(book.s[top].m) : '–', book.s[top].n ? planName(top) : 'still learning')}${tile('Improvements', ups, 'kept so far')}</div>
-    <h4>How it is getting better</h4><div id="c4">${soon('Its best score')}</div><p class="sub">The score says how close a tower got to five stars over its first ${HORIZON} days, out of 100. A change that looks good has to prove itself on three more towers before it is kept.</p>
+BODY.plan = () => {
+  const p = G.pilot, free = !STRATS[prefs.strat], order = SIDS.slice().sort((a, b) => book.s[b].m - book.s[a].m), mine = Object.keys(G.hold || {}).filter(t => TYPES[t] && G.hold[t]).length;
+  return `<div class="pilot"><div>${icon('auto')}<span><b>${G.auto && p ? planName(p.s) : 'Autopilot is off'}</b><small>${G.auto && p ? (p.whole && p.n < HORIZON ? `Day ${p.n} of ${HORIZON}. This tower will get a score.` : STRATS[p.s].desc) : 'Turn it on and it builds, prices and runs the tower for you.'}</small></span></div><button class="btn ${G.auto ? '' : 'pri'}" data-pilot="flip">${G.auto ? 'Turn off' : 'Turn on'}</button></div>
+    ${G.auto ? `<p class="sub">${mine ? `You set the prices of ${plural(mine, 'kind')} of rooms, and it leaves those alone.` : 'It also sets the prices. Pick one yourself and it leaves that one alone.'}</p><button class="link" data-tab="prices">Prices</button>` : ''}
     <h4>Strategy</h4><div class="plans"><button data-plan="" class="${free ? 'on' : ''}">${icon('auto')}<span><b>Let it decide</b><small>Mostly uses what works best. About one tower in four tries another.</small></span></button>${order.map(s => {
       const q = book.s[s], t = bestDay(q); return `<button data-plan="${s}" class="${prefs.strat === s ? 'on' : ''}">${icon(STRATS[s].icon)}<span><b>${planName(s)}${p && G.auto && p.s === s ? '<u>in use</u>' : ''}</b><small>${STRATS[s].desc}</small>${q.n ? `<span class="score"><span class="track"><i style="width:${clamp(q.m, 2, 100)}%"></i></span><b>${Math.round(q.m)}</b></span><small>${t ? t + ', ' : ''}${plural(q.runs + q.live, 'tower')} tried</small>` : '<small>Not tried yet</small>'}</span></button>`;
-    }).join('')}</div>
+    }).join('')}</div><h4>Settings</h4>${swRow('think', 'Show what it is thinking', 'The small card at the top left.')}`;
+};
+BODY.learn = () => {
+  const top = bestStrat(book), ups = SIDS.reduce((a, s) => a + book.s[s].up, 0);
+  return `<div class="tiles three">${tile('Practice towers', book.tries.toLocaleString(), book.towers ? `and ${plural(book.towers, 'real one')}` : 'out of sight')}${tile('Best score', book.s[top].n ? Math.round(book.s[top].m) : '–', book.s[top].n ? planName(top) : 'still learning')}${tile('Improvements', ups, 'kept so far')}</div>
+    ${drill && drilling ? `<div class="job now">${icon('spark')}<span><b>Practicing ${planName(drill.s)}</b><small>Day ${drill.day || 1} of ${HORIZON}</small><span class="track"><i style="width:${Math.round((drill.day || 0) / HORIZON * 100)}%"></i></span></span></div>` : ''}
+    <h4>How it is getting better</h4><div id="c4">${soon('Its best score')}</div><p class="sub">The score says how close a tower got to five stars in its first ${HORIZON} days, out of 100. A change has to prove itself on three more towers before it is kept.</p>
     <h4>What it has learned</h4>${book.notes.length ? `<ul class="learned">${book.notes.slice(0, 8).map(n => `<li>${icon(STRATS[n.s].icon)}<span>${GENES[n.k][n.up ? 2 : 3]}<small>${planName(n.s)}, after ${plural(n.n, 'tower')}</small></span></li>`).join('')}</ul>` : '<p class="sub">Nothing yet. Lessons show up here once a change proves itself.</p>'}
     <h4>Latest towers</h4><table><tr><th>Strategy</th><th>Reached</th><th>Score</th></tr>${book.log.slice(0, 8).map(l => `<tr><td>${planName(l.s)}${l.live ? ' (real)' : ''}</td><td>${l.star} stars${l.day ? ', day ' + l.day : ''}</td><td>${Math.round(l.score)}${l.up ? ', kept' : ''}</td></tr>`).join('') || '<tr><td colspan="3">None yet.</td></tr>'}</table>
-    <h4>Settings</h4>${swRow('practice', 'Practice in the background', noDrill ? 'This browser can\'t do this.' : 'Only while autopilot is on and the game is open. Uses some battery.')}${swRow('think', 'Show what it is thinking', 'The small card at the top left.')}<div class="btns"><button class="btn" data-pilot="forget">Forget what this device learned</button></div>`;
+    <h4>Settings</h4>${swRow('practice', 'Practice in the background', noDrill ? 'This browser can\'t do this.' : 'Only while autopilot is on and the game is open. Uses some battery.')}<div class="btns"><button class="btn" data-pilot="forget">Forget what it learned</button></div>`;
 };
 function drawCurve() {
   const c = book.curve; if (!$('c4') || c.length < 2) return; const a = c[0][0], z = c[c.length - 1][0], n = Math.min(40, z - a + 1), xs = Array.from({ length: n }, (_, i) => Math.round(a + (z - a) * i / Math.max(1, n - 1)));
   let j = 0; chart($('c4'), { days: xs, unit: 'Tower ', series: [{ name: 'Best score', data: xs.map(x => { while (j < c.length - 1 && c[j + 1][0] <= x) j++; return c[j][1]; }) }], value: v => (Math.round(v * 10) / 10).toFixed(1) });
 }
-MB.addEventListener('click', e => {
-  const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
-  if (d.pilot === 'flip') { toggleAuto(); showReports('pilot', true); }
-  if (d.pilot === 'forget') ask('Forget what it learned?', 'Autopilot goes back to what it knew when you first played. Your towers stay as they are.', 'Forget', () => { try { localStorage.removeItem(BOOK_KEY); } catch (e2) {} book = tidyBook(typeof START_BOOK === 'undefined' ? null : START_BOOK); if (worker) worker.terminate(); worker = drill = null; drilling = false; showReports('pilot', true); });
-  if (d.plan != null) { prefs.strat = d.plan; savePrefs(); if (d.plan && G.auto && (!G.pilot || G.pilot.s !== d.plan)) { pickPlan(d.plan, false); deed = `Switching to ${planName(d.plan)}.`; deedAt = performance.now(); save(); } showReports('pilot', true); }
-});
+function pilotClick(d) { // taps on the Autopilot page; true when it was one of ours
+  if (d.pilot === 'flip') toggleAuto();
+  else if (d.pilot === 'forget') ask('Forget what it learned?', 'Autopilot goes back to what it knew when you first played. Your towers stay as they are.', 'Forget', () => { try { localStorage.removeItem(BOOK_KEY); } catch (e2) {} book = tidyBook(typeof START_BOOK === 'undefined' ? null : START_BOOK); if (worker) worker.terminate(); worker = drill = null; drilling = false; refreshPanel(true); });
+  else if (d.plan != null) { prefs.strat = d.plan; savePrefs(); if (d.plan && G.auto && (!G.pilot || G.pilot.s !== d.plan)) { pickPlan(d.plan, false); deed = `Switching to ${planName(d.plan)}.`; deedAt = performance.now(); save(); } } else return false;
+  refreshPanel(true); return true;
+}

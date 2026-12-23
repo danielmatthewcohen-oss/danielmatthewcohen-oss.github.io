@@ -1046,7 +1046,7 @@ function apAmenities() {
   }
   // below ground: recycling, and later the subway with escalators up to the street
   if (G.stars >= 3 && count('recycle') < Math.max(1, Math.ceil((reach() * 1.1 - 1500) / 1800)) && count('parking') >= 2 && spare() > TYPES.recycle.cost + 40000 && digFor('recycle')) apLog('Opened a recycling center in the basement');
-  if (G.stars >= 4 && !count('metro') && spare() > TYPES.metro.cost + 200000 && digFor('metro')) apLog('Dug down to the subway. Trains start running today');
+  if (G.stars >= 4 && !count('metro') && spare() > TYPES.metro.cost + 200000 && (digFor('metro') || digFor('metro', [-8, -9, -10]))) apLog('Dug down to the subway. Trains start running today');
   apBelow();
   // escalators through the busy low floors
   if (G.stars >= 2 && spare() > ESCAL_COST) for (let f = 0; f <= 3; f++) if (!flights().some(s => s.f === f && near(M, s)) && (has(f + 1, M.L, 54, isFun)) && checkStairs(f, M.L, 'escal').ok) { placeStairs(f, M.L, 'escal'); apLog(`Put in an escalator to ${flName(f + 1)}`); break; }
@@ -1071,6 +1071,7 @@ function apAmenities() {
 function digFor(t, floors) {
   const M = BLOCKS[0], w = TYPES[t].w, fs = floors || [0, 1, 2, 3, 4, 5].map(i => (TYPES[t].maxF || -1) - i).filter(f => f >= MINF);
   for (const f of fs) {
+    if (f === -5 && t !== 'metro' && !count('metro')) continue; // kept free until the subway is in, since five stars need it
     for (let g = -1; g >= f; g--) { const r = checkRange('floor', g, M.L, M.R); if (r.ok) placeRange('floor', g, M.L, M.R); else if (r.why === 'Not enough money') return null; }
     for (let x = M.L; x <= M.R - w + 1; x++) if ((x + w <= 61 || x >= 67) && checkUnit(t, f, x).ok) { const u = opening(placeUnit(t, f, x)); if (u && t !== 'power' && t !== 'dock') linkDown(f); return u; }
   }

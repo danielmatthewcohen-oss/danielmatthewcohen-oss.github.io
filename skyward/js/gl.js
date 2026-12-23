@@ -30,7 +30,7 @@ const TINTS = {
   garden: [[0x5b8a4a, 0xe8ecdf], [0x6b9450, 0xe8ecdf], [0x4f8046, 0xe8ecdf], [0x7a9a50, 0xe8ecdf]],
 };
 // one signature colour for each kind of room, the same in the tower, the menus and the floor map (checked for colour blindness)
-const KIND = { office: 0x3987e5, condo: 0xd97a1e, hotel: 0xd8559f, cafe: 0xe0533a, restaurant: 0xe0533a, foodhall: 0xe0533a, shop: 0x1fa88a, cinema: 0xf0c419, arcade: 0xf0c419, bowling: 0xf0c419, club: 0xf0c419, ballroom: 0xf0c419, theatre: 0xf0c419, aquarium: 0xf0c419, observatory: 0xf0c419, spa: 0xf0c419, dock: 0x93a4b8, data: 0x93a4b8, power: 0x93a4b8, parking: 0x93a4b8, clean: 0x93a4b8, guard: 0x93a4b8, clinic: 0x93a4b8, recycle: 0x93a4b8, metro: 0x93a4b8, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
+const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, dock: 0xaab9c3, data: 0xaab9c3, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
 const kindOf = t => KIND[catOf(t)] || 0x8a94a2, kindCss = t => '#' + kindOf(t).toString(16).padStart(6, '0');
 const blendHex = (a, b, k) => [16, 8, 0].reduce((q, i) => q | Math.round(mix(a >> i & 255, b >> i & 255, k)) << i, 0);
 TINTS.twin = TINTS.hotel; TINTS.cafe = TINTS.studio;

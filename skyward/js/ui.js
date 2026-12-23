@@ -150,7 +150,7 @@ const EXTRA = {
 const toolInfo = t => EXTRA[t] || TYPES[t];
 const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' || t === 'escal' ? flightCost(t) : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
 const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' || t === 'escal' ? fmt(flightCost(t)) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
-const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#5b9ef0', condo: '#ee9a45', hotel: '#ea78b4', food: '#f0705a', fun: '#f0c419', staff: '#a9b9cc', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
+const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#6497f7', condo: '#fbab66', hotel: '#ef86d3', food: '#f5625c', fun: '#f8db38', staff: '#bac7d0', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
 let tool = 'look', openCat = 'look'; const lastTool = {};
 const BUILDING = () => tool !== 'look';
 

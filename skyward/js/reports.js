@@ -86,7 +86,7 @@ const BODY = {
       <h4>Find someone</h4><input class="name" id="find" placeholder="Type a name" autocomplete="off" value="${esc(findText)}"><div class="ppl" id="found" style="margin-top:8px"></div>`;
   },
   crowd() {
-    const L = [...new Set(allObjs().filter(o => isFun(o.type)).map(o => o.type))], t = Math.round(fameTarget()), next = 27 - Math.floor(G.tick / TPD) % 28, fame = k => VENUE[k] ? VENUE[k].fame : SMALL_FAME[k];
+    const L = [...new Set(allObjs().filter(o => isFun(o.type)).map(o => o.type))], t = Math.round(fameTarget()), next = (54 - today() % 28) % 28, fame = k => VENUE[k] ? VENUE[k].fame : SMALL_FAME[k];
     const idea = Object.keys(TYPES).filter(k => isFun(k) && !L.includes(k) && G.stars >= TYPES[k].star).sort((a, b) => fame(b) / TYPES[b].cost ** .3 - fame(a) / TYPES[a].cost ** .3).slice(0, 3);
     return `<div class="tiles">${tile('Fame', Math.round(G.fame), fameWord(G.fame))}${tile('Visitors', G.vis.toLocaleString(), 'on a normal day')}${tile('Today', G.visN.toLocaleString(), 'so far')}</div>
       <p class="sub" style="margin-top:12px">${t > G.fame + 3 ? `What you have now is worth a fame of ${t}, so word is still spreading.` : t < G.fame - 3 ? `Fame is slipping towards ${t}. Fresh shows, happier places and more variety bring it back.` : 'Fame comes from variety first, then from quality and fresh shows. A famous tower pulls in bigger crowds.'} ${next === 0 ? 'Tonight is Lantern Night!' : `Lantern Night, the busiest of all, is in ${plural(next, 'day')}.`}</p>

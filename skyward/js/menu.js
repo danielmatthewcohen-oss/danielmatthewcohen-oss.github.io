@@ -81,7 +81,7 @@ function cleanSave(d) { // a file can hold anything, so check it before letting 
   }
   if (d.slabs.some(s => !Array.isArray(s) || !isInt(s[0], MINF, MAXF) || !isInt(s[1], 0, COLS - 1) || !isInt(s[2], 1, COLS - s[1]))) return null;
   const L = d.ledger || {}, list = v => Array.isArray(v) ? v.filter(Boolean) : [], dt = {}; d.ledger = { inc: num0(L.inc), exp: num0(L.exp), days: list(L.days).slice(0, 14).map(r => ({ day: num0(r.day), inc: num0(r.inc), exp: num0(r.exp) })) };
-  d.log = list(d.log).slice(0, 60).map(l => ({ d: num0(l.d), text: String(l.text).slice(0, 300) })); d.hist = list(d.hist).filter(Array.isArray).slice(-240).map(r => r.slice(0, 8).map(num0));
+  d.log = list(d.log).slice(0, 60).map(l => ({ d: num0(l.d), text: String(l.text).slice(0, 300) })); d.hist = list(d.hist).filter(Array.isArray).slice(-240).map(r => Array.from({ length: clamp(r.length, 6, 8) }, (_, i) => num0(r[i])));
   for (const t in TYPES) if (d.defTier && isInt(d.defTier[t], 0, 2)) dt[t] = d.defTier[t]; d.defTier = dt; d.nextId = Math.max(num0(d.nextId), max + 1); d.name = String(d.name || '').slice(0, 28); d.speed = isInt(d.speed, 0, 4) ? d.speed : 1; return d;
 }
 $('file').onchange = async e => {

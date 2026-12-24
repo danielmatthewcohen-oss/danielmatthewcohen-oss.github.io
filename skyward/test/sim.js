@@ -6,7 +6,7 @@ let s = seed >>> 0;
 Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const store = {};
 global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
-const code = ['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios'].map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
+const code = ['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios', 'cast'].map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
 ;(() => {
   const t0 = Date.now(), out = [];
   newGame(); G.auto = true; const START = 'WHICH', put = (t, f, x) => { if (!placeUnit(t, f, x)) console.log('could not place', t, f, x); }; G.money = START ? 6e6 : G.money;

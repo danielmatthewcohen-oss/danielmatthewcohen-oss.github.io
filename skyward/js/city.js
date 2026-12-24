@@ -32,13 +32,13 @@ function tonight(u, h) {
 
 // ---------- the home team ----------
 function newSeason(d) { const t = town().team; Object.assign(t, { y: Math.floor(d / 28), w: 0, l: 0, pow: rand(-.1, .1), kit: 0, in: 0 }); }
-const winOdds = f => { const t = town().team; return clamp(.46 + t.pow + (t.kit ? .1 : 0) + (running('arena') ? .06 : 0) + (f === 'away' ? -.05 : .06), .2, .85); };
+const winOdds = f => { const t = town().team; return clamp(.46 + t.pow + (t.kit ? .1 : 0) + (HOOK.scorer() ? .05 : 0) + (running('arena') ? .06 : 0) + (f === 'away' ? -.05 : .06), .2, .85); };
 function playGame(f, d) {
   const T = town(), t = T.team; if ((f === 'semi' && t.in < 1) || (f === 'final' && t.in < 2)) return; const won = Math.random() < winOdds(f), other = pick(TEAMS.filter(n => n !== t.n)), a = randInt(2, 6), b = randInt(0, a - 1), score = won ? `${a}–${b}` : `${b}–${a}`, here = running('arena');
   if (won) { t.w++; t.wins++; } else t.l++; if (won && here) for (const u of catObjs('condo')) if (u.occ) u.ev = Math.min(100, u.ev + 1); if (won) G.fame = Math.min(100, G.fame + .5);
   if (f === 'final') {
-    if (won) { T.parade = d + 2; G.fame = Math.min(100, G.fame + 8); const n = evPay(.8); earn(n); HOOK.cup('cup', t.n); news('trophy', `The ${t.n} won the cup!`, `${score} in the final. A parade fills the street tomorrow, and the sponsors sent ${fmt(n)}`, { good: 1, street: 1, big: 1 }); HOOK.event({ k: 'party' }); }
-    else news('ball', `The ${t.n} lost the final`, `${score} against the ${other}. There is always next season`, { big: 1 }); return;
+    if (won) { T.parade = d + 2; G.fame = Math.min(100, G.fame + 8); const n = evPay(.8); earn(n); HOOK.cup('cup', t.n); news('trophy', `The ${t.n} won the cup!`, `${score} in the final${HOOK.scorer() ? `, and ${HOOK.scorer()} scored the last one` : ''}. A parade fills the street tomorrow, and the sponsors sent ${fmt(n)}`, { good: 1, street: 1, big: 1 }); HOOK.event({ k: 'party' }); }
+    else news('ball', `The ${t.n} lost the final`, `${score} against the ${other}. ${HOOK.scorer() ? `${HOOK.scorer()} was the last to leave the bench` : 'There is always next season'}`, { big: 1 }); return;
   }
   if (f === 'semi') { if (won) t.in = 2; news('ball', won ? `The ${t.n} are in the final!` : `The ${t.n} are out`, won ? `They beat the ${other} ${score}. The final is in two days` : `The ${other} won the semifinal ${b}–${a}`, won ? { good: 1, big: 1 } : {}); return; }
   toast(`The ${t.n} ${won ? 'beat' : 'lost to'} the ${other}, ${score}. They are ${t.w}–${t.l} this season`, '', { k: 'ball' });
@@ -47,7 +47,7 @@ function playGame(f, d) {
 
 // ---------- city hall ----------
 function startRace() {
-  const P = Object.keys(POLICY).filter(k => !policy(k)), c = []; for (let i = 0; i < 3; i++) c.push({ n: newName(), p: P.splice(Math.floor(Math.random() * P.length), 1)[0] });
+  const P = Object.keys(POLICY).filter(k => !policy(k)), c = []; const us = HOOK.runner(); if (us) c.push({ n: us, p: P.splice(Math.max(0, P.indexOf('homes')), 1)[0] }); while (c.length < 3) c.push({ n: newName(), p: P.splice(Math.floor(Math.random() * P.length), 1)[0] });
   town().race = { c, bk: -1 }; news('vote', 'The race for mayor is on', `${c.map(q => q.n).join(', ')}. Each promises something different: see the City page`, {});
 }
 const backCost = () => evPay(.25);
@@ -55,9 +55,9 @@ function back(i) { // help one of them; it improves their chances, but it's no g
   const r = town().race; if (!r || r.bk >= 0 || !r.c[i]) return false; const c = backCost(); if (G.money < c) { toast('Not enough money', 'bad'); return false; } spend(c); r.bk = i; toast(`${G.auto ? 'Autopilot: ' : ''}${G.auto ? 'b' : 'B'}acked ${r.c[i].n} for mayor`, G.auto ? 'auto' : ''); return true;
 }
 function election() {
-  const T = town(), r = T.race; if (!r) return; const w = r.c.map((_, i) => 1 + (r.bk === i ? 1.3 : 0) + Math.random() * .4); let q = Math.random() * w.reduce((a, b) => a + b, 0), i = w.findIndex(v => (q -= v) <= 0); if (i < 0) i = 0;
+  const T = town(), r = T.race; if (!r) return; const w = r.c.map((q, i) => 1 + (r.bk === i ? 1.3 : 0) + HOOK.friends(q.n) + Math.random() * .4); let q = Math.random() * w.reduce((a, b) => a + b, 0), i = w.findIndex(v => (q -= v) <= 0); if (i < 0) i = 0;
   const c = r.c[i], mine = r.bk === i; T.mayor = { n: c.n, p: c.p, d: today() }; T.race = null; if (mine) G.fame = Math.min(100, G.fame + 3);
-  news('vote', `${c.n} is the new mayor`, `${POLICY[c.p].says}, until the next election${mine ? '. They remember who helped' : ''}`, { good: mine ? 1 : 0, big: 1 });
+  news('vote', `${c.n} is the new mayor`, `${POLICY[c.p].says}, until the next election${mine ? '. They remember who helped' : ''}`, { good: mine ? 1 : 0, big: 1 }); HOOK.elected(c.n);
 }
 
 // ---------- surprises from the stands and from city hall ----------

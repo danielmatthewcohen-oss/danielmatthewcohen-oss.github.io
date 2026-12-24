@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), store = {}
 Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
 global.OLD = JSON.parse(fs.readFileSync(path.join(__dirname, 'old-save.json'), 'utf8'));
-vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios'].map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
+vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios', 'cast'].map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
 ;(() => {
   let bad = 0, n = 0; const is = (what, ok, more = '') => { n++; if (!ok) { bad++; console.log('FAILED', what, more); } };
   const run = t => { for (let i = 0; i < t; i++) step(); }, till = h => { while (Math.abs(G.tick % TPD - h * TPH) > .5) step(); };
@@ -75,7 +75,7 @@ vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenar
     X.cars[0].pass.push(Object.assign(makePerson('visitor', 0), { st: RIDE, qTo: 4, sid: X.id, dest: 0, legs: route(0, 4), li: 0, waitT: 0, fx: 20 })); active.add(X.cars[0].pass[0]); is('a car that was stuck already is freed within the hour', !serves(X, 4)); run(TPH + 5); is('it moves again', !X.cars.some(c => c.pass.some(p => !serves(X, p.qTo)))); is('seats', seats() === 0); }
 
   // what closed days, undo and buyers' rights do
-  { lot(3, 8, -1); placeShaft('elev', 60, 0, 8); const o = placeUnit('office', 2, 12); moveIn(o); while (dow() !== 5) run(TPD); till(1); o.strikes = 2; o.ev = 10; run(3 * TPD - 2 * TPH); is('a closed weekend is not held against us', o.occ, dow()); o.ev = 10; o.strikes = 2; run(TPD); is('a bad Monday is', !o.occ || o.strikes === 0, [o.occ, o.strikes]);
+  { lot(3, 8, -1); G.often = 0; placeShaft('elev', 60, 0, 8); const o = placeUnit('office', 2, 12); moveIn(o); while (dow() !== 5) run(TPD); till(1); o.strikes = 2; o.ev = 10; run(3 * TPD - 2 * TPH); is('a closed weekend is not held against us', o.occ, dow()); o.ev = 10; o.strikes = 2; run(TPD); is('a bad Monday is', !o.occ || o.strikes === 0, [o.occ, o.strikes]);
     G.goal = { k: 'build', n: 6, end: today() + 3, pay: 5000, c: 0, day: today(), from: 0 }; for (let i = 0; i < 3; i++) { recorded(() => { placeUnit('office', 3, 12); placeUnit('office', 3, 18); }); is('building counts', G.goal.c === 2, G.goal.c); undoLast(); is('undoing takes it back', G.goal.c === 0, G.goal.c); } recorded(() => placeUnit('office', 3, 12)); G.goal = { ...G.goal, c: 0 }; undoLast(); is('but not from a newer goal', G.goal.c === 0); G.goal = null;
     const h = placeUnit('condo', 4, 12); moveIn(h); const m = G.money; is('owners want their money back', buyOut(h) === h.soldFor && h.soldFor > 0); G.money = 10; is('and stay if we cannot pay', !removeRoom(h.id) && G.objs[h.id]); G.money = m; is('buying them out', removeRoom(h.id) && G.money === m - h.soldFor && !G.objs[h.id]); is('an empty home is just taken down', removeRoom(placeUnit('condo', 4, 12).id) && buyOut(o) === 0); }
 

@@ -26,7 +26,7 @@ const EVENTS = { // w: how likely next to the others; hours: when it can start; 
 const evOn = (k, live = true) => !!(G.ev && G.ev.k === k && (!live || !G.ev.ask));
 const inDark = () => G.dark > G.tick;
 function news(ic, title, text, o = {}) { // goes in the log, and on a card while the player is watching
-  const { big, ...rest } = o; logLine(`${title}. ${text}`, { k: ic, id: o.id, big }); HOOK.event({ k: 'news', ic, title, text, ...rest });
+  logLine(`${title}. ${text}`, { k: ic, id: o.id, big: o.big }); HOOK.event({ k: 'news', ic, title, text, ...o });
 }
 function evPay(share) { // sized to what this tower takes in on a normal day, so it always matters
   const L = G.ledger.days.slice(0, 7), avg = L.length ? L.reduce((a, d) => a + (d.inc || 0), 0) / L.length : 0; return Math.max(1000, Math.round(Math.max(15000 * G.stars, avg) * share / 1000) * 1000);

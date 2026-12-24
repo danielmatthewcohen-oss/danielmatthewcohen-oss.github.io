@@ -8,7 +8,7 @@
   const byId = id => LIST.find(v => v.id === id);
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   const MB = b => Math.max(1, Math.round(b / 1048576)) + ' MB';
-  const file = (v, ext) => `videos/${v.id}.${ext}?v=${v.v}`;
+  const file = (v, ext) => `videos/${v.id}.${ext}?v=${ext === 'jpg' ? v.p : v.v}`; // the picture has a version of its own
   const pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
   const topicName = (C, t) => (t ? C.TOPICS[t].name : 'Writing answers');
   const recOf = (C, v) => (C.P().videos || {})[v.id] || {};
@@ -62,9 +62,9 @@
       },
       stop() { queue = queue.slice(0, 1); batch = 1; tell(); },
       async drop(list) { try { const c = await caches.open(CACHE); for (const r of await c.keys()) if (list.some(v => v.id === idOf(r)[1])) await c.delete(r); } catch (e) { /* nothing saved */ } await look(); },
-      async src(v) { // a saved video as a local address, or null
+      async src(v, newest) { // a saved video as a local address: { u, old }, or null. newest: only if it is the current version
         if (!on) return null;
-        try { const c = await caches.open(CACHE); for (const r of await c.keys()) if (idOf(r)[1] === v.id) return URL.createObjectURL(await (await c.match(r)).blob()); } catch (e) { /* fall back to the internet */ }
+        try { const c = await caches.open(CACHE), ks = (await c.keys()).filter(r => idOf(r)[1] === v.id), r = ks.find(r => idOf(r)[2] === v.v) || (newest ? null : ks[0]); if (r) return { u: URL.createObjectURL(await (await c.match(r)).blob()), old: idOf(r)[2] !== v.v }; } catch (e) { /* fall back to the internet */ }
         return null;
       },
     };
@@ -153,10 +153,11 @@
       else if (s.err) html = `<b>${s.err}</b> ${got.length} of ${LIST.length} are saved.`;
       else if (sure) html = `<b>Remove the saved videos?</b> You can save them again when you have internet.`;
       else if (full) html = `<b>All ${LIST.length} videos are on this device ✓</b> They play without internet.`;
+      else if (old.length && old.length === need.length) html = `<b>${pl(old.length, 'saved video')} ${old.length === 1 ? 'has' : 'have'} a newer version</b> Save the new ${old.length === 1 ? 'one' : 'ones'}: ${size(need)}. Until then, the old ${old.length === 1 ? 'copy still plays' : 'copies still play'} without internet.`;
       else html = `<b>Watch without internet</b> ${old.length ? pl(old.length, 'saved video') + (old.length === 1 ? ' has' : ' have') + ' a newer version. ' : got.length ? `${got.length} of ${LIST.length} are saved. ` : ''}Save ${got.length ? 'the rest' : 'all ' + LIST.length + ' videos'} on this device: ${size(need)}. Each browser or Home Screen app keeps its own copy.`;
       if (html !== was) { txt.innerHTML = html; was = html; }
       bar.hidden = !s.now; fill.style.width = (s.now ? 100 * (s.batch - s.left + s.part) / s.batch : 0) + '%';
-      go.hidden = !!s.now || (full && !sure); go.textContent = sure ? 'Remove them' : got.length ? 'Save the rest' : 'Save them all';
+      go.hidden = !!s.now || (full && !sure); go.textContent = sure ? 'Remove them' : old.length && old.length === need.length ? 'Save the new version' + (old.length === 1 ? '' : 's') : got.length ? 'Save the rest' : 'Save them all';
       no.hidden = !(s.now ? s.left > 1 : sure || got.length); no.textContent = s.now ? 'Stop after this one' : sure ? 'Keep them' : 'Remove';
     }
     go.addEventListener('click', async () => { if (sure) { sure = false; await Kept.drop(LIST); } else Kept.save(LIST.filter(v => !Kept.fresh(v))); show(); changed(); });
@@ -247,7 +248,7 @@
     wrap.querySelectorAll('[data-rate]').forEach(b => b.addEventListener('click', () => { pref.set('rate', b.dataset.rate); setRate(Number(b.dataset.rate)); }));
     segs.forEach((s, k) => s.addEventListener('click', e => { const b = s.getBoundingClientRect(), a = v.chapters[k][0], z = (v.chapters[k + 1] || [v.secs])[0]; jump(a + (z - a) * (e.clientX - b.left) / b.width); }));
     function inFull() { return document.fullscreenElement === vid || document.webkitFullscreenElement === vid || vid.webkitDisplayingFullscreen || document.pictureInPictureElement === vid; } // only the picture shows there: no buttons, no strip
-    const full = () => { const d = document; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d); const f = box.requestFullscreen || box.webkitRequestFullscreen; if (f) { const p = f.call(box); if (p && p.catch) p.catch(() => say('Full screen is not allowed here. Use the button on the video.')); } else if (vid.webkitEnterFullscreen) { start(); vid.webkitEnterFullscreen(); } };
+    const full = () => { const d = document; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d); const f = box.requestFullscreen || box.webkitRequestFullscreen; if (f) { const p = f.call(box); if (p && p.catch) p.catch(() => { const t = 'Full screen is not allowed here. Use the button on the video.'; say(t); setTimeout(() => { if (msg.textContent === t) say(''); }, 8000); }); } else if (vid.webkitEnterFullscreen) { start(); vid.webkitEnterFullscreen(); } };
     $('[data-full]').addEventListener('click', full);
 
     /* the question: the video stops, you answer, then it explains */
@@ -279,11 +280,12 @@
       const a = todo[0]; endEl.innerHTML = `<p class="h">${rec().quiz === 1 ? 'Done, and you got the question right.' : 'Done.'} ${v.kind === 'tour' ? 'What next?' : 'Now try it without the video.'}</p><div class="row">${a ? `<a class="btn" href="${a[0]}">${v.practice ? 'Practice the question' : esc(a[1])}</a>` : ''}${upNext ? `<a class="btn ghost" href="#video-${upNext.id}">Next: ${esc(upNext.title)}</a>` : ''}<button type="button" class="btn ghost">Watch again</button></div>`; endEl.hidden = false;
       endEl.querySelector('button').addEventListener('click', () => jump(0));
     });
-    let back = null, broken = false, whole = false; // back: carry on from here once another copy of the video has loaded
+    const OLD = 'This saved copy is from before an update, so its captions and chapters can be a few seconds off. Save it again when you have internet.';
+    let back = null, broken = false, whole = false, stale = false; // back: carry on from here once another copy of the video has loaded. stale: an older copy is playing
     vid.addEventListener('loadedmetadata', () => { if (!blob && vid.seekable.length && vid.seekable.end(vid.seekable.length - 1) < 1) fetchAll(); setRate(rate()); if (back) { vid.currentTime = back.t; if (back.go) start(); back = null; } else if (resume && !began) vid.currentTime = resume; });
-    const useSaved = async () => { // switch to the copy on this device, if there is one
-      if (blob || broken) return false; const u = await Kept.src(v); if (!u) return false; if (gone || blob) { URL.revokeObjectURL(u); return true; }
-      if (began) back = { t: last, go: true }; blob = u; vid.src = u; return true;
+    const useSaved = async newest => { // switch to the copy on this device, if there is one
+      const keepIt = () => blob && !(stale && newest); if (keepIt() || broken) return false; const s = await Kept.src(v, newest); if (!s) return false; if (gone || keepIt()) { URL.revokeObjectURL(s.u); return true; }
+      if (began) back = { t: last, go: true }; if (blob) URL.revokeObjectURL(blob); blob = s.u; stale = s.old; vid.src = s.u; if (stale) say(OLD); else if (msg.textContent === OLD) say(''); return true;
     };
     const fetchAll = async () => { // some hosts can't send a video in pieces: then it can't skip about, and an iPad may not play it at all, so get all of it first
       if (blob || broken || whole) return false; whole = true;
@@ -296,12 +298,14 @@
       if (navigator.onLine !== false && await fetchAll() || gone) return;
       say(navigator.onLine === false ? 'This video is not saved on this device. Connect to the internet to watch it, or read the words beside it.' : 'The video could not be loaded. Check your connection, then open this page again.'); play.hidden = true; read(true);
     });
-    Kept.src(v).then(u => { if (gone) { if (u) URL.revokeObjectURL(u); return; } blob = u; vid.src = u || file(v, 'mp4'); });
+    Kept.src(v, navigator.onLine !== false).then(s => { // with internet, an older saved copy waits: the captions and chapters belong to the new one
+      if (gone) { if (s) URL.revokeObjectURL(s.u); return; } if (s) { blob = s.u; stale = s.old; if (stale) say(OLD); } vid.src = s ? s.u : file(v, 'mp4');
+    });
 
     /* keep this one on the device */
     const kb = $('[data-keep]'); if (kb) {
-      const show = () => { const s = Kept.state, mine = s.now === v; kb.textContent = mine ? `Saving ${Math.round(100 * s.part)}%` : Kept.has(v) ? 'On this device ✓' : `Save for offline (${MB(v.bytes)})`; kb.setAttribute('aria-pressed', String(Kept.has(v))); kb.disabled = !!s.now; if (s.err && !s.now) say(s.err); if (!began && !blob && Kept.has(v)) useSaved(); };
-      kb.addEventListener('click', async () => { if (Kept.has(v)) { await Kept.drop([v]); say('Removed from this device. It still plays with internet.'); } else Kept.save([v]); show(); });
+      const show = () => { const s = Kept.state, mine = s.now === v, good = Kept.fresh(v); kb.textContent = mine ? `Saving ${Math.round(100 * s.part)}%` : good ? 'On this device ✓' : `${Kept.has(v) ? 'Save the new version' : 'Save for offline'} (${MB(v.bytes)})`; kb.setAttribute('aria-pressed', String(good)); kb.disabled = !!s.now; if (s.err && !s.now) say(s.err); if (!began && (!blob || stale) && good) useSaved(true); };
+      kb.addEventListener('click', async () => { if (Kept.fresh(v)) { await Kept.drop([v]); say('Removed from this device. It still plays with internet.'); } else Kept.save([v]); show(); });
       onLeave(Kept.watch(show)); show();
     }
 

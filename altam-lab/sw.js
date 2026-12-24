@@ -37,7 +37,7 @@ async function saveAll() {
   // the videos' pictures, listed in js/videos-data.js; their address changes when the picture does
   try {
     const data = await (await cache.match(new URL('js/videos-data.js', BASE).href)).text();
-    const pics = Array.from(data.matchAll(/"id":"([\w-]+)"[^\n]*?"v":"(\w+)"/g), m => new URL(`videos/${m[1]}.jpg?v=${m[2]}`, BASE).href);
+    const pics = Array.from(data.matchAll(/"id":"([\w-]+)"[^\n]*?"p":"(\w+)"/g), m => new URL(`videos/${m[1]}.jpg?v=${m[2]}`, BASE).href);
     await Promise.all(pics.map(u => keep(u).catch(() => { missing++; })));
     for (const r of await cache.keys()) if (r.url.startsWith(BASE + 'videos/') && !pics.includes(r.url)) await cache.delete(r);
   } catch (e) { /* no video list */ }

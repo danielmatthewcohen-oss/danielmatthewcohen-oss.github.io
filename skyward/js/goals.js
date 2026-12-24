@@ -69,7 +69,7 @@ function newJob() {
 }
 const jobText = g => JOBS[g.k].text(g.n), jobShare = g => { const v = JOBS[g.k].now(), a = Math.min(g.from, g.n - 1); return clamp((v - a) / (g.n - a), 0, 1); };
 function checkJob(h) {
-  const g = G.goal; if (!g) { if (h >= 7 && h <= 20 && (today() > 0 || h > 12 || G.began)) { const q = newJob(); news(JOBS[q.k].icon, 'A new goal', `${jobText(q)} by the end of day ${q.end + 1}, for ${fmt(q.pay)}`, { goal: 1 }); } return; }
+  const g = G.goal; if (!g) { if (today() > 0 || h > 12 || G.began) { const q = newJob(); news(JOBS[q.k].icon, 'A new goal', `${jobText(q)} by the end of day ${q.end + 1}, for ${fmt(q.pay)}`, { goal: 1 }); } return; }
   if (g.k === 'crowd') g.c = Math.max(g.c, G.visN);
   if (JOBS[g.k].now() >= g.n) { G.goal = null; G.jobs++; G.streak++; earn(g.pay); G.fame = Math.min(100, G.fame + 1.5); lastJob = g.k; news('check', 'Goal met', `${jobTextOf(g)}. ${fmt(g.pay)} in the bank${G.streak > 1 ? `, and ${G.streak} in a row` : ''}`, { good: 1 }); HOOK.event({ k: 'goal' }); }
   else if (today() > g.end) { G.goal = null; G.streak = 0; lastJob = g.k; toast(`Out of time: ${jobTextOf(g)}. A new goal is on its way`, '', { k: 'clock', q: 1 }); }

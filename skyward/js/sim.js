@@ -886,7 +886,7 @@ function planFill(type, fA, xA, fB, xB) {
     if (!r.ok && (r.why === 'Needs floor below' || r.why === 'Dig from the top down')) { // maybe held up by an earlier room in this drag
       let good = true, slabs = 0;
       for (let k = 0; k < w; k++) { const v = cell(f, x + k), below = f > 0 ? f - 1 : f + 1;
-        if (v === -1) continue; if (v !== 0) { good = false; break; }
+        if (v !== 0) { if (roomFits(v, f, x + k)) continue; good = false; break; } // a bare floor, or an elevator that will pass in front
         if (!supported(f, x + k) && !planned.has(below * 1000 + x + k)) { good = false; break; } slabs++; }
       if (good) r = { ok: true, cost: c = T.cost + slabs * SLAB_COST };
     }
@@ -1397,7 +1397,7 @@ function autopilot(h) {
 }
 function grow() { // one more floor, where the plan wants it
   if (!nextKind() && !wanted().length) { apNote = apNote || { k: 'empty' }; return spare() > 1500000 && renew(quiet ? Infinity : spare() * .25); } // most of what we have should be taken first
-  if (fillCore()) return true; if (rooted()) { const r = digTurn(); if (r !== undefined) return r; }
+  if (fillCore() && spare() < 2e6) return true; if (rooted()) { const r = digTurn(); if (r !== undefined) return r; }
   const p = plan(), M = BLOCKS[0], spot = openFloor(M), top = spot ? spot.f - 1 : towerTop(), full = h2full(); let more = !!spot;
   if ((top >= p.side || full) && !climbing()) for (const B of blocks().slice(1)) {
     const k = B === BLOCKS[1] ? p.west : p.east, lim = full || B.drop ? blockLimit(B) : Math.floor(top * k); if (lim < 1) continue;

@@ -164,9 +164,10 @@ const CATS = [
   { id: 'office', name: 'Offices', icon: 'office', tools: ['startup', 'office', 'exec', 'hq'] },
   { id: 'condo', name: 'Homes', icon: 'home', tools: ['studio', 'condo', 'loft', 'family', 'penthouse'] },
   { id: 'hotel', name: 'Hotel', icon: 'hotel', tools: ['hotel', 'twin', 'suite'] },
-  { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'foodhall', 'shop'] },
-  { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'spa', 'aquarium', 'garden', 'observatory', 'forum', 'arena'] },
-  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'dock', 'clinic', 'school', 'parking', 'recycle', 'metro', 'data', 'power'] }, null,
+  { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'shop'] },
+  { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'aquarium', 'garden', 'observatory', 'forum', 'arena'] },
+  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'clinic', 'school'] },
+  { id: 'below', name: 'Underground', icon: 'dig', tools: ['parking', 'foodhall', 'jazz', 'pods', 'lab', 'farm', 'dock', 'recycle', 'spa', 'rink', 'metro', 'power', 'cavern'] }, null,
   { id: 'demolish', name: 'Remove', icon: 'del' },
 ];
 const EXTRA = {
@@ -180,7 +181,7 @@ const EXTRA = {
 const toolInfo = t => EXTRA[t] || TYPES[t];
 const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' || t === 'escal' ? flightCost(t) : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
 const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' || t === 'escal' ? fmt(flightCost(t)) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
-const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#6497f7', condo: '#fbab66', hotel: '#ef86d3', food: '#f5625c', fun: '#f8db38', staff: '#bac7d0', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
+const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#6497f7', condo: '#fbab66', hotel: '#ef86d3', food: '#f5625c', fun: '#f8db38', staff: '#bac7d0', below: '#d3a578', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
 let tool = 'look', openCat = 'look', reading = ''; const lastTool = {}; // reading: a locked card someone wants to know more about
 const BUILDING = () => tool !== 'look';
 

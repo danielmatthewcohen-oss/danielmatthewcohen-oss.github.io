@@ -24,7 +24,7 @@ function reachFix(o) { // the shortest way to connect a floor nobody can get to
   let best = null, far = 99; if (!doorLobbies().length) return { label: 'Build a lobby', do: 'tool', type: 'lobby' };
   for (const s of shafts()) {
     if (s.type !== 'elev' || (o.f <= s.top && o.f >= s.bot)) continue; const up = o.f > s.top, n = up ? o.f - s.top : s.bot - o.f; if (n >= far || s.top - s.bot + 1 + n > spanOf(s.type) || o.f > G.top || route(0, s.bot) === null) continue;
-    let ok = true; for (let k = 1; ok && k <= n; k++) for (let i = 0; i < 3; i++) { const f = up ? s.top + k : s.bot - k; if (!freeForShaft(cell(f, s.x + i)) || (!cell(f, s.x + i) && !supported(f, s.x + i) && k === 1)) { ok = false; break; } }
+    let ok = true; for (let k = 1; ok && k <= n; k++) for (let i = 0; i < 3; i++) { const f = up ? s.top + k : s.bot - k; if (!takesShaft(cell(f, s.x + i)) || (!cell(f, s.x + i) && !supported(f, s.x + i) && k === 1)) { ok = false; break; } }
     if (ok) { far = n; best = s; }
   }
   if (best) return { label: `Extend the elevator to ${flName(o.f)}`, cost: SHAFTS.elev.perFloor * far, do: 'reach', id: best.id, f: o.f };
@@ -133,7 +133,7 @@ function roomFacts(t) { // { line, people 0..5, payback in days or 0 }
   if (c === 'hotel') { const L = objsOf(t), full = L.length > 5 ? clamp(L.filter(o => o.occ).length / L.length, .3, .95) : .6, night = p * full - (T.upkeep || 0), d = T.cost / Math.max(1, night); return { line: `${calls1(T.cap, 'guest')}, ${wide}. ${fmt(p)} a night, pays for itself in about ${roughDays(d)}`, people, payback: Math.round(d) }; }
   if (t === 'parking') return { line: `${wide}. ${fmt(p)} for every car`, people: 0, payback: 0 };
   if (T.price && t !== 'arena' && t !== 'forum') { const n = guestsPerDay(t), day = n * p - (T.upkeep || 0), d = T.cost / Math.max(1, day), many = count(t) > 0; return { line: day <= 0 ? `${wide}. About ${calls1(n, 'guest')} a day, which would not cover the upkeep yet` : `${wide}. ${many ? 'Yours see' : 'Expect'} about ${calls1(n, 'guest')} a day at ${fmt(p)}${d > 200 ? ', too few to pay for itself soon' : `, so it pays for itself in ${roughDays(d)}`}`, people: 0, payback: day > 0 ? Math.round(d) : 0 }; }
-  if (t === 'data') return { line: `${wide}. ${fmt(hostPay(-3))} a week on B3, more the deeper you go`, people: 0, payback: Math.round(T.cost / hostPay(-3) * 7) };
+  if (t === 'farm') { const n = eateries(), left = Math.max(0, n - objsOf('farm').length * 8), sold = objsOf('cafe').concat(objsOf('restaurant'), objsOf('foodhall')).reduce((a, o) => a + (o.last || 0) * priceOf(o), 0), day = Math.round(sold * .2 * Math.min(1, 8 / Math.max(1, n)) - T.upkeep); return { line: `${wide}. ${!n ? 'You have no place to eat yet' : !left ? 'Your farms already feed every place to eat' : day > 0 ? `Would bring in about ${fmt(day)} a day more right now` : `Helps ${calls1(Math.min(8, left), 'place')} to eat`}`, people: 0, payback: left && day > 0 ? Math.round(T.cost / day) : 0 }; }
   if (t === 'power') { const up = fullUpkeep(), n = Math.round(Math.min(8000, Math.max(0, up / 2 - saved(up)))); return { line: `${wide}. ${n ? `Would save you ${fmt(n)} a day right now` : 'Your upkeep is already cut in half'}`, people: 0, payback: n ? Math.round(T.cost / n) : 0 }; }
   if (t === 'recycle') return { line: `${wide}. Handles 1,800 people a day. You have ${reach().toLocaleString()} and room for ${trashRoom().toLocaleString()}`, people: 0, payback: 0 };
   return { line: `${wide}.${T.upkeep ? ` Costs ${fmt(T.upkeep)} a day to run` : ''}`, people: 0, payback: 0 };
@@ -146,7 +146,7 @@ function spotsFor(t) { // every stretch of floor where this room would fit: { f,
   const lo = T.maxF ? MINF : Math.max(T.minF || (['office', 'condo', 'hotel'].includes(catOf(t)) ? 1 : MINF), t === 'garden' ? 50 : MINF), hi = Math.min(T.maxF || G.top, G.top, towerTop() + 1);
   for (let f = lo; f <= hi; f++) {
     let a = null, floor = 0; const end = b => { if (a !== null && b - a >= T.w) out.push({ f, x: a, w: b - a, need: T.w, in: floor }); a = null; floor = 0; };
-    for (let x = G.lotL; x < G.lotR; x++) { const c = cell(f, x); if (c === -1 || (c === 0 && supported(f, x))) { if (a === null) a = x; if (c === -1) floor++; } else end(x); } end(G.lotR);
+    for (let x = G.lotL; x < G.lotR; x++) { const c = cell(f, x); if (c === -1 || (c === 0 && supported(f, x)) || (c > 0 && roomFits(c, f, x))) { if (a === null) a = x; if (c === -1) floor++; } else end(x); } end(G.lotR);
   }
   return out;
 }

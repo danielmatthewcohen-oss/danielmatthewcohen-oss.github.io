@@ -27,7 +27,7 @@ function firstMoment(o) {
 
 // ---------- a new star ----------
 function starMoment(n) {
-  if (n >= 5) return; const un = [...Object.keys(TYPES).filter(t => TYPES[t].star === n && t !== 'lobby'), ...Object.keys(SHAFTS).filter(t => SHAFTS[t].star === n), ...(n === 2 ? ['escal'] : [])], BEST = { 2: ['hotel', 'restaurant', 'loft'], 3: ['cinema', 'exec', 'club'], 4: ['garden', 'hq', 'aquarium'] }[n] || []; un.sort((a, b) => (BEST.includes(b) ? 1 : 0) - (BEST.includes(a) ? 1 : 0));
+  if (n >= 5) return; const un = [...Object.keys(TYPES).filter(t => TYPES[t].star === n && t !== 'lobby'), ...Object.keys(SHAFTS).filter(t => SHAFTS[t].star === n), ...(n === 2 ? ['escal'] : [])], BEST = { 2: ['hotel', 'restaurant', 'jazz'], 3: ['cinema', 'rink', 'club'], 4: ['garden', 'cavern', 'aquarium'] }[n] || []; un.sort((a, b) => (BEST.includes(b) ? 1 : 0) - (BEST.includes(a) ? 1 : 0));
   if (!BUILDING() && !gesture && !calm() && !(typeof desk !== 'undefined' && desk)) { const v = homeView(); follow = null; flyTo(v.x, v.y, v.z, 1700); }
   const stars = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'lit' : ''}" style="animation-delay:${i * .13}s">${icon('star')}</i>`).join('');
   moment(`<div class="stars">${stars}</div><h3>${NUM[n][0].toUpperCase() + NUM[n].slice(1)} stars</h3><p>${esc(G.name || 'Skyward')} is moving up in the world. ${un.length} new things to build:</p><div class="pics">${un.map(t => `<button data-tool="${t}"><span class="pic" data-pic="${t}"></span>${esc(toolInfo(t).name)}</button>`).join('')}</div>${un.length > 3 ? `<button class="more" data-mo="all">Show all ${un.length}</button>` : ''}`, G.auto ? 14 : 22, 'low');
@@ -53,7 +53,7 @@ const STORY = { family: 'family', birth: 'family', school: 'info', cup: 'ball', 
 const storyIcon = k => icon(ICON[STORY[k]] ? STORY[k] : ICON[k] ? k : 'bell');
 function stories(since) { // the biggest news since then, newest first
   const i = since ? G.log.indexOf(since) : 0, L = (i < 0 ? G.log : G.log.slice(0, since ? i : 12)).filter(e => !/^Autopilot:/.test(e.text)), big = L.filter(e => e.big), out = [], seen = {};
-  for (const e of [...big, ...(big.length >= 4 ? [] : L.filter(e => !e.big && !/rent collected|Data centers|^A new goal/.test(e.text)))]) { const like = e.big ? e.text : e.k || e.text.replace(/^.*? on \S+ /, '').replace(/[\d$.,]+/g, '#'), had = seen[like]; if (had) { had.more++; continue; } out.push(seen[like] = { ...e, more: 0 }); } // the same news twice is one line
+  for (const e of [...big, ...(big.length >= 4 ? [] : L.filter(e => !e.big && !/rent collected|^A new goal/.test(e.text)))]) { const like = e.big ? e.text : e.k || e.text.replace(/^.*? on \S+ /, '').replace(/[\d$.,]+/g, '#'), had = seen[like]; if (had) { had.more++; continue; } out.push(seen[like] = { ...e, more: 0 }); } // the same news twice is one line
   return out.slice(0, 5);
 }
 const tale = e => esc(e.text) + (e.more ? ` <small>And ${e.more} more like it.</small>` : '');

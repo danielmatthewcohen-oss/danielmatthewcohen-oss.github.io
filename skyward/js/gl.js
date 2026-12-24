@@ -31,15 +31,15 @@ const TINTS = {
   family: [[0xd08a5a, 0xf1e8d8], [0x5f8f9c, 0xeaf0ec], [0x86a062, 0xf3ecdc], [0xb0749a, 0xf1e6ea]],
 };
 // one signature colour for each kind of room, the same in the tower, the menus and the floor map (checked for colour blindness)
-const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, arena: 0xf8db38, forum: 0xf8db38, school: 0xaab9c3, dock: 0xaab9c3, data: 0xaab9c3, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
+const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, arena: 0xf8db38, forum: 0xf8db38, school: 0xaab9c3, dock: 0xaab9c3, farm: 0xaab9c3, jazz: 0xf8db38, rink: 0xf8db38, cavern: 0xf8db38, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
 const kindOf = t => KIND[catOf(t)] || 0x8a94a2, kindCss = t => '#' + kindOf(t).toString(16).padStart(6, '0');
 const blendHex = (a, b, k) => [16, 8, 0].reduce((q, i) => q | Math.round(mix(a >> i & 255, b >> i & 255, k)) << i, 0);
 TINTS.twin = TINTS.hotel; TINTS.cafe = TINTS.studio;
 TINTS.restaurant = [[0x7c2f2f, 0x5b3a33], [0x2f4a4a, 0x2f4644], [0x4a3a5e, 0x43384f], [0x6a4a2a, 0x57452f]];
 TINTS.arcade = [[0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff], [0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff]]; TINTS.bowling = TINTS.arcade;
 TINTS.ballroom = [[0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee], [0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee]];
-const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, data: .05, power: .8, family: .9, school: .3, arena: .15, forum: .6 };
-const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'data', 'power', 'arena', 'forum']), HAS_WIN = t => !NO_WIN.has(t);
+const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, farm: .1, lab: .05, pods: .8, jazz: .95, rink: .05, cavern: .2, power: .8, family: .9, school: .3, arena: .15, forum: .6 };
+const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'farm', 'lab', 'pods', 'jazz', 'rink', 'cavern', 'power', 'arena', 'forum']), HAS_WIN = t => !NO_WIN.has(t);
 const lampColor = w => mix3([1, .95, .88], [1, .80, .56], w);
 
 const View = (() => {
@@ -285,7 +285,8 @@ const View = (() => {
   function queueSpot(s, i) { const r = i % 2, c = Math.floor(i / 2); return { x: s.x - .35 - c * .62 - r * .26, z: r ? -.86 : -.34, ry: 1.15 + .3 * hash(i + s.id) }; }
   const asleepHour = () => env.hour > 22.5 || env.hour < 6.6;
   const seatList = (o, m) => (isCat(o, 'condo') || isCat(o, 'hotel')) && asleepHour() && m.beds.length ? m.beds.concat(m.seats) : m.seats;
-  const riderSpot = (s, i) => ({ x: s.x + .72 + (i % 5) * .39, z: -1.62 - Math.floor(i / 5) * .55 });
+  const lifted = () => cam.z < Q.card ? 1.1 : 0; // far out, rooms are flat pictures at the front: the elevator has to be in front of those
+  const riderSpot = (s, i) => inFront(s) ? { x: s.x + .72 + (i % 5) * .39, z: -.34 - Math.floor(i / 5) * .28 + lifted() } : { x: s.x + .72 + (i % 5) * .39, z: -1.62 - Math.floor(i / 5) * .55 };
   function personPos(p, frac = 1) { // feet position of anyone who can be seen
     if (p.dead) return null;
     const k = look(p), s = G.objs[p.sid];
@@ -322,7 +323,7 @@ const View = (() => {
     if (o.type === 'club') return openAt('club', h) ? .6 : .04;
     if (o.type === 'ballroom') return n > 4 ? 1 : h > 10 && h < 23 ? .55 : .06;
     if (o.type === 'restaurant') return h > 11 && h < 23.5 ? .9 : .07;
-    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa' || o.type === 'arena' || o.type === 'forum') return openAt(o.type, h) || n ? 1 : .08;
+    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa' || o.type === 'jazz' || o.type === 'rink' || o.type === 'cavern' || o.type === 'arena' || o.type === 'forum') return openAt(o.type, h) || n ? 1 : .08;
     if (o.type === 'school') return h > 7 && h < 17.5 ? 1 : .08;
     if (o.type === 'clinic') return h > 7 && h < 21 ? 1 : .3;
     if (o.type === 'cafe') return h > 6.5 && h < 22 ? 1 : .1;
@@ -383,17 +384,22 @@ const View = (() => {
     }
     const lit = k => inDark() ? k * .07 : k;
     for (const o of flights()) if (o.x < x1 && o.x + 3 > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) prop(o.type, { mode: 1, win: 1, cast: true }).add(o.x, o.f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), highlight === o.id ? rgba(0xffffff, .16) : 0);
-    const door = prop('door', { mode: 1, warm: .4, cast: true }), pass = prop('pass', { mode: 1, warm: .4 }), back = prop('shaftBack', { mode: 1, warm: .2 }), car = prop('car', { mode: 1, warm: .7, cast: true }), rope = prop('metal', { mode: 0 }, 'd'), dot = prop('dot', {});
+    const door = prop('door', { mode: 1, warm: .4, cast: true }), pass = prop('pass', { mode: 1, warm: .4 }), back = prop('shaftBack', { mode: 1, warm: .2 }), car = prop('car', { mode: 1, warm: .7, cast: true }), rope = prop('metal', { mode: 0 }, 'd'), dot = prop('dot', {}), rail = prop('rail', { mode: 1, warm: .4 });
     for (const s of shafts()) {
       if (s.x > x1 || s.x + 3 < x0 || s.bot * 3 > y1 || (s.top + 1) * 3 < y0) continue;
-      const at = new Set(), hl = highlight === s.id ? rgba(0xffffff, .16) : 0, ex = s.type === 'express';
-      back.add(s.x, s.bot * 3, -5.2, 0, 3, (s.top - s.bot + 1) * 3 - .3, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), hl);
+      const at = new Set(), hl = highlight === s.id ? rgba(0xffffff, .16) : 0, ex = s.type === 'express', front = inFront(s), lz = front ? lifted() : 0;
+      if (!front) back.add(s.x, s.bot * 3, -5.2, 0, 3, (s.top - s.bot + 1) * 3 - .3, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), hl);
       for (const c of s.cars) {
         const y = mix(c.prev != null ? c.prev : c.pos, c.pos, frac) * 3; at.add(c.pos); if (y > y1 || y + 3 < y0) continue;
-        car.add(s.x, y + .02, 0, 0, 1, 1, 1, .4, rgba(0xffffff, lit(1)), rgba(0xffffff, 0)); rope.add(s.x + 1.47, y + 2.6, -2.3, 0, .05, Math.max(.1, (s.top + 1) * 3 - .4 - y - 2.6), .05, .3, rgba(0x4a4f55, 0));
+        car.add(s.x, y + .02, front ? .6 + lz : 0, 0, 1, 1, front ? .5 : 1, .4, rgba(0xffffff, lit(1)), rgba(0xffffff, 0)); rope.add(s.x + 1.47, y + 2.6, front ? -.55 + lz : -2.3, 0, .05, Math.max(.1, (s.top + 1) * 3 - .4 - y - 2.6), .05, .3, rgba(0x4a4f55, 0));
         for (let i = 0; i < Math.min(c.pass.length, 15); i++) { const k = look(c.pass[i]), a = riderSpot(s, i); person(k, a.x, y + .06, a.z, .2 - k.seed * .4, i % 4 === 1 ? 5 : 0, 0, 1, 1, z > 20); }
       }
       for (let f = Math.max(s.bot, Math.floor(y0 / 3)); f <= Math.min(s.top, Math.ceil(y1 / 3)); f++) {
+        if (front) {
+          const stop = serves(s, f); rail.add(s.x, f * 3, lz, 0, 1, 1, 1, .3, rgba(!stop ? 0x2a2f38 : at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, lit(.8)), rgba(0xffffff, 0), hl);
+          for (let i = 0; i < 3; i++) if (!isRoom(cell(f, s.x + i))) { let n = 1; while (i + n < 3 && !isRoom(cell(f, s.x + i + n))) n++; pass.add(s.x + i, f * 3, 0, 0, n / 3, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl); i += n; }
+          continue;
+        }
         if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, lit(.8)), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl);
       }
       for (const k in s.q) {

@@ -25,7 +25,7 @@ const HOW = [
   ['heat', 'Keep people happy', 'After three bad days in a row, tenants move out. Tap a room to see what bothers them and what would help. The heart button colors every room.'],
   ['ticket', 'Bring in the city', 'Places to go make the tower famous, and fame brings crowds. Variety counts most. Change the shows before they get old.'],
   ['shield', 'Hire staff', 'Cleaners, guards, a clinic and recycling keep a big tower running.'],
-  ['dig', 'Go underground', 'Ten levels are waiting. Loud places do well down there, and servers earn more the deeper they sit.'],
+  ['dig', 'Go underground', 'Fifteen levels are waiting: labs, capsule hotels, a jazz cellar, an ice rink, and a crystal cavern at the bottom. Loud places draw more guests down there.'],
   ['star', 'Aim for something', 'Stars unlock new rooms. After five stars come titles, permits for up to 150 floors, and the lots next door.'],
   ['vote', 'Join the city', 'A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.'],
   ['cheers', 'Expect surprises', 'Offers, storms and fires come by now and then. Choose how often in the menu, or turn them off.'],
@@ -74,6 +74,7 @@ function cleanSave(d) { // a file can hold anything, so check it before letting 
   if (!d || d.v !== 1 || !Array.isArray(d.objs) || !Array.isArray(d.slabs) || d.objs.length > 9000 || !Number.isFinite(d.money) || !isInt(d.tick, 0, 1e9) || !isInt(d.stars, 1, 5)) return null;
   const used = new Set(); let max = 0;
   for (const o of d.objs) {
+    if (o && o.type === 'data') { o.type = 'lab'; o.occ = false; }
     if (!o || !isInt(o.id, 1, 1e7) || used.has(o.id) || !isInt(o.x, X0, X1 - 1) || !isInt(o.w, 1, X1 - X0) || o.x + o.w > X1) return null; used.add(o.id); max = Math.max(max, o.id);
     if (Object.hasOwn(SHAFTS, o.type)) { if (!isInt(o.bot, MINF, MAXF) || !isInt(o.top, o.bot, MAXF)) return null; o.w = 3; o.cars = clamp(Math.floor(num0(o.cars)) || 1, 1, 8); o.fast = o.fast ? 1 : 0; o.rest = clamp(Math.round(num0(o.rest)), -1, 1); o.skip = Array.isArray(o.skip) ? [...new Set(o.skip.filter(f => isInt(f, o.bot, o.top)))] : []; if (o.top - o.bot + 1 - o.skip.length < 2) o.skip = []; continue; }
     if (!(Object.hasOwn(TYPES, o.type) || o.type === 'stairs' || o.type === 'escal') || !isInt(o.f, MINF, MAXF)) return null;

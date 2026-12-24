@@ -17,6 +17,9 @@ const VENUE = {
   garden:      { on: [10, 21], stay: [270, 540], fame: 8, max: 29 },
   foodhall:    { on: [8, 21], stay: [120, 260], fame: 5, max: 105 },
   spa:         { on: [7, 22], stay: [300, 560], fame: 8, max: 31 },
+  jazz:        { on: [18, 25], stay: [280, 520], fame: 6, max: 34 },
+  rink:        { on: [10, 22], stay: [240, 420], fame: 9, max: 56 },
+  cavern:      { on: [9, 20], stay: [260, 460], fame: 18, max: 48 },
   arena:       { on: [10, 22], stay: [700, 900], fame: 14 },
   forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
@@ -96,6 +99,9 @@ function guests(u, h, we) { // people turning up in this hour, before crowds and
     case 'garden': return h >= 10 && h <= 19 ? 8 : 0;
     case 'foodhall': return (h === 12 || h === 13 ? 20 : h >= 17 && h <= 19 ? 14 : h >= 8 && h <= 20 ? 5 : 0) * (running('metro') ? 1.8 : 1);
     case 'spa': return h >= 7 && h <= 20 ? 8 : 0;
+    case 'jazz': return h >= 18 && h <= 23 ? 9 : 0;
+    case 'rink': return h >= 10 && h <= 20 ? (h >= 15 ? 13 : 8) : 0;
+    case 'cavern': return h >= 9 && h <= 18 ? 15 : 0;
     case 'arena': case 'forum': return HOOK.tonight(u, h);
   }
   return 0;
@@ -112,7 +118,10 @@ function stocked() { // what loading docks add to every sale
 function stockNow() {
   const n = objsOf('dock').filter(u => !shut(u)).length; return n ? 1 + .25 * Math.min(1, n * 10 / Math.max(1, venues().length + count('cafe') + count('shop'))) : 1;
 }
-const hostPay = f => TYPES.data.host + 2500 * Math.max(0, TYPES.data.maxF - f);
+const EATS = { cafe: 1, restaurant: 1, foodhall: 1 }; let fedRev = -1, fedWas = 1;
+function fedWell(u) { // what fresh food from below adds where people eat
+  if (!EATS[u.type]) return 1; if (fedRev === rev) return fedWas; fedRev = rev; const n = objsOf('farm').filter(o => !shut(o)).length; return fedWas = n ? 1 + .2 * Math.min(1, n * 8 / Math.max(1, eateries())) : 1;
+}
 function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.type] ? SHAFTS[o.type].upkeep * o.cars.length : (TYPES[o.type] && TYPES[o.type].upkeep) || 0; return up; }
 const saved = up => Math.min(up / 2, 8000 * objsOf('power').filter(u => !shut(u)).length);
 const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up)) * HOOK.tax()); };

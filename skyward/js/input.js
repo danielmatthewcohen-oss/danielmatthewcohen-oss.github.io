@@ -73,7 +73,7 @@ function endPointer(e) {
     const old = g.trail.find(t => e.timeStamp - t[0] < 90); if (old && up && !calm()) { const dt = Math.max(.012, (e.timeStamp - old[0]) / 1000); glide.x = clamp(-(e.clientX - old[1]) / dt, -3600, 3600) / cam.z; glide.y = clamp((e.clientY - old[2]) / dt, -3600, 3600) / cam.z; }
     return;
   }
-  if (up) { const id = !g.long && TYPES[tool] && cell(g.cur.f, g.cur.cx), o = id > 0 && G.objs[id]; if (o && o.type !== 'lobby' && !planAt(g.start, g.cur).ok) { Sound.play('tap'); selectObj(id); } else commitBuild(g.start, g.cur); } View.ghost = null; // a tap on a room shows the room, also with something to build in hand
+  if (up) { const id = !g.long && TYPES[tool] && frontId(g.cur.f, g.cur.cx), o = id > 0 && G.objs[id]; if (o && o.type !== 'lobby' && !planAt(g.start, g.cur).ok) { Sound.play('tap'); selectObj(id); } else commitBuild(g.start, g.cur); } View.ghost = null; // a tap on a room shows the room, also with something to build in hand
   ghostLabel = null;
 }
 cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
@@ -110,7 +110,7 @@ function tapLook(sx, sy, t) {
   const twice = t - lastTap.t < 320 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 34; lastTap = { t: twice ? 0 : t, x: sx, y: sy };
   if (twice) { const w = View.toWorld(sx, sy); if (cam.z < 30) flyTo(w.x, w.y, clamp(cam.z * 2.6, 22, 58), 480); else { const v = homeView(); flyTo(v.x, v.y, v.z); } return; }
   const p = personAt(sx, sy); if (p) { Sound.play('tap'); return selectPerson(p); }
-  const c = toCell(sx, sy), id = cell(c.f, c.cx); if (c.f >= 0 && c.f < 3 && lotsForSale().some(q => Math.abs(c.wx - q.x) < 6)) { Sound.play('tap'); return showReports('goals'); }
+  const c = toCell(sx, sy), top = frontId(c.f, c.cx), back = cell(c.f, c.cx), id = top !== back && isRoom(back) && selected === top ? back : top; if (c.f >= 0 && c.f < 3 && lotsForSale().some(q => Math.abs(c.wx - q.x) < 6)) { Sound.play('tap'); return showReports('goals'); }
   if (id > 0) { Sound.play('tap'); selectObj(id, cam.z < 9); } else closePanel(); // from far away a tap also takes you there
 }
 
@@ -151,7 +151,7 @@ function updateGhost(s, c) {
   else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), r = checkShaft(tool, x, s.f, c.f), h = Math.abs(c.f - s.f) + 1; text = n1(r, ` · ${h} floors`); list = [{ x, f: Math.min(s.f, c.f), w: 3, h, ok: r.ok }]; }
   else if (tool === 'stairs' || tool === 'escal') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), r = checkStairs(c.f, x, tool); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
   else if (tool === 'demolish') {
-    const id = cell(s.f, s.cx), o = id > 0 && s.f === c.f && s.cx === c.cx && G.objs[id]; ok = true;
+    const id = frontId(s.f, s.cx), o = id > 0 && s.f === c.f && s.cx === c.cx && G.objs[id]; ok = true;
     if (o) { const S = SHAFTS[o.type]; list = [{ x: o.x, f: S ? o.bot : o.f, w: o.w, h: S ? o.top - o.bot + 1 : 1, ok: false }]; text = buyOut(o) ? `Buy back for ${fmt(buyOut(o))}` : `Remove ${o.biz ? objName(o) : 'the ' + objName(o).toLowerCase()}`; }
     else { list = [{ x: Math.min(s.cx, c.cx), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: false }]; text = 'Clear empty floor'; }
   }
@@ -164,7 +164,7 @@ function commitBuild(s, c) {
   const before = G.money, T = TYPES[tool]; byHand = true;
   try {
     if (tool === 'demolish') {
-      const id = cell(s.f, s.cx), one = s.f === c.f && s.cx === c.cx; if (id > 0 && one) return askRemove(G.objs[id]); demolishSlabs(s.f, s.cx, c.cx); return;
+      const id = frontId(s.f, s.cx), one = s.f === c.f && s.cx === c.cx; if (id > 0 && one) return askRemove(G.objs[id]); demolishSlabs(s.f, s.cx, c.cx); return;
     }
     recorded(() => {
       if (T && tool !== 'lobby') { const p = planAt(s, c); if (p.ok) placeFill(tool, p); else toast(p.why, 'bad'); }

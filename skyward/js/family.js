@@ -36,7 +36,7 @@ const cleanFam = (F, names) => { // from a file
 const famName = u => !u.fam || !u.fam.m.length ? '' : u.fam.m.length === 1 ? u.names[0] : u.fam.n ? `The ${u.fam.n} family` : 'Flatmates';
 
 // ---------- their days ----------
-const DAY_OUT = ['garden', 'aquarium', 'cinema', 'arcade', 'bowling', 'foodhall', 'restaurant', 'arena', 'theatre', 'shop', 'cafe', 'spa'];
+const DAY_OUT = ['garden', 'aquarium', 'cinema', 'arcade', 'bowling', 'foodhall', 'restaurant', 'arena', 'theatre', 'shop', 'cafe', 'spa', 'rink', 'cavern'];
 function dayOut(u, d, d0, wd) { // one plan for the whole household, so they really do go together
   if (u.trip && u.trip.d === d) return u.trip; const o = u.trip = { d, t: 0 }, F = u.fam; if (wd < 5 || F.m.length < 2 || !F.n || Math.random() > .5) return o;
   const h = rand(10.5, 16), L = DAY_OUT.filter(t => openAt(t, h) && openAt(t, h + 1)).flatMap(t => objsOf(t)).filter(v => !shut(v)); if (!L.length) return o;
@@ -49,7 +49,7 @@ function famPlan(p, u, d0, wd) {
   else if (role === 'child' || role === 'teenager') {
     if (wd < 5 && m.a >= 4) {
       const S = objsOf('school').filter(o => !shut(o)), s = S.length ? S[u.id % S.length] : null; ev.push([H(rand(7.6, 8.2)), s ? s.id : 0], [H(rand(14.8, 15.6)), u.id]);
-      if (m.a >= 7 && Math.random() < .3) { const L = ['arcade', 'garden', 'bowling', 'arena', 'foodhall', 'cafe'].flatMap(t => objsOf(t)).filter(o => !shut(o)); if (L.length) go(H(rand(16, 17.2)), pick(L), randInt(240, 460)); }
+      if (m.a >= 7 && Math.random() < .3) { const L = ['arcade', 'garden', 'bowling', 'rink', 'arena', 'foodhall', 'cafe'].flatMap(t => objsOf(t)).filter(o => !shut(o)); if (L.length) go(H(rand(16, 17.2)), pick(L), randInt(240, 460)); }
     }
   } else if (role === 'grandparent') { if (Math.random() < .5) { const L = ['garden', 'cafe', 'shop', 'foodhall', 'aquarium', 'spa'].flatMap(t => objsOf(t)).filter(o => !shut(o)); if (L.length) go(H(rand(10.1, 12)), pick(L), randInt(200, 480)); } }
   else {

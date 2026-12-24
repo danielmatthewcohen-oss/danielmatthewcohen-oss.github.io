@@ -42,9 +42,11 @@ function touched() { // someone is here again
   if (mark && mark.slot === slot && G.auto && G.tick - mark.tick >= 3 * TPD && !modalOpen() && !momentUp() && !BUILDING()) awayCard(0, 0); mark = standing();
 }
 window.addEventListener('pointerdown', touched, true); window.addEventListener('keydown', touched, true);
+let paidTo = 0; // no hour is ever paid twice
 function backAgain(ms) { // the game was closed, or in the background, for this long
-  if (!started || !G.auto || modalOpen() || quiet || ms < 3e5) return; const run = G.sc && !G.sc.done, days = Math.min(3, ms / 36e5 / 3), L = G.ledger.days.slice(0, 5), usual = L.length ? L.reduce((a, d) => a + d.inc - d.exp, 0) / L.length : 0;
-  const pay = run || ms < 18e5 ? 0 : Math.max(0, Math.round(usual * days * .5 / 1000) * 1000); if (pay) { G.money += pay; G.ledger.inc += pay; save(); updateHud(); } if (pay || G.tick - (mark ? mark.tick : G.tick) >= TPD) awayCard(ms, pay); mark = standing();
+  ms = Math.min(ms, Date.now() - paidTo);
+  if (!started || !G.auto || modalOpen() || quiet || ms < 3e5) return; const run = G.sc && !G.sc.done, days = Math.min(3, ms / 36e5 / 3), L = G.ledger.days.slice(0, 7).map(d => d.inc).sort((a, b) => a - b), usual = L.length ? L[L.length >> 1] - fullUpkeep() : 0; // a middling day before building: autopilot spends the rest on the tower
+  const pay = run || ms < 18e5 ? 0 : Math.max(0, Math.round(usual * days * .4 / 1000) * 1000); if (pay) { paidTo = Date.now(); G.money += pay; G.ledger.inc += pay; save(); updateHud(); } if (pay || G.tick - (mark ? mark.tick : G.tick) >= TPD) awayCard(ms, pay); mark = standing();
 }
 const agoText = ms => ms >= 36e5 * 36 ? plural(Math.round(ms / 864e5), 'day') : ms >= 36e5 ? plural(Math.round(ms / 36e5), 'hour') : plural(Math.round(ms / 6e4), 'minute');
 const STORY = { family: 'family', birth: 'family', school: 'info', cup: 'ball', title: 'trophy', election: 'info', fire: 'flame', rescue: 'shield', cast: 'smile', goal: 'check', movein: 'home' };

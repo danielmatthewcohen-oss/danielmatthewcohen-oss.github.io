@@ -10,7 +10,7 @@ function tourStop() { if (!touring) return; touring = false; tShot = null; View.
 function tourButton() { TB.classList.toggle('on', !!prefs.sit); TB.setAttribute('aria-pressed', !!prefs.sit); }
 TB.onclick = () => { Sound.play('tap'); prefs.sit = !prefs.sit; savePrefs(); tourButton(); if (prefs.sit) { tourStart(); if (!speed) setSpeed(lastSpeed || 1); } else tourStop(); };
 function tourCheck() { // several times a second
-  if (!prefs.sit !== !TB.classList.contains('on')) tourButton(); if (!prefs.sit || touring) { if (touring && (modalOpen() || document.body.classList.contains('shoot'))) tourStop(); return; }
+  if (!prefs.sit !== !TB.classList.contains('on')) tourButton(); if (!prefs.sit || touring) { if (touring && (modalOpen() || momentUp() || BUILDING() || selected || selPerson || ['shoot', 'panel-open'].some(c => document.body.classList.contains(c)))) tourStop(); return; }
   if (modalOpen() || BUILDING() || selected || selPerson || momentUp() || document.body.classList.contains('panel-open') || document.body.classList.contains('shoot') || gesture) { handAt = performance.now(); return; } if (performance.now() - handAt > 15000) tourStart();
 }
 const hands = e => { handAt = performance.now(); if (!touring) return; const on = e.target.closest && e.target.closest('#tour'), S = tShot; if (e.type === 'keydown' && !on && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; tourStop(); e.stopPropagation(); if (e.cancelable && e.type !== 'keydown') e.preventDefault(); if (on && S) { if (S.p && !S.p.dead) selectPerson(S.p); else if (S.o && G.objs[S.o.id]) selectObj(S.o.id); } };

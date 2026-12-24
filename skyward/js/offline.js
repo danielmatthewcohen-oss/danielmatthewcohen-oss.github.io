@@ -1,7 +1,7 @@
 'use strict';
 /* Playing without internet: checks that every part of the game is saved on this device, fetches what is missing,
    and offers to install it as an app. The saving itself is done by /sw.js. */
-const OFF = { s: 'check', left: 0, install: null };
+const OFF = { s: 'check', left: 0, install: null, tries: 0 };
 const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const onPad = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function gameParts() { // everything the game needs, taken from the page itself so the list can't go stale
@@ -21,6 +21,7 @@ async function checkOffline(fix) { // fix: fetch whatever is missing
     if (miss.length && (fix || navigator.onLine)) await Promise.all(miss.map(async u => { try { const r = await fetch(u, { cache: 'reload' }); if (r.ok) { await box.put(u, r); miss[miss.indexOf(u)] = ''; } } catch (e) {} }));
     OFF.left = miss.filter(Boolean).length; setOffline(OFF.left ? 'missing' : 'ready');
   } catch (e) { setOffline(e.message === 'slow' ? 'missing' : 'none'); }
+  if (OFF.s === 'missing' && navigator.onLine && OFF.tries++ < 8) setTimeout(() => checkOffline(), 15000); // keep trying by itself
 }
 function setOffline(s) {
   const first = s === 'ready' && !prefs.offOk; OFF.s = s; if (first) { prefs.offOk = true; savePrefs(); showToast('Saved on this device. You can play without internet now', 'auto'); }

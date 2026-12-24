@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v18';
+const CACHE = 'games-v19';
 const PRECACHE = [
   "./",
   "chess/",
@@ -116,11 +116,36 @@ const PRECACHE = [
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c =>
-    Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))
-  ).then(() => self.skipWaiting()));
-});
+// Every file gets three tries. A file that is really gone (404) is skipped.
+async function keep(cache, u) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(new Request(u, { cache: 'reload' }));
+      if (res.ok) return await cache.put(u, res);
+      if (res.status === 404) return;
+      throw new Error(res.status);
+    } catch (err) {
+      if (i > 1) throw err;
+      await new Promise(r => setTimeout(r, 600 * (i + 1)));
+    }
+  }
+}
+
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const older = (await caches.keys()).some(k => k.startsWith('games-') && k !== CACHE), cache = await caches.open(CACHE);
+  const all = await Promise.allSettled(PRECACHE.map(u => keep(cache, u)));
+  // cut off halfway through an update: the complete older copy stays, and the next visit tries again
+  if (older && all.some(r => r.status === 'rejected')) { await caches.delete(CACHE); throw new Error('update incomplete'); }
+  await self.skipWaiting();
+})()));
+
+// Files are saved without their ?v= number. This finds one, but only if it was saved together with a page that asks for that number.
+async function sameVersion(cache, req, url) {
+  const page = url.search && await cache.match('/' + url.pathname.split('/')[1] + '/index.html');
+  return page && (await page.text()).includes(url.search + '"') ? cache.match(req, { ignoreSearch: true }) : null;
+}
+
+let slowUntil = 0; // connected, but nothing comes through: for a minute, use the saved copy without waiting
 
 // Take over open pages and drop copies saved by older versions.
 self.addEventListener('activate', e => e.waitUntil(
@@ -135,6 +160,7 @@ self.addEventListener('fetch', e => {
   if (!mine && !FONT_HOSTS.includes(url.hostname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    if (Date.now() < slowUntil) { const now = await cache.match(req) || await sameVersion(cache, req, url); if (now) return now; }
     // 'no-cache' asks the server whether each file changed, so a page never mixes old and new scripts
     const net = fetch(req, mine ? { cache: 'no-cache' } : undefined).then(res => {
       if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
@@ -144,6 +170,7 @@ self.addEventListener('fetch', e => {
       // wait up to 5 seconds for the network before falling back to the saved copy
       return await Promise.race([net, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 5000))]);
     } catch (err) {
+      if (err.message === 'slow') slowUntil = Date.now() + 60000;
       const hit = await cache.match(req) || await cache.match(req, { ignoreSearch: true }); // this exact version first
       if (hit) return hit;
       if (req.mode === 'navigate') {

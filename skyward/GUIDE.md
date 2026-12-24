@@ -13,6 +13,7 @@ This is the guide from the game, where it also has pictures and a search box: op
 - [Underground](#g-below)
 - [Elevators](#g-travel)
 - [Floors](#g-floors)
+- [Research](#g-lab)
 - [Ratings](#g-ratings)
 - [Stars & VIPs](#g-stars)
 - [Money](#g-money)
@@ -35,6 +36,7 @@ This is the guide from the game, where it also has pictures and a search box: op
 - **Bring in the city**: Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.
 - **Hire staff**: Cleaners, guards, a clinic and recycling keep a big tower running.
 - **Go underground**: Fifteen levels are waiting: labs, capsule hotels, a jazz cellar, an ice rink, and a crystal cavern at the bottom. Loud places draw more guests down there.
+- **Invent upgrades**: Scientists in a Research Lab work out better versions of everything: quieter offices, bigger elevator cars, shows that stay fresh. You choose what comes next on the Research page, and fit it to the rooms you have.
 - **Aim for something**: Stars unlock new rooms. The fourth and fifth hang on one night with a VIP. After five stars come titles. Permits for more floors, up to 250, and the lots next door are for sale from three stars.
 - **Join the city**: A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.
 - **Expect surprises**: Offers, storms and fires come by now and then. Choose how often in the menu, or turn them off.
@@ -108,15 +110,15 @@ Places that bring in the city and make the tower famous. One of each kind counts
 
 - **Arcade** (1 star): Games and noise from 11 AM to 10 PM. Busiest on weekends, and 20% busier in a basement. *$80k · 8 tiles wide · $26, $20 or $14 a visit · 13 guests at a time · upkeep $500 a day.*
 - **Bowling Alley** (2 stars): Lanes open noon to 11 PM. Homes and hotel rooms nearby will hear it. In a basement nobody does, and 20% more people come. *$190k · 14 tiles wide · $39, $30 or $21 a visit · 20 guests at a time · upkeep $900 a day.*
-- **Cinema** (3 stars): Shows at 2, 5 and 8 PM. Crowds thin out as a film gets old, so change it now and then. *$600k · 16 tiles wide · $33, $25 or $18 a visit · 72 guests at a time · upkeep $1,500 a day.*
-- **Theater** (3 stars): Live show every evening, and afternoons on weekends. A new show brings people back. *$460k · 18 tiles wide · $104, $80 or $56 a visit · 76 guests at a time · upkeep $2,500 a day.*
+- **Cinema** (3 stars): Shows at 2, 5 and 8 PM. Crowds thin out as a film gets old, so change it now and then. *$600k · 16 tiles wide, two floors tall · $33, $25 or $18 a visit · 104 guests at a time · upkeep $1,500 a day.*
+- **Theater** (3 stars): Live show every evening, and afternoons on weekends. A new show brings people back. *$460k · 18 tiles wide, two floors tall · $104, $80 or $56 a visit · 110 guests at a time · upkeep $2,500 a day.*
 - **Nightclub** (3 stars): Opens at 9 PM and runs late. Very loud, so a basement suits it: 20% more guests. Book new DJs to keep it full. *$240k · 12 tiles wide · $59, $45 or $31 a visit · 58 guests at a time · upkeep $1,800 a day.*
-- **Ballroom** (3 stars): Weddings and parties, one or two a day. A famous tower gets booked more often. *$300k · 16 tiles wide · $111, $85 or $59 a visit · 72 guests at a time · upkeep $1,200 a day.*
-- **Aquarium** (4 stars): A calm giant of a tank, open 10 AM to 6 PM. People cross the city for it. *$800k · 18 tiles wide · $52, $40 or $28 a visit · 30 guests at a time · upkeep $3,000 a day.*
-- **Sky Garden** (4 stars): Floor 50 or higher. A landmark for 5★. Paid per visitor. *$2.00M · 20 tiles wide · $39, $30 or $21 a visit · 29 guests at a time · upkeep $5,000 a day.*
-- **Observatory** (5 stars): Floor 65 or higher. Stargazing every night. Part of becoming a skyline icon. *$3.00M · 18 tiles wide · $65, $50 or $35 a visit · 42 guests at a time · upkeep $4,000 a day.*
-- **Civic Forum** (5 stars): Talks most evenings, and the big debate before every election. World leaders will consider it for a summit. *$1.10M · 18 tiles wide · $46, $35 or $25 a visit · upkeep $2,200 a day.*
-- **Sports Arena** (5 stars): Home of the city team. Packed on game nights, open for skating in the daytime. Win the cup and the whole city celebrates here. *$2.40M · 20 tiles wide · $85, $65 or $46 a visit · upkeep $4,000 a day.*
+- **Ballroom** (3 stars): Weddings and parties, one or two a day. A famous tower gets booked more often. *$300k · 16 tiles wide, two floors tall · $111, $85 or $59 a visit · 104 guests at a time · upkeep $1,200 a day.*
+- **Aquarium** (4 stars): A calm giant of a tank, open 10 AM to 6 PM. People cross the city for it. *$800k · 18 tiles wide, two floors tall · $52, $40 or $28 a visit · 44 guests at a time · upkeep $3,000 a day.*
+- **Sky Garden** (4 stars): Floor 50 or higher. A landmark for 5★. Paid per visitor. *$2.00M · 20 tiles wide, two floors tall · $39, $30 or $21 a visit · 42 guests at a time · upkeep $5,000 a day.*
+- **Observatory** (5 stars): Floor 65 or higher. Stargazing every night. Part of becoming a skyline icon. *$3.00M · 18 tiles wide, three floors tall · $65, $50 or $35 a visit · 80 guests at a time · upkeep $4,000 a day.*
+- **Civic Forum** (5 stars): Talks most evenings, and the big debate before every election. World leaders will consider it for a summit. *$1.10M · 18 tiles wide, two floors tall · $46, $35 or $25 a visit · upkeep $2,200 a day.*
+- **Sports Arena** (5 stars): Home of the city team. Packed on game nights, open for skating in the daytime. Win the cup and the whole city celebrates here. *$2.40M · 20 tiles wide, three floors tall · $85, $65 or $46 a visit · upkeep $4,000 a day.*
 
 <a id="g-staff"></a>
 
@@ -140,15 +142,15 @@ Rooms that only fit below the street, down to floor B15. Digging sometimes turns
 - **Food Hall** (2 stars): Basement only. Stalls and long tables from 8 AM to 9 PM. Nearly twice as busy once there is a subway station. *$220k · 16 tiles wide · $29, $22 or $15 a visit · 105 guests at a time · upkeep $900 a day.*
 - **Jazz Cellar** (2 stars): Basement only. Live music and old wine from 6 PM to 1 AM, and soft enough to sleep next to. *$160k · 10 tiles wide · $72, $55 or $39 a visit · 34 guests at a time · upkeep $1,000 a day.*
 - **Capsule Hotel** (2 stars): Basement only. 6 guests a night in snug pods. Nobody comes for the view, but keep loud places away. *$34k · 6 tiles wide · $3,400, $2,600 or $1,800 a night · upkeep $200 a day.*
-- **Research Lab** (2 stars): Floor B2 or deeper. 8 scientists whose instruments need rock-steady ground. They pay rent every Monday, like any office, and the ride down is a short one. *$100k · 10 tiles wide · $18k, $14k or $9,800 a week.*
+- **Research Lab** (2 stars): Floor B2 or deeper. 8 scientists invent upgrades for every kind of room, and you choose what comes next. They pay rent every Monday, like any office. *$100k · 10 tiles wide · $18k, $14k or $9,800 a week.*
 - **Underground Farm** (2 stars): Floor B2 or deeper. Greens and mushrooms under pink light. Fresh food for 8 cafés, restaurants and food halls, and each of them earns 20% more. *$150k · 10 tiles wide · upkeep $500 a day.*
 - **Loading Dock** (2 stars): Basement only. Keeps 10 shops, restaurants or venues well stocked, and they earn a quarter more. *$110k · 14 tiles wide · upkeep $400 a day.*
-- **Recycling Center** (3 stars): Basement only. Each one handles 1,800 people a day. Trash that piles up bothers everyone. *$200k · 14 tiles wide · upkeep $600 a day.*
-- **Pool & Spa** (3 stars): Basement only. A swim or a sauna from 7 AM to 10 PM. Every hotel guest in the tower is happier for it. *$380k · 16 tiles wide · $59, $45 or $31 a visit · 31 guests at a time · upkeep $1,800 a day.*
-- **Ice Rink** (3 stars): Floor B2 or deeper, where it stays cold by itself. Skating from 10 AM to 10 PM. Families love it. *$420k · 18 tiles wide · $39, $30 or $21 a visit · 56 guests at a time · upkeep $1,700 a day.*
-- **Subway Station** (4 stars): Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city. *$900k · 20 tiles wide · upkeep $2,000 a day.*
-- **Geothermal Plant** (3 stars): Floor B6 or deeper. Heat from the rock runs the tower and cuts daily upkeep in half, by up to $8,000 a day for each plant. *$350k · 14 tiles wide.*
-- **Crystal Cavern** (4 stars): Floor B9 or deeper. A real cave full of crystals, open to everyone. Nothing else you can build does as much for your fame. *$1.50M · 20 tiles wide · $65, $50 or $35 a visit · 48 guests at a time · upkeep $2,500 a day.*
+- **Recycling Center** (3 stars): Basement only. Each one handles 2,600 people a day. Trash that piles up bothers everyone. *$200k · 14 tiles wide, two floors tall · upkeep $600 a day.*
+- **Pool & Spa** (3 stars): Basement only. A swim or a sauna from 7 AM to 10 PM. Every hotel guest in the tower is happier for it. *$380k · 16 tiles wide, two floors tall · $59, $45 or $31 a visit · 45 guests at a time · upkeep $1,800 a day.*
+- **Ice Rink** (3 stars): Floor B2 or deeper, where it stays cold by itself. Skating from 10 AM to 10 PM. Families love it. *$420k · 18 tiles wide, two floors tall · $39, $30 or $21 a visit · 81 guests at a time · upkeep $1,700 a day.*
+- **Subway Station** (4 stars): Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city. *$900k · 20 tiles wide, two floors tall · upkeep $2,000 a day.*
+- **Geothermal Plant** (3 stars): Floor B6 or deeper. Heat from the rock runs the tower and cuts daily upkeep in half, by up to $11,600 a day for each plant. *$350k · 14 tiles wide, two floors tall.*
+- **Crystal Cavern** (4 stars): Floor B9 or deeper. A real cave full of crystals, open to everyone. Nothing else you can build does as much for your fame. *$1.50M · 20 tiles wide, three floors tall · $65, $50 or $35 a visit · 91 guests at a time · upkeep $2,500 a day.*
 
 <a id="g-travel"></a>
 
@@ -170,6 +172,27 @@ What everything stands on.
 
 - **Empty floor** (1 star): Drag along a level. Rooms lay their own floor, so this is for walkways and gaps. *$500 a tile.*
 - **Lobby** (1 star): The way in on the ground floor. On floors 10, 20, 30 and so on it becomes a sky lobby, where waiting for an elevator feels shorter. *$3,000 a tile.*
+
+<a id="g-lab"></a>
+
+## Research
+
+Scientists in a Research Lab invent upgrades, three steps for each kind of room. Choose what comes next on the Research page.
+
+- **How it works**: Every lab with tenants and an elevator adds to the work, and happy scientists work faster. More labs help, each one a little less than the last. The first step in a line takes 2 stars, the second 3 and the third 4.
+- **Fitting**: Whatever you build after an invention comes with it. Rooms and elevators that were there before have to be fitted, for about a twentieth of their price a step. A small light on the edge of the floor shows each upgrade a room has.
+- **Budget**: The basic budget is free. For $3,000 a day for each lab the work goes half as fast again, and for $9,000 twice as fast.
+- **Offices**: 6% more rent, and happier people, with every step. *Quiet air · Desks that stand up · Daylight lamps.*
+- **Homes**: A quarter more in service charges, and happier people, with every step. *Thicker walls · Warm floors · Kitchens that help.*
+- **Hotel rooms**: 6% more a night, and happier guests, with every step. *Cloud mattresses · Rain showers · Windows that dim.*
+- **Food and shops**: 8% more on every bill, with every step. *Order from your seat · Open kitchens · Tasting counters.*
+- **Cinemas and theaters**: 6% more guests, and shows stay fresh longer, with every step. *Sound from everywhere · Reclining seats · Laser light.*
+- **Nightlife**: A quarter less noise, and 6% more from every guest, with every step. *Floating floors · Double doors · Silent walls.*
+- **Games and sports**: 10% more guests, and room for them, with every step. *Quicker turnstiles · Team play · Instant replays.*
+- **Sights**: 8% more fame, and 6% more guests, with every step. *Audio guides · Evening lights · Tours behind the scenes.*
+- **Elevators**: Every car takes 12% more people, with every step. *Wider doors · Slim motors · Cars that share the calls.*
+- **Machinery**: Recycling, power, farms and docks do 15% more, with every step. *Smart sorting · Heat pumps · Robot carts.*
+- **Patents**: When there is nothing left to invent, the labs sell what they know.
 
 <a id="g-ratings"></a>
 

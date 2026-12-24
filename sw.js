@@ -89,6 +89,7 @@ const PRECACHE = [
   "skyward/js/city.js",
   "skyward/js/goals.js",
   "skyward/js/scenarios.js",
+  "skyward/js/cast.js",
   "skyward/js/insight.js",
   "skyward/js/pilot.js",
   "skyward/js/start.js",

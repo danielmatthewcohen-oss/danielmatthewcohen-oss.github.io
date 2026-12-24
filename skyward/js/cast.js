@@ -22,7 +22,7 @@ const liftSign = s => s.cars.length + (s.fast ? 100 : 0), liftMean = s => { cons
 const tenantsWith = (lo, hi, test = () => true) => catObjs('condo').filter(u => u.occ && u.fam && u.names && !HOOK.dear(u) && test(u)).flatMap(u => u.fam.m.map((m, i) => [u, i, m.a])).filter(q => q[2] >= lo && q[2] < hi).map(([u, i]) => ({ id: u.id, n: u.names[i] }));
 const glad = (c, n) => { const u = homeRoom(c); if (u) u.ev = clamp(u.ev + n, 0, 100); }, famed = n => { G.fame = clamp(G.fame + n, 0, 100); };
 function tell(c, title, text, o = {}) { // how it went. When autopilot answered, start with what they had asked
-  const u = homeRoom(c), was = lead; lead = ''; news(TALES[c.k].ic, was || title, was ? `${title}. ${text}` : text, { good: o.bad ? 0 : 1, big: 1, id: o.id || (u ? u.id : undefined), ...o });
+  const u = homeRoom(c), was = lead; lead = ''; news(TALES[c.k].ic, was || title, was ? `${title}. ${text}` : text, { good: o.bad ? 0 : 1, big: 1, id: o.id || (u ? u.id : undefined), q: 1, ...o });
 }
 const expect = (c, w, days) => { c.w = w; c.u = today() + days; }, byDay = c => `by day ${c.u + 1}`;
 
@@ -131,7 +131,7 @@ function newTale() {
 function castHour(h) {
   if (!G.often) { if (G.cast) for (const c of G.cast.L) if (c.w) c.u = Math.max(c.u, today() + 2); return; } // surprises are off: everybody waits
   const C = cast(), g = C.L.find(c => c.k === 'grump' && c.h === 1 && c.end === 'g'); riderId = g && G.objs[g.x] ? g.x : 0; if (h < 8 || h > 19) return;
-  for (const c of C.L) if (!c.end) { if (!homeRoom(c)) { finish(c, 'x'); toast(`${c.n} moved away, and left a card for the whole floor`, '', { k: 'heart' }); } else if (c.w) watch(c); }
+  for (const c of C.L) if (!c.end) { if (!homeRoom(c)) { finish(c, 'x'); toast(`${c.n} moved away, and left a card for the whole floor`, '', { k: 'heart', q: 1 }); } else if (c.w) watch(c); }
   if (G.ev || G.tick < C.next || burning().length || HOOK.busy('permit')) return; // one thing at a time, and scenarios have their own story
   cue = C.L.filter(c => !c.end && !c.w && today() >= c.t).sort((a, b) => a.t - b.t).find(c => !TALES[c.k].ready || TALES[c.k].ready(c)) || newTale(); if (cue) startEvent('cast');
 }

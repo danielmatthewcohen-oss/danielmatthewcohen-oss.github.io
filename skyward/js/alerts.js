@@ -7,7 +7,8 @@ const pressing = () => burning().length || (G.ev && (G.ev.ask || (G.ev.k === 'bl
 HOOK.event = e => {
   if (e.k === 'fire') { if (!G.auto) { Sound.play('alarm'); slowDown(2); } }
   else if (e.k === 'vip') { if (!G.auto || speed < 3) Sound.play('ooh'); if (lastToast && lastToast.isConnected && !lastToast.onclick) toastGo(lastToast, () => { if (!e.p.dead) selectPerson(e.p, true); }); }
-  else if (e.k === 'rave') { fireworks(8); Sound.play('ooh'); } else if (e.k === 'lanterns') { if (speed < 4) Sound.play('ooh'); } else if (e.k === 'caught' || e.k === 'find') Sound.play('coin');
+  else if (e.k === 'rave' || e.k === 'famous') { fireworks(8); Sound.play('ooh'); } else if (e.k === 'caught' || e.k === 'find') Sound.play('coin');
+  else if (e.k === 'news' && !popUp(e)) { if (isGoal(e)) pulseAim(); } // it is in the log
   else if (e.k === 'news') { if (e.bad) { bulletin = e; bulletinEnd = performance.now() + 14000; } tellNews(e); if (e.bad) { letGo = ''; if (hurtRooms().length || (G.halt > G.tick)) slowDown(2); } if (speed < 4 || !G.auto) Sound.play(e.good ? 'ooh' : e.bad ? 'bad' : 'coin'); }
   else if (e.k === 'ev') { letGo = ''; if (e.ev.ask) { bulletin = null; slowDown(2); Sound.play('ring'); } else if (e.ev.k === 'blackout') slowDown(2); }
   else if (e.k === 'quake') { Sound.play('rumble'); if (!calm()) shake = { t: 0, len: 2.6, a: .25 + (e.m - 4) * .32 }; for (const u of e.hit) dust(u); }
@@ -18,7 +19,7 @@ HOOK.event = e => {
 const isGoal = e => e.goal || e.title === 'Goal met';
 function tellNews(e) { // one line that passes by; tap it to go there
   if (isGoal(e) && !$('aim').classList.contains('hidden') && $('aim').offsetWidth) return pulseAim(); if (e.bad && !G.auto && hurtRooms().length) return; // the card says it already
-  const go = e.id && G.objs[e.id] ? () => selectObj(e.id, true) : e.street && View.plaza() != null ? () => { closePanel(); flyTo(View.plaza() + 3, 5, clamp(innerWidth / 34, 16, 40)); } : null; showToast(e.title, 'news', { ic: e.ic, more: e.text, go });
+  const go = e.page ? () => showReports(e.page) : e.id && G.objs[e.id] ? () => selectObj(e.id, true) : e.street && View.plaza() != null ? () => { closePanel(); flyTo(View.plaza() + 3, 5, clamp(innerWidth / 34, 16, 40)); } : null; showToast(e.title, 'news', { ic: e.ic, more: e.text, go });
 }
 function shakeCam(dt) { // where the view is thrown this frame, [x, y] in world units
   if (shake.t >= shake.len) return null; shake.t += dt; const k = shake.a * Math.pow(Math.max(0, 1 - shake.t / shake.len), 1.4), t = shake.t; if (speed && Math.random() < dt * 9) { const L = shafts(), s = L[Math.floor(Math.random() * L.length)]; if (s) dust({ x: s.x, w: 3, f: s.bot + Math.random() * (s.top - s.bot) }); }
@@ -55,10 +56,11 @@ $('alert').addEventListener('click', e => {
 function resetAlerts() { speedWas = bulletinEnd = quietTill = 0; $('toasts').replaceChildren(); bulletin = null; letGo = ''; shake.t = shake.len; }
 
 // ---------- the setting ----------
-const eventsHTML = () => `<h4>Surprises</h4><div class="set wrap"><span>How often<small>Banquets, film crews, game nights, rallies, storms and more</small></span><div class="seg">${OFTEN.map(([n], i) => `<button data-often="${i}" class="${G.often === i ? 'on' : ''}" aria-pressed="${G.often === i}"><b>${n}</b></button>`).join('')}</div></div>
+const eventsHTML = () => `<h4>Alerts</h4><div class="set wrap"><span>What pops up<small>Everything else is in the News on the Today page</small></span><div class="seg">${[['key', 'What matters'], ['all', 'Everything']].map(([k, n]) => `<button data-alerts="${k}" class="${(prefs.alerts || 'key') === k ? 'on' : ''}" aria-pressed="${(prefs.alerts || 'key') === k}"><b>${n}</b></button>`).join('')}</div></div>
+    <h4>Surprises</h4><div class="set wrap"><span>How often<small>Banquets, film crews, game nights, rallies, storms and more</small></span><div class="seg">${OFTEN.map(([n], i) => `<button data-often="${i}" class="${G.often === i ? 'on' : ''}" aria-pressed="${G.often === i}"><b>${n}</b></button>`).join('')}</div></div>
     <button class="set${G.often ? '' : ' idle'}" data-life="1" role="switch" aria-checked="${!G.calm && !!G.often}"${G.often ? '' : ' disabled'}><span>Disasters and crime<small>${G.often ? 'Fires, earthquakes, storms, power cuts, floods and thieves' : 'Surprises are off, so these are too'}</small></span><i class="sw${G.calm || !G.often ? '' : ' on'}"></i></button>`;
 function eventsClick(d) { // true when the menu has to be drawn again
-  if (d.often != null) setOften(+d.often); else if (d.life != null) { G.calm = !G.calm; if (G.calm) endTrouble(false); } else return false;
+  if (d.alerts) { prefs.alerts = d.alerts; savePrefs(); return true; } if (d.often != null) setOften(+d.often); else if (d.life != null) { G.calm = !G.calm; if (G.calm) endTrouble(false); } else return false;
   prefs.often = G.often; prefs.peace = !!G.calm; savePrefs(); save(); drawAlert(); return true;
 }
 const likeLastTime = () => { if (isInt(prefs.often, 0, 3)) G.often = prefs.often; G.calm = !!prefs.peace; }; // a new tower starts with the settings of the last one

@@ -118,6 +118,38 @@ function doFix(x) {
   return false;
 }
 
+// ---------- the ratings ----------
+function towerWait() { // the wait for an elevator on an ordinary trip, in minutes, over the whole tower
+  let t = 0, n = 0; for (const s of shafts()) if (s.type !== 'service') { const w = shaftWait(s); t += w.avg * w.n; n += w.n; } return { avg: n ? t / n : 0, n };
+}
+const GUARD_REACH = 8; // floors up or down that a guard covers in time
+function unwatched() { // floors with rooms and no Security Office close enough: [[from, to], ...]
+  const G2 = objsOf('guard').filter(o => !shut(o)), F = [...new Set(allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby').map(o => o.f))].filter(f => !G2.some(o => Math.abs(o.f - f) <= GUARD_REACH)).sort((a, b) => a - b), out = [];
+  for (const f of F) { const l = out[out.length - 1]; if (l && f - l[1] <= 1) l[1] = f; else out.push([f, f]); } return out;
+}
+const word4 = (v, L) => L.find(q => v >= q[0])[1];
+function ratings() { // every rating on the left: { k, name, v: 0 to 100 for the bar, say: the number to show, word, up: where it is heading, -1 to 1 }
+  const H = G.hist, was = i => H.length ? H[H.length - 1][i] : null, out = []; let s = 0, n = 0; for (const o of allObjs()) if (o.occ && o.ev != null) { s += rating(o); n++; }
+  const mood = n ? Math.round(s / n) : null, m0 = was(5); out.push({ k: 'mood', name: 'Happiness', v: mood || 0, say: mood == null ? '–' : mood + '%', word: mood == null ? 'No tenants yet' : word4(mood, [[70, 'Happy'], [40, 'Getting by'], [0, 'Unhappy']]), up: mood != null && m0 ? Math.sign(Math.abs(mood - m0) >= 2 ? mood - m0 : 0) : 0 });
+  const f = Math.round(G.fame), t = fameTarget(); out.push({ k: 'fame', name: 'Fame', v: f, say: String(f), word: fameWord(G.fame), up: t > G.fame + 1.5 ? 1 : t < G.fame - 1.5 ? -1 : 0 });
+  const w = towerWait(); out.push({ k: 'lift', name: 'Elevator wait', v: w.n ? clamp(100 - Math.max(0, w.avg - .5) * 20, 4, 100) : 100, say: w.n ? (w.avg < .95 ? 'under 1 min' : `${Math.round(w.avg * 10) / 10} min`) : '–', word: !w.n ? 'Nobody has ridden yet' : w.avg < 2 ? 'Quick' : w.avg < 3.5 ? 'A bit slow' : 'Too slow', up: 0 });
+  const R = catObjs('hotel'), D = R.filter(o => (o.dirty > 1 && !o.occ) || o.pests).length, c = Math.round(clamp(100 - G.trash * 4 - (R.length ? D / R.length * 60 : 0), 0, 100)); out.push({ k: 'clean', name: 'Cleanliness', v: c, say: c + '%', word: word4(c, [[95, 'Spotless'], [75, 'Fine'], [45, 'Untidy'], [0, 'Filthy']]), up: G.trash ? trashRoom() >= reach() ? 1 : -1 : 0 });
+  const off = G.calm || !G.often, all = allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby'), U = unwatched(), bare = all.filter(o => U.some(([a, b]) => o.f >= a && o.f <= b)).length, safe = off || !all.length || G.stars < 2 ? 100 : Math.round(100 - bare / all.length * 100);
+  out.push({ k: 'safe', name: 'Safety', v: safe, say: safe + '%', word: off ? 'Disasters are off' : G.stars < 2 ? 'Too small for trouble' : word4(safe, [[90, 'Well guarded'], [50, 'Some floors unguarded'], [0, 'Unguarded']]), up: 0 });
+  const v0 = H.length > 1 ? H[H.length - 2][6] : null, v1 = was(6); out.push({ k: 'crowd', name: 'Visitors a day', v: null, say: G.vis.toLocaleString(), word: '', up: v0 && v1 != null ? Math.sign(Math.abs(v1 - v0) > v0 * .08 ? v1 - v0 : 0) : 0 });
+  return out;
+}
+const gainOf = t => { const n = count(t), L = objsOf(t); let q = 0; for (const u of L) q += shut(u) ? 0 : clamp(rating(u) / 75, .3, 1.15) * fresh(u); return fameOf(t) * (Math.sqrt(n + 1) * (q + 1) / (n + 1) - (n ? Math.sqrt(n) * q / n : 0)); }; // what one more of these would add to the fame
+function fameIdeas(n = 4) { // the best next steps for fame: [{ t, gain }]
+  return Object.keys(TYPES).filter(t => isFun(t) && G.stars >= TYPES[t].star && gainOf(t) >= .8 && (!TYPES[t].minF || TYPES[t].minF <= G.top)).map(t => ({ t, gain: Math.round(gainOf(t) * 10) / 10 })).sort((a, b) => b.gain / TYPES[b.t].cost ** .35 - a.gain / TYPES[a.t].cost ** .35).slice(0, n);
+}
+const staleShows = () => venues().filter(u => u.show && !shut(u) && u.show.f < .6).map(u => ({ u, gain: Math.round(fameOf(u.type) / Math.sqrt(count(u.type)) * clamp(rating(u) / 75, .3, 1.15) * (1 - fresh(u)) * 10) / 10 })).filter(q => q.gain >= .4).sort((a, b) => b.gain - a.gain);
+function moodCauses() { // what costs the tenants the most happiness, over the whole tower: [{ k, text, avg, n }]
+  const R = allObjs().filter(o => o.occ && o.ev != null), step = Math.max(1, Math.floor(R.length / 90)), by = {}; let n = 0;
+  for (let i = 0; i < R.length; i += step) { n++; for (const w of roomWhy(R[i])) { const b = by[w.k] = by[w.k] || { k: w.k, sum: 0, n: 0 }; b.sum += w.lost; b.n++; } }
+  return Object.values(by).map(b => ({ k: b.k, avg: Math.round(b.sum / n * 10) / 10, share: b.n / n })).filter(b => b.avg >= .5).sort((a, b) => b.avg - a.avg);
+}
+
 // ---------- before you build ----------
 const guestsPerDay = t => { // what the ones already here see, or a fair guess for the first
   const L = venuesOf(t).filter(o => o.last > 0); if (L.length) return Math.round(L.reduce((a, o) => a + o.last, 0) / L.length);

@@ -85,7 +85,7 @@ const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hi
 
 // ---------- settings kept on this device ----------
 const PKEY = 'skyward-prefs';
-const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, aims: true, strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
+const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, aims: true, rates: true, alerts: 'key', strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) {} };
 const calm = () => prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -141,7 +141,7 @@ function buildHud() {
   $('speeds').innerHTML = [['pause', 'Pause', 'Space'], ['p1', 'Slow, watch people walk', 1], ['p2', 'Normal speed', 2], ['p3', 'Fast', 3], ['p4', 'Fastest', 4]].map(([n, t, k], i) => `<button data-s="${i}" aria-label="${t}" title="${t} (${k})">${icon(n)}</button>`).join('');
   $('speeds').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; Sound.play('tap'); const s = +b.dataset.s; setSpeed(s && s === speed && phone() ? s % 4 + 1 : !s && !speed ? lastSpeed : s); }; // a phone shows one speed, and each tap goes one faster
   $('bAuto').innerHTML = icon('auto'); $('bView').innerHTML = icon('heat'); $('bUndo').innerHTML = icon('undo'); $('bFind').innerHTML = icon('find'); $('bMenu').innerHTML = icon('menu');
-  tip('bGoals', 'Today: goals, news and what needs you', 'G'); tip('sMoney', 'Money'); tip('sPop', 'People'); tip('sMood', 'Happiness, and what bothers people'); tip('bAuto', 'Autopilot on or off'); tip('bView', 'Color rooms by happiness', 'V'); tip('bUndo', 'Undo the last build', 'Z'); tip('bFind', 'Find a person, a place or a floor', 'F'); tip('bMenu', 'Menu', 'M'); tip('brain', 'Autopilot'); tip('aim', 'What to aim for', 'G');
+  tip('bGoals', 'Today: goals, news and what needs you', 'G'); tip('sMoney', 'Money'); tip('sPop', 'People'); tip('sMood', 'Happiness, and what hurts it'); tip('bAuto', 'Autopilot on or off'); tip('bView', 'Color rooms by happiness', 'V'); tip('bUndo', 'Undo the last build', 'Z'); tip('bFind', 'Find a person, a place or a floor', 'F'); tip('bMenu', 'Menu', 'M'); tip('brain', 'Autopilot'); tip('aim', 'What to aim for', 'G');
   $('bAuto').onclick = toggleAuto; $('bUndo').onclick = doUndo; $('bMenu').onclick = () => { Sound.play('tap'); showMenu(); }; $('bFind').onclick = () => { Sound.play('tap'); if (desk === 'find') closePanel(); else openFind(); };
   $('bView').onclick = () => { Sound.play('tap'); rateView = !rateView; updateHud(); };
   $('rateKey').innerHTML = [['#3f8cff', 'Happy'], ['#ffc531', 'Getting by'], ['#ff4646', 'Unhappy']].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
@@ -173,7 +173,7 @@ const CATS = [
 const EXTRA = {
   floor: { name: 'Empty floor', star: 1, desc: 'Drag along a level. Rooms lay their own floor, so this is for walkways and gaps.' },
   stairs: { name: 'Stairs', star: 1, desc: 'Links two floors. Good for short hops, and takes pressure off elevators.' },
-  elev: { name: 'Elevator', star: 1, desc: 'Drag up or down to span up to 30 floors. Tap it afterwards to add cars.' },
+  elev: { name: 'Elevator', star: 1, desc: 'Drag up or down to span up to 30 floors. Tap it afterwards to add cars. It can run in front of rooms, and rooms can go behind it.' },
   escal: { name: 'Escalator', star: 2, desc: 'Links two floors like stairs, but quicker and no effort at all. Made for busy floors near the lobby.' },
   express: { name: 'Express', star: 2, desc: 'Fast, any height. Stops at the ground, every 10th floor and its ends.' },
   service: { name: 'Staff elevator', star: 2, desc: 'Only cleaners and guards ride it. They get around faster and stay out of everyone else\'s way.' },

@@ -72,7 +72,7 @@ function checkJob(h) {
   const g = G.goal; if (!g) { if (h >= 7 && h <= 20 && (today() > 0 || h > 12 || G.began)) { const q = newJob(); news(JOBS[q.k].icon, 'A new goal', `${jobText(q)} by the end of day ${q.end + 1}, for ${fmt(q.pay)}`, { goal: 1 }); } return; }
   if (g.k === 'crowd') g.c = Math.max(g.c, G.visN);
   if (JOBS[g.k].now() >= g.n) { G.goal = null; G.jobs++; G.streak++; earn(g.pay); G.fame = Math.min(100, G.fame + 1.5); lastJob = g.k; news('check', 'Goal met', `${jobTextOf(g)}. ${fmt(g.pay)} in the bank${G.streak > 1 ? `, and ${G.streak} in a row` : ''}`, { good: 1 }); HOOK.event({ k: 'goal' }); }
-  else if (today() > g.end) { G.goal = null; G.streak = 0; lastJob = g.k; toast(`Out of time: ${jobTextOf(g)}. A new goal is on its way`, '', { k: 'clock' }); }
+  else if (today() > g.end) { G.goal = null; G.streak = 0; lastJob = g.k; toast(`Out of time: ${jobTextOf(g)}. A new goal is on its way`, '', { k: 'clock', q: 1 }); }
 }
 function skipJob() { if (!G.goal) return false; G.streak = 0; newJob(); return true; } // not today: something else, and the row of goals met starts over
 let lastJob = ''; const jobTextOf = g => JOBS[g.k].text(g.n);
@@ -99,7 +99,7 @@ function giveAwards(d) { // every 14 days: twice a year
   const won = Object.keys(AWARDS).map(k => [k, AWARDS[k].v() * (G.cups.slice(-6).some(c => c.k === k) ? .55 : 1) + Math.random() * .12]).filter(q => q[1] > .42).sort((a, b) => b[1] - a[1]).slice(0, 2), bad = Object.keys(SHAMES).map(k => [k, SHAMES[k].v()]).filter(q => q[1] > .3).sort((a, b) => b[1] - a[1])[0];
   for (const [k] of won) { HOOK.cup(k); G.fame = Math.min(100, G.fame + 2); } if (bad) G.fame = Math.max(0, G.fame - 4);
   const n = won.length ? evPay(.3) * won.length : 0; if (n) earn(n);
-  if (!won.length && !bad) { news('trophy', 'The City Tower Awards', 'Nothing for us this time. The judges come back in two weeks', {}); return; }
+  if (!won.length && !bad) { news('trophy', 'The City Tower Awards', 'Nothing for us this time. The judges come back in two weeks', { q: 1 }); return; }
   news('trophy', won.length ? `Award: ${won.map(([k]) => AWARDS[k].name).join(' and ')}` : `An award nobody wants: ${SHAMES[bad[0]].name}`, won.length ? `${AWARDS[won[0][0]].why}. ${fmt(n)} in prizes${bad ? `. Less proud of this one: ${SHAMES[bad[0]].name}` : ''}` : SHAMES[bad[0]].why, won.length ? { good: 1, big: 1 } : { bad: 1 });
 }
 const cup = (k, x) => { G.cups.push({ d: today() + 1, k, ...(x ? { x } : {}) }); if (G.cups.length > 300) G.cups.shift(); };

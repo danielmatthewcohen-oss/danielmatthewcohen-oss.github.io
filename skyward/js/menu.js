@@ -1,6 +1,6 @@
 'use strict';
 /* Menu, tower slots, saving copies, photo mode and the first-time guide. */
-const SW = [['fx', 'Sound effects'], ['amb', 'City sounds', 'Traffic, rain and birds'], ['mus', 'Music', 'Soft chords, made as you play'], ['names', 'Business names', 'Signs you can read when you zoom in'], ['aims', 'Goal card', 'What to aim for next, always on screen'], ['weather', 'Weather', 'Rain, snow and cloudy days'], ['calm', 'Less motion', 'No camera flights or fireworks']];
+const SW = [['fx', 'Sound effects'], ['amb', 'City sounds', 'Traffic, rain and birds'], ['mus', 'Music', 'Soft chords, made as you play'], ['names', 'Business names', 'Signs you can read when you zoom in'], ['aims', 'Goal card', 'What to aim for next, always on screen'], ['rates', 'Ratings card', 'Happiness, fame, waits and more, always on screen'], ['weather', 'Weather', 'Rain, snow and cloudy days'], ['calm', 'Less motion', 'No camera flights or fireworks']];
 const swBtn = ([k, n, t]) => `<button class="set" data-sw="${k}" role="switch" aria-checked="${!!prefs[k]}"><span>${n}${t ? `<small>${t}</small>` : ''}</span><i class="sw${prefs[k] ? ' on' : ''}"></i></button>`;
 function flipSwitch(t, k) { const v = prefs[k] = !prefs[k]; savePrefs(); if (k in Sound.on) { Sound.start(); Sound.set(k, v); } t.setAttribute('aria-checked', v); t.querySelector('.sw').classList.toggle('on', v); document.body.classList.toggle('calm', prefs.calm); }
 function showMenu() { // what is used most comes first, what can't be taken back comes last
@@ -18,12 +18,12 @@ function showMenu() { // what is used most comes first, what can't be taken back
   $('tName').oninput = e => { G.name = e.target.value.trim(); }; $('tName').onchange = save; if (OFF.s !== 'ready') checkOffline();
 }
 const HOW = [
-  ['floors', 'Build', 'Pick a room, then tap a floor where it glows. Drag to fill a whole block. Every floor needs something under it.'],
+  ['floors', 'Build', 'Pick a room, then tap a floor where it glows. Drag to fill a whole block. Every floor needs something under it. Rooms fit behind elevators too.'],
   ['lift', 'Keep people moving', 'Drag an elevator through the floors it should serve, then tap it to add cars. Long waits are what upsets people most.'],
   ['cash', 'Get paid', 'Offices pay every Monday, homes sell once, hotel rooms earn each night, and places to go earn per visitor.'],
   ['tag', 'Set prices', 'High earns more, but rooms fill slowly and people expect more. All prices are on the Business page.'],
   ['heat', 'Keep people happy', 'After three bad days in a row, tenants move out. Tap a room to see what bothers them and what would help. The heart button colors every room.'],
-  ['ticket', 'Bring in the city', 'Places to go make the tower famous, and fame brings crowds. Variety counts most. Change the shows before they get old.'],
+  ['ticket', 'Bring in the city', 'Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.'],
   ['shield', 'Hire staff', 'Cleaners, guards, a clinic and recycling keep a big tower running.'],
   ['dig', 'Go underground', 'Fifteen levels are waiting: labs, capsule hotels, a jazz cellar, an ice rink, and a crystal cavern at the bottom. Loud places draw more guests down there.'],
   ['star', 'Aim for something', 'Stars unlock new rooms. After five stars come titles, permits for up to 150 floors, and the lots next door.'],

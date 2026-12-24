@@ -49,9 +49,9 @@ function chart(el, { days, series, bars, value, unit = 'Day ' }) { // one axis; 
 
 // ---------- the desk ----------
 const PAGES = [['today', 'Today', 'star'], ['people', 'People', 'people'], ['business', 'Business', 'cash'], ['city', 'City', 'vote'], ['pilot', 'Autopilot', 'auto']];
-const SUBS = { business: [['money', 'Money'], ['prices', 'Prices'], ['places', 'Places'], ['rooms', 'Rooms']], city: [['town', 'Around town'], ['cups', 'Trophies']], pilot: [['plan', 'Strategy'], ['learn', 'Learning']] };
-const subOf = { business: 'money', city: 'town', pilot: 'plan' }; // the part of each page that was open last
-const OLD = { goals: 'today', needs: 'today#needs', grow: 'today#grow', news: 'today#news', tenants: 'today#needs', cups: 'city/cups', city: 'city/town', money: 'business/money', prices: 'business/prices', crowd: 'business/places', tower: 'business/rooms', people: 'people', pilot: 'pilot' }; // short names for places on the desk
+const SUBS = { today: [['goals', 'Goals and news'], ['rates', 'Ratings']], business: [['money', 'Money'], ['prices', 'Prices'], ['places', 'Places'], ['rooms', 'Rooms']], city: [['town', 'Around town'], ['cups', 'Trophies']], pilot: [['plan', 'Strategy'], ['learn', 'Learning']] };
+const subOf = { today: 'goals', business: 'money', city: 'town', pilot: 'plan' }; // the part of each page that was open last
+const OLD = { goals: 'today/goals', needs: 'today/goals#needs', grow: 'today/goals#grow', news: 'today/goals#news', tenants: 'today/rates#happy', rates: 'today/rates', fame: 'today/rates#fame', happy: 'today/rates#happy', lift: 'today/rates#lift', clean: 'today/rates#clean', safe: 'today/rates#safe', crowd: 'today/rates#crowd', cups: 'city/cups', city: 'city/town', money: 'business/money', prices: 'business/prices', places: 'business/places', tower: 'business/rooms', people: 'people', pilot: 'pilot' }; // short names for places on the desk
 const pageY = {}, opened = new Set(); let deskAt = 0, deskMoved = 0;
 const deskKey = () => desk + (subOf[desk] ? '/' + subOf[desk] : '');
 function showReports(name = 'goals', keep) { // opens the desk at a place: 'goals', 'prices', 'needs' and so on
@@ -134,7 +134,7 @@ const typesFor = ref => ref[0] === '*' ? inGroup(+ref[1]) : [ref];
 
 // ---------- the pages ----------
 const BODY = {
-  today() {
+  goals() {
     const T = typeof troubles === 'function' ? troubles() : [], all = opened.has('needs'), L = all ? T : T.slice(0, 3), mine = T.filter(t => t.who === 'you').length, log = G.log.filter(l => !/^Autopilot: /.test(l.text)), full = opened.has('news');
     return goalTop() + h4('Needs attention', 'needs', mine ? `<i class="count">${mine}</i>` : '') + (T.length ? L.map(troubleRow).join('') + (T.length > 3 ? moreBtn('needs', `Show all ${T.length}`) : '') : '<p class="sub">Nothing right now. Everyone can get around.</p>')
       + growHTML() + h4('News', 'news') + (log.length ? `<div class="log">${log.slice(0, full ? 120 : 6).map(newsRow).join('')}</div>${log.length > 6 ? moreBtn('news', 'Older news') : ''}` : '<p class="sub">Nothing to report yet.</p>') + goalMore();
@@ -161,7 +161,7 @@ const BODY = {
     const V = allObjs().filter(o => isFun(o.type)), L = [...new Set(V.map(o => o.type))], t = Math.round(fameTarget()), next = (54 - today() % 28) % 28, fame = k => VENUE[k] ? VENUE[k].fame : SMALL_FAME[k], old = V.filter(o => o.show && o.show.f <= .5 && !shut(o)).sort((a, b) => a.show.f - b.show.f);
     const idea = Object.keys(TYPES).filter(k => isFun(k) && !L.includes(k) && G.stars >= TYPES[k].star).sort((a, b) => fame(b) / TYPES[b].cost ** .3 - fame(a) / TYPES[a].cost ** .3).slice(0, 3), tips = typeof venueTip === 'function' ? V.map(o => [o, venueTip(o)]).filter(q => q[1]).sort((a, b) => (b[0].away || 0) - (a[0].away || 0)) : [], all = opened.has('tips');
     return `<div class="tiles three">${tile('Fame', Math.round(G.fame), fameWord(G.fame))}${tile('Visitors', G.vis.toLocaleString(), 'on a normal day')}${tile('Today', G.visN.toLocaleString(), 'so far')}</div>
-      <p class="sub">${t > G.fame + 3 ? `What you have now is worth a fame of ${t}, so word is still spreading.` : t < G.fame - 3 ? `Fame is slipping towards ${t}. Fresh shows, happier places and more variety bring it back.` : 'Fame comes from variety first, then from quality and fresh shows. A famous tower pulls in bigger crowds.'} ${next === 0 ? 'Tonight is Lantern Night!' : `Lantern Night, the busiest of all, is in ${plural(next, 'day')}.`}</p>
+      <p class="sub"><button class="link" data-tab="fame">What fame does, and how to get more</button> ${next === 0 ? 'Tonight is Lantern Night!' : `Lantern Night, the busiest of all, is in ${plural(next, 'day')}.`}</p>
       ${old.length ? h4('Shows getting old') + old.slice(0, 5).map(o => { const S = SHOWS[o.type]; return `<div class="job">${icon('mask')}<span><b>${esc(objName(o))}</b><small>${esc(o.show.t)}. ${freshWord(o.show.f)}.</small></span><span class="two"><button class="btn" data-newshow="${o.id}"${G.money < S.cost[0] ? ' disabled' : ''}>New ${S.word}, ${fmt(S.cost[0])}</button><button class="btn" data-go="${o.id}">Show me</button></span></div>`; }).join('') : ''}
       ${tips.length ? h4('Worth a look') + `<div class="ppl">${tips.slice(0, all ? 40 : 4).map(([o, s]) => listRow(`data-go="${o.id}"`, catIcon(o.type), `${esc(objName(o))}, ${flName(o.f)}`, esc(s))).join('')}</div>${tips.length > 4 ? moreBtn('tips', `Show all ${tips.length}`) : ''}` : ''}
       ${h4('Places to go')}<div class="tb"><div class="tr"><span>Type</span><span>Built</span><span>Guests</span><span>Happy</span></div>${L.sort((a, b) => fame(b) - fame(a)).map(k => { const O = objsOf(k), a = avgOf(O); return `<button class="tr" data-find="${TYPES[k].name}"><span>${TYPES[k].name}</span><span>${O.length}</span><span>${O.reduce((s, o) => s + (o.last || 0), 0).toLocaleString()}</span><span>${a == null ? '–' : a}</span></button>`; }).join('') || '<p class="sub">Nowhere to go yet.</p>'}</div><p class="sub">Guests are yesterday's. Tap a row to see each one.</p>

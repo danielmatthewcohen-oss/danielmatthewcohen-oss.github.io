@@ -24,13 +24,15 @@ HOOK.pilotDay = () => {
     p.done = 1; const r = { score: scoreOf(p), star: G.stars, at: p.at, c: p.c }, was = book.s[p.s].m; learn(book, { s: p.s, live: true }, r); saveBook();
     showToast(`Day ${HORIZON}: this tower scored ${Math.round(r.score)}. ${planName(p.s)} usually gets ${Math.round(was)}. Noted for next time, and I keep building here.`, 'auto');
   }
-  const q = book.s[p.s]; if (q.up > (p.up || 0)) { p.g = { ...q.g }; p.up = q.up; questPlan(); showToast(`Autopilot is trying a better version of ${planName(p.s)}, worked out in practice`, 'auto'); }
+  const q = book.s[p.s]; if (q.up > (p.up || 0)) { p.g = { ...q.g }; p.up = q.up; questPlan(); if (prefs.alerts === 'all') showToast(`Autopilot is trying a better version of ${planName(p.s)}, worked out in practice`, 'auto'); }
   p.since = (p.since || 0) + 1; const top = bestStrat(book);
   if (!STRATS[prefs.strat] && !onQuest() && top !== p.s && !(p.whole && p.n < HORIZON) && p.since > 20 && G.stars < 5 && book.s[top].n > 2 && book.s[top].m > q.m + 8) { pickPlan(top, false); showToast(`Autopilot is changing strategy to ${planName(top)}. It has been working better.`, 'auto'); }
 };
-HOOK.toast = (text, kind) => { // its everyday news goes on the card instead of piling up on screen
+const popUp = o => !(o && o.q) || prefs.alerts === 'all'; // news that changes nothing stays in the log, unless someone wants to see it all
+HOOK.toast = (text, kind, o) => { // its everyday news goes on the card instead of piling up on screen
   if (kind === 'auto' && text.startsWith('Autopilot: ')) { deed = text.slice(11).replace(/^./, c => c.toUpperCase()); deedAt = performance.now(); if (prefs.think) return; }
-  const l = G.log[0], at = l && l.text === text ? l : 0; showToast(text, kind, { ic: at && kind !== 'big' && ICON[at.k] ? at.k : '', go: at && at.id && G.objs[at.id] && speed < 4 ? () => selectObj(at.id, true) : null }); // news about a room leads there
+  if (!popUp(o)) return; const page = o && o.page;
+  const l = G.log[0], at = l && l.text === text ? l : 0; showToast(text, kind, { more: o && o.more, ic: at && kind !== 'big' && ICON[at.k] ? at.k : '', go: page ? () => showReports(page) : at && at.id && G.objs[at.id] && speed < 4 ? () => selectObj(at.id, true) : null }); // news about a room leads there
 };
 const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun: 'places to go out' };
 let nextUp = '', nextAt = 0;

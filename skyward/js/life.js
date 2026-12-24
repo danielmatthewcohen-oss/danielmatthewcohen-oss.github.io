@@ -48,7 +48,7 @@ const fresh = u => u.show ? (.35 + .65 * u.show.f) * (u.show.big ? 1.35 : 1) : 1
 const PARTIES = [() => `${pick(LAST)} wedding`, () => `${pick(LAST)} wedding`, () => `${pick(BIZ.office.a)} staff party`, () => `${pick(FIRST)}'s 50th birthday`, () => 'Charity gala', () => 'School reunion', () => 'Swing dance night'];
 
 // ---------- the numbers behind it ----------
-const freshLife = () => ({ fame: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0, often: 2, halt: 0, dark: 0, nextEv: 0, lastEv: '', ev: null,
+const freshLife = () => ({ fame: 0, fl: 0, vis: 0, visN: 0, trash: 0, grace: 0, calm: false, vipAt: 0, press: 0, rave: false, icon: false, seed: randInt(1, 1e6), found: [], gift: 0, caught: 0, often: 2, halt: 0, dark: 0, nextEv: 0, lastEv: '', ev: null,
   // how far the tower may grow, and what it has made of itself: height limit, edges of the land, title, income since that title, goals met and in a row
   top: 75, lotL: 0, lotR: COLS, rank: 0, made: 0, jobs: 0, streak: 0, goal: null, cups: [], town: null, sc: null,
   // when the first tenant came, homes sold in week hw, the next offer, what the bank is still owed and the last star it lent at, prices the player set, the regulars
@@ -71,16 +71,25 @@ const festive = d => d % 28 === 26; // Lantern Night, one Saturday in four (the 
 let cosyRev = -1; const cosySet = new Set();
 function cosy(f) { if (cosyRev !== srev) { cosyRev = srev; cosySet.clear(); for (const L of objsOf('lobby')) if (L.f > 0) cosySet.add(L.f); } return cosySet.has(f); } // waiting feels shorter in a sky lobby
 
-function fameTarget() {
-  let s = 0;
+function fameParts() { // what every kind of place adds to the tower's name, the most first
+  const out = [];
   for (const t of [...Object.keys(VENUE), 'cafe', 'shop']) {
     const L = objsOf(t); if (!L.length) continue; let q = 0; for (const u of L) q += shut(u) ? 0 : clamp(rating(u) / 75, .3, 1.15) * fresh(u);
-    s += (VENUE[t] ? VENUE[t].fame : SMALL_FAME[t]) * Math.sqrt(L.length) * q / L.length; // variety counts for more than copies
+    out.push({ t, n: L.length, q: q / L.length, v: fameOf(t) * Math.sqrt(L.length) * q / L.length }); // variety counts for more than copies
   }
-  return clamp(s, 0, 100);
+  return out.sort((a, b) => b.v - a.v);
 }
+const fameOf = t => VENUE[t] ? VENUE[t].fame : SMALL_FAME[t] || 0, fameTarget = () => clamp(fameParts().reduce((a, p) => a + p.v, 0), 0, 100);
 const FAME_WORD = [[0, 'Unknown'], [12, 'Neighborhood spot'], [28, 'Local favorite'], [48, 'Talk of the town'], [70, 'City hot spot'], [88, 'World famous']];
 const fameWord = v => FAME_WORD.reduce((a, [n, w]) => v >= n ? w : a, '');
+// every step up the ladder brings something that lasts as long as the tower keeps its name
+const SPONSOR = 300000, FAME_PERK = ['', 'Empty offices and homes fill 25% faster', 'Hotel nights earn 10% more', 'Places to go earn 10% more', 'Homes sell for 10% more', `Sponsors pay ${fmt(SPONSOR)} every Monday`];
+const fameLevel = v => FAME_WORD.reduce((a, [n], i) => v >= n ? i : a, 0), fameHas = n => !quiet && G.fl >= n;
+function checkFame() {
+  if (quiet) return; const l = fameLevel(G.fame);
+  if (l > G.fl) { G.fl = l; toast(`Your fame reached ${FAME_WORD[l][0]}: ${FAME_WORD[l][1]}`, 'big', { k: 'spark', big: 1, more: `${FAME_PERK[l]}, as long as you stay above ${FAME_WORD[l][0] - 3}`, page: 'fame' }); HOOK.event({ k: 'famous', l }); }
+  else if (l < G.fl && G.fame < FAME_WORD[G.fl][0] - 3) { const was = FAME_PERK[G.fl]; G.fl--; toast(`Your fame slipped to ${Math.round(G.fame)}`, 'warn', { k: 'spark', more: `Lost for now: ${was.charAt(0).toLowerCase() + was.slice(1)}`, page: 'fame' }); }
+}
 function crowd() { // how many people are up for a visit; 1 is an ordinary mid-size tower
   const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (objsOf('metro').some(m => !shut(m)) ? 1.33 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * HOOK.pull();
 }
@@ -207,7 +216,7 @@ function crewArrive(p, u) {
     }); return;
   }
   const crook = u.who.find(q => q.kind === 'thief' && !q.dead);
-  if (crook) { const r = 1500 * G.stars; killPerson(crook); G.caught++; earn(r, u, true); toast(`Security caught a thief on ${flName(u.f)}. Reward: ${fmt(r)}`, '', { k: 'shield', id: u.id }); HOOK.event({ k: 'caught', id: u.id }); }
+  if (crook) { const r = 1500 * G.stars; killPerson(crook); G.caught++; earn(r, u, true); toast(`Security caught a thief on ${flName(u.f)}. Reward: ${fmt(r)}`, '', { k: 'shield', id: u.id, q: 1 }); HOOK.event({ k: 'caught', id: u.id }); }
   if (u.fire) { later(randInt(30, 60), () => { if (!p.dead && u.fire && G.objs[u.id] === u) putOut(u, 'Security'); goHome(p); }); return; }
   goHome(p);
 }
@@ -253,21 +262,21 @@ function repair(u) { if (!u.broke && !u.hurt) return false; if (G.money < repair
 function sneakIn() { const L = allObjs().filter(o => (o.occ && (isCat(o, 'office') || isCat(o, 'condo'))) || o.type === 'shop' || o.type === 'restaurant'); if (L.length) sched(G.tick + randInt(1, 300), makePerson('thief', 0), pick(L).id); }
 function steal(p, u) {
   p.loot = Math.round(randInt(15, 40) * G.stars) * 100; p.from = u.id; later(randInt(110, 190), () => { if (!p.dead) startTrip(p, 0); });
-  if (count('guard') && Math.random() < Math.min(.92, .55 + .15 * count('guard')) && callGuards(u, 2)) { toast(`Someone suspicious on ${flName(u.f)}. Security is checking`, '', { k: 'shield', id: u.id }); HOOK.event({ k: 'thief', id: u.id }); }
+  if (count('guard') && Math.random() < Math.min(.92, .55 + .15 * count('guard')) && callGuards(u, 2)) { toast(`Someone suspicious on ${flName(u.f)}. Security is checking`, '', { k: 'shield', id: u.id, q: 1 }); HOOK.event({ k: 'thief', id: u.id }); }
 }
-function thiefGone(p) { p.dead = true; if (!p.loot) return; spend(p.loot); toast(`A thief slipped out with ${fmt(p.loot)}${count('guard') ? '' : '. A Security Office would help'}`, 'warn', { k: 'shield' }); }
+function thiefGone(p) { p.dead = true; if (!p.loot) return; spend(p.loot); toast(`A thief slipped out with ${fmt(p.loot)}${count('guard') ? '' : '. A Security Office would help'}`, 'warn', { k: 'shield', q: count('guard') > 0 }); }
 
 // ---------- important visitors ----------
 const VIP_JOBS = ['travel writer', 'food critic', 'film star', 'city inspector', 'architecture critic', 'retired champion', 'pop singer'];
 function inviteVip() {
   const o = somewhere(clock() + 1); if (!o) return; const p = makePerson('visitor', 0); p.vip = pick(VIP_JOBS); p.vs = []; p.stay = [150, 260]; vip = p; G.vipAt = today() + randInt(9, 14); sched(G.tick + 40, p, o.id);
-  toast(`${p.name}, ${/^[aeiou]/.test(p.vip) ? 'an' : 'a'} ${p.vip}, is here to look around`, '', { k: 'crown' }); HOOK.event({ k: 'vip', p });
+  toast(`${p.name}, ${/^[aeiou]/.test(p.vip) ? 'an' : 'a'} ${p.vip}, is here to look around`, '', { k: 'crown', more: 'A good impression means 8 more fame and 25% more visitors for six days. A bad one costs 6 fame' }); HOOK.event({ k: 'vip', p });
 }
 function verdict(p) {
   vip = null; if (!p.vs.length) return; const dirty = catObjs('hotel').some(u => u.dirty > 1), s = p.vs.reduce((a, b) => a + b, 0) / p.vs.length + 3 * p.vs.length - G.trash - (dirty ? 8 : 0);
-  if (s >= 72) { G.fame = Math.min(100, G.fame + 8); G.press = today() + 6; G.rave = true; toast(`${p.name} loved the tower! Expect bigger crowds all week`, 'big', { k: 'crown', big: 1 }); HOOK.event({ k: 'rave', p }); }
-  else if (s < 45) { G.fame = Math.max(0, G.fame - 6); toast(`${p.name} wasn't impressed: ${G.trash > 4 ? 'the trash was hard to miss' : dirty ? 'the hotel rooms looked neglected' : 'too much waiting around'}`, 'warn', { k: 'crown' }); }
-  else toast(`${p.name} had a decent visit, and said so politely`, '', { k: 'crown' });
+  if (s >= 72) { G.fame = Math.min(100, G.fame + 8); G.press = today() + 6; G.rave = true; toast(`${p.name} loved the tower`, 'big', { k: 'crown', big: 1, more: '8 more fame, and 25% more visitors for six days' }); HOOK.event({ k: 'rave', p }); }
+  else if (s < 45) { G.fame = Math.max(0, G.fame - 6); toast(`${p.name} wasn't impressed: ${G.trash > 4 ? 'the trash was hard to miss' : dirty ? 'the hotel rooms looked neglected' : 'too much waiting around'}`, 'warn', { k: 'crown', more: 'That cost 6 fame' }); }
+  else toast(`${p.name} had a decent visit, and said so politely`, '', { k: 'crown', q: 1 });
 }
 
 // ---------- the last goal, after five stars ----------
@@ -289,7 +298,7 @@ function lifeHour(h) {
   if (h === 14 && !count('clean')) { // a cleaning firm covers a small hotel
     const L = catObjs('hotel').filter(u => u.dirty && !u.occ && !shut(u)), n = d <= G.grace ? L.length : 12;
     for (const u of L.slice(0, n)) { u.dirty = 0; u.pests = 0; } if (L.length) { spend(300 * Math.min(n, L.length)); rev++; }
-    if (L.length > n) toast(`${L.length - n} hotel rooms are still dirty. Housekeeping would keep up`, 'warn');
+    if (L.length > n) toast(`${L.length - n} hotel rooms are still dirty. Housekeeping would keep up`, 'warn', { q: G.auto });
   }
   const odds = [0, .4, 1, 2][G.often]; if (!G.calm && odds && G.stars >= 2 && d > G.grace) {
     if (h >= 8 && h <= 23 && Math.random() < .005 * odds && !burning().length) { const L = allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby' && o.type !== 'guard' && o.f >= -1 && !shut(o)), k = L.filter(o => o.type === 'cafe' || o.type === 'restaurant'); const u = pick(k.length && Math.random() < .4 ? k : L); if (u) ignite(u); }
@@ -297,8 +306,8 @@ function lifeHour(h) {
   }
   if (vip && vip.dead) vip = null;
   if (h >= 11 && h <= 17 && G.stars >= 3 && d >= G.vipAt && !vip) inviteVip();
-  if (h === 18 && festive(d)) { toast('Lantern Night: the whole city is out tonight', 'big', { k: 'spark' }); HOOK.event({ k: 'lanterns' }); }
-  checkIcon(); HOOK.surprise(h);
+  if (h === 18 && festive(d)) { toast('Lantern Night: 40% more visitors today', '', { k: 'spark', q: 1 }); HOOK.event({ k: 'lanterns' }); }
+  checkIcon(); checkFame(); HOOK.surprise(h);
 }
 function lifeDay(d, wd) {
   G.vis = Math.round(G.vis ? G.vis * .5 + G.visN * .5 : G.visN); G.visN = 0;
@@ -308,14 +317,14 @@ function lifeDay(d, wd) {
     if (u.type === 'ballroom') { u.party = []; if (Math.random() < .5 + G.fame / 150) u.party.push(18); if (wd >= 5 && Math.random() < .5 + G.fame / 200) u.party.push(13); u.book = u.party.length ? pick(PARTIES)() : ''; }
     if (u.broke && u.occ) u.occ = false;
   }
-  for (const u of catObjs('hotel')) if (u.dirty && !u.occ && d > G.grace) { if (++u.dirty > 3 && !u.pests) { u.pests = 1; rev++; toast(`Pests in an uncleaned hotel room on ${flName(u.f)}`, 'warn'); } else if (u.pests && Math.random() < .25) { const o = beside(u).find(q => isCat(q, 'hotel') && !q.pests && !q.occ); if (o) { o.pests = 1; o.dirty = Math.max(4, o.dirty || 0); rev++; } } }
+  for (const u of catObjs('hotel')) if (u.dirty && !u.occ && d > G.grace) { if (++u.dirty > 3 && !u.pests) { u.pests = 1; rev++; toast(`Pests in an uncleaned hotel room on ${flName(u.f)}`, 'warn', { q: G.auto }); } else if (u.pests && Math.random() < .25) { const o = beside(u).find(q => isCat(q, 'hotel') && !q.pests && !q.occ); if (o) { o.pests = 1; o.dirty = Math.max(4, o.dirty || 0); rev++; } } }
   // trash: the city collects a little, recycling centers take the rest
   const load = reach(), cap = trashRoom(), over = d > G.grace && load > cap ? clamp((load - cap) / load * 40, 3, 18) : 0;
-  if (over && !G.trash) toast('Trash is piling up. The tower needs another Recycling Center', 'warn'); G.trash = Math.round((over > G.trash ? Math.min(over, G.trash + 3) : Math.max(over, G.trash - 5)) * 10) / 10;
+  if (over && !G.trash) toast('Trash is piling up. The tower needs another Recycling Center', 'warn', { q: G.auto }); G.trash = Math.round((over > G.trash ? Math.min(over, G.trash + 3) : Math.max(over, G.trash - 5)) * 10) / 10;
   // a few tenants wake up with a cough
   if (G.stars >= 3 && G.pop > 800 && d > G.grace) {
     const L = people.filter(p => !p.dead && (p.kind === 'worker' || p.kind === 'resident')), C = objsOf('clinic').filter(u => !shut(u) && accessible(u)); let sad = 0;
     for (let i = vary(G.pop / 250); i > 0 && L.length; i--) { const p = pick(L), u = G.objs[p.home]; if (!u) continue; if (C.length) { const t = d * TPD + Math.round(rand(10, 16) * TPH); sched(t, p, pick(C).id); sched(t + randInt(150, 300), p, u.id); u.ev = Math.min(100, u.ev + 2); } else { u.ev -= 7; sad++; } }
-    if (sad && d % 5 === 0) toast(`${sad} tenants felt unwell and had nowhere to go. A Clinic would help`, 'warn');
+    if (sad && d % 5 === 0) toast(`${sad} tenants felt unwell and had nowhere to go. A Clinic would help`, 'warn', { q: G.auto });
   }
 }

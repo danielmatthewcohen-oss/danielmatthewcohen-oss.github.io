@@ -71,7 +71,7 @@ function bankOffer() { G.loanAt = G.stars; return { ask: 1, end: G.tick + TPD, n
 function takeLoan(ev) { G.money += ev.n; G.owed = Math.round(ev.n * 1.1); ev.end = G.tick + 1; news('coins', `The bank lent us ${fmt(ev.n)}`, 'It takes a fifth of each day\'s income until it has its money back', { good: 1 }); }
 const needsLoan = () => G.money < 0 && !G.owed && G.loanAt < G.stars;
 function repay() { // each midnight
-  if (!(G.owed > 0)) return; const L = G.ledger.days[0], n = Math.min(G.owed, Math.max(1000, Math.round((L ? L.inc : 0) * .2))); if (G.money < n) return; spend(n); G.owed = Math.round(G.owed - n); if (!G.owed) news('coins', 'The bank has its money back', 'The manager sent a fruit basket and a pen on a chain', { good: 1 });
+  if (!(G.owed > 0)) return; const L = G.ledger.days[0], n = Math.min(G.owed, Math.max(1000, Math.round((L ? L.inc : 0) * .2))); if (G.money < n) return; spend(n); G.owed = Math.round(G.owed - n); if (!G.owed) news('coins', 'The bank has its money back', 'The manager sent a fruit basket and a pen on a chain', { good: 1, q: 1 });
 }
 const loanCard = ev => ({ ic: 'coins', b: `The bank could lend us ${fmt(ev.n)}`, s: `The account is empty. They would take a fifth of each day's income until ${fmt(Math.round(ev.n * 1.1))} is paid back`, yes: 'Take the loan', no: 'We will manage' });
 const loanLine = () => G.owed > 0 ? `The bank is still owed ${fmt(G.owed)}. It takes a fifth of each day's income.` : '';
@@ -99,14 +99,14 @@ function quake() {
   HOOK.event({ k: 'quake', m, hit }); news('quake', `Earthquake, magnitude ${m.toFixed(1)}`, `${hit.length === 1 ? 'One room is' : hit.length + ' rooms are'} cracked and closed. Elevators stop for a safety check`, { bad: 1, id: hit[0] && hit[0].id }); return true;
 }
 function blackout() {
-  if (running('power')) { G.fame = Math.min(100, G.fame + 1); news('bolt', 'The city went dark, but not us', 'The Geothermal Plant kept every light on'); return true; }
+  if (running('power')) { G.fame = Math.min(100, G.fame + 1); news('bolt', 'The city went dark, but not us', 'The Geothermal Plant kept every light on', { q: 1 }); return true; }
   const end = G.tick + randInt(430, 900); G.dark = G.halt = end; HOOK.event({ k: 'dark' }); if (G.auto && evPay(.12) < spare() * .5) later(6, generator);
   news('bolt', 'Power cut', `Elevators are stuck and the lights are out until about ${clockAt(end)}`, { bad: 1 }); return { end, cost: evPay(.12) };
 }
 function generator() { // a rented one, up and running in ten minutes
   const ev = G.ev; if (!evOn('blackout') || ev.paid || G.money < ev.cost) return false; spend(ev.cost); ev.paid = 1; ev.end = Math.min(ev.end, G.tick + 60); G.dark = G.halt = ev.end; later(ev.end - G.tick, evCheck); if (G.auto) apLog(`Rented a generator for ${fmt(ev.cost)}`); return true;
 }
-function lightsOn(ev) { G.dark = G.halt = 0; ease(ev.t0); news('bolt', 'The power is back', ev.paid ? 'The generator did the trick' : 'Elevators are moving again'); }
+function lightsOn(ev) { G.dark = G.halt = 0; ease(ev.t0); news('bolt', 'The power is back', ev.paid ? 'The generator did the trick' : 'Elevators are moving again', { q: G.auto }); }
 function flood() {
   const L = soakable(), f = pick(L).f, hit = L.filter(o => o.f === f || o.f === f - 1).slice(0, 8); for (const u of hit) hurt(u, 'w');
   news('drop', `Burst pipe on ${flName(f)}`, `${hit.length === 1 ? 'One room is' : hit.length + ' rooms are'} under water. It drains in three days, or you can pump it out`, { bad: 1, id: hit[0].id }); HOOK.event({ k: 'splash' }); return true;
@@ -119,7 +119,7 @@ function strike(snow) {
   if (!evOn('storm')) return; const r = Math.random(), top = breakable().filter(o => o.f === towerTop()); if (!snow) HOOK.event({ k: 'bolt' });
   if (!snow && r < .35 && top.length) { ignite(pick(top)); return; }
   if (r < .7 && !running('power')) { const t0 = G.tick, n = randInt(120, 240); G.dark = G.halt = G.tick + n; HOOK.event({ k: 'dark' }); later(n, () => ease(t0)); news('bolt', snow ? 'Ice brought down a power line' : 'Lightning knocked out the power', `It will be back in about ${Math.round(n / 30) * 5} minutes`, { bad: 1 }); return; }
-  if (!snow) news('storm', 'Lightning struck the roof', 'The lightning rod did its job');
+  if (!snow) news('storm', 'Lightning struck the roof', 'The lightning rod did its job', { q: 1 });
 }
 
 // ---------- good days ----------
@@ -141,13 +141,13 @@ function filmCrew() { return { ask: 1, end: G.tick + 3 * TPH, title: showTitle('
 function filming(ev) {
   ev.end = Math.max(G.tick + 6 * TPH, untilHour(19)); earn(ev.pay); const h = clock();
   for (let i = 0; i < 14; i++) { const o = somewhere(h + 1); if (!o) break; const p = makePerson('visitor', 0); p.stay = [200, 500]; sched(G.tick + randInt(10, 4 * TPH), p, o.id); }
-  news('film', `"${ev.title}" is filming here`, `${fmt(ev.pay)} for the day. The street is a little blocked, so fewer visitors come`, { street: 1 });
+  news('film', `"${ev.title}" is filming here`, `${fmt(ev.pay)} for the day. The street is a little blocked, so fewer visitors come`, { street: 1, q: 1 });
 }
-function wrap(ev) { G.fame = Math.min(100, G.fame + 4); news('film', 'That\'s a wrap', `"${ev.title}" will put the tower on screens everywhere. More fame for you`, { good: 1 }); }
+function wrap(ev) { G.fame = Math.min(100, G.fame + 4); news('film', 'That\'s a wrap', `"${ev.title}" will put the tower on screens everywhere: 4 more fame`, { good: 1 }); }
 function festival() { return { ask: 1, end: G.tick + 4 * TPH, cost: clamp(Math.round(G.vis * 12 / 1000) * 1000, 4000, 400000) }; }
-function sponsor(ev) { spend(ev.cost); ev.end = untilHour(22) + TPD; news('flag', 'The street festival is on', 'Stalls and music outside for two days, and many more visitors', { good: 1, street: 1 }); }
+function sponsor(ev) { spend(ev.cost); ev.end = untilHour(22) + TPD; news('flag', 'The street festival is on', 'Stalls and music outside for two days, and many more visitors', { good: 1, street: 1, q: 1 }); }
 function convention() { news('bed', 'There is a convention in town', 'Every clean hotel room will be booked tonight', { good: 1 }); return { end: untilHour(21) }; }
-function checkoutBonus() { const L = catObjs('hotel').filter(u => u.occ), n = Math.round(L.reduce((a, u) => a + priceOf(u), 0) * .4); if (n) { earn(n); news('bed', 'The hotel is full', `Convention guests spent ${fmt(n)} extra`); } }
+function checkoutBonus() { const L = catObjs('hotel').filter(u => u.occ), n = Math.round(L.reduce((a, u) => a + priceOf(u), 0) * .4); if (n) { earn(n); news('bed', 'The hotel is full', `Convention guests spent ${fmt(n)} extra`, { q: 1 }); } }
 function viral() {
   const u = somewhere(clock() + 1), n = 40 + 40 * G.stars; if (!u) return false; if (u.show) u.show.f = 1; G.fame = Math.min(100, G.fame + 2);
   for (let i = 0; i < n; i++) { const p = makePerson('visitor', 0); p.stay = [120, 240]; sched(G.tick + randInt(20, 3 * TPH), p, u.id); }

@@ -59,6 +59,7 @@ const JOBS = { // now: where we are. make: [target, days, reward] or null when i
   money:  { w: 2, icon: 'coins', text: n => `Take in ${fmt(n)} this week`, now: () => (G.goal ? G.goal.c : 0) + G.ledger.inc, make: () => { const L = G.ledger.days.slice(0, 7); return L.length > 6 && [nice(L.reduce((a, d) => a + d.inc, 0) * rand(1.02, 1.12)), 7, .7]; } },
   family: { w: 2, icon: 'family', tool: 'family', text: n => `${n} homes with children`, now: () => homesWithKids().length, make: () => G.stars >= 2 && [homesWithKids().length + randInt(2, 4), randInt(7, 10), .5] },
   wins:   { w: 2, icon: 'ball', text: n => n > 1 ? `See the ${town().team.n} win ${n} games` : `See the ${town().team.n} win a game`, now: () => G.goal ? town().team.wins - G.goal.c : 0, make: () => G.stars >= 3 && seasonDay(today()) < 12 && (Math.random() < .5 ? [1, 5, .4] : [2, 9, .6]) },
+  invent: { w: 3, icon: 'flask', tool: 'lab', text: () => 'Have the lab finish an invention', now: () => G.goal ? G.lab.n - G.goal.c : 0, make: () => { const r = labRate(), k = G.lab.on, d = r && LINES[k] && canStudy(k) ? Math.ceil((needOf(k) - (G.lab.p[k] || 0)) / r) : 99; return d < 9 && [1, d + 2, .5]; } },
   fame:   { w: 2, icon: 'star', tool: 'club', text: n => `Raise the tower's fame to ${n}`, now: () => Math.floor(G.fame), make: () => G.fame < 90 && G.fame > 5 && [Math.min(95, Math.ceil(G.fame + rand(4, 8))), randInt(6, 9), .6] },
 };
 const PAY = [0, .1, .12, .2, .3, .5], LEAST = [0, 4e4, 6e4, 6e4, 0, 0]; // a nice extra while the tower is young, not a shortcut to five stars, but always enough to build something with
@@ -66,7 +67,7 @@ const jobPay = share => Math.max(evPay(share * PAY[G.stars] * (1 + .1 * Math.min
 function newJob() {
   const young = G.stars < 2 && !G.jobs && !G.sc; let L = Object.keys(JOBS).filter(k => !young || k === 'people' || k === 'build').filter(k => k !== (G.goal ? G.goal.k : lastJob)).map(k => [k, JOBS[k].make()]).filter(q => q[1]); if (!L.length) L = [['build', JOBS.build.make()]];
   let r = Math.random() * L.reduce((a, [k]) => a + JOBS[k].w, 0), p = L[0]; for (const q of L) if ((r -= JOBS[q[0]].w) <= 0) { p = q; break; }
-  const [k, [n, days, share]] = p; G.goal = { k, n, end: today() + days, pay: jobPay(share), c: k === 'wins' ? town().team.wins : 0, day: today(), from: 0 }; G.goal.from = k === 'build' || k === 'money' ? 0 : JOBS[k].now(); return G.goal;
+  const [k, [n, days, share]] = p; G.goal = { k, n, end: today() + days, pay: jobPay(share), c: k === 'wins' ? town().team.wins : k === 'invent' ? G.lab.n : 0, day: today(), from: 0 }; G.goal.from = k === 'build' || k === 'money' ? 0 : JOBS[k].now(); return G.goal;
 }
 const jobText = g => JOBS[g.k].text(g.n), jobShare = g => { const v = JOBS[g.k].now(), a = Math.min(g.from, g.n - 1); return clamp((v - a) / (g.n - a), 0, 1); };
 function checkJob(h) {
@@ -83,6 +84,7 @@ const share01 = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
 const AWARDS = { // good ones: how clearly we deserve it, 0 to 1. bad ones too
   happy:  { icon: 'heart', name: 'Happiest Tenants', why: 'Nobody complained. Not even about the elevators', v: () => share01(moodNow(), 74, 92) },
   night:  { icon: 'mask', name: 'Best Night Out', why: 'Come for dinner, leave after breakfast', v: () => venues().length >= 8 ? share01(G.fame, 70, 100) : 0 },
+  ideas:  { icon: 'flask', name: 'Brightest Building', why: 'Even the elevators have ideas now', v: () => share01(G.lab.n, 6, 24) },
   family: { icon: 'family', name: 'Best Place to Grow Up', why: 'A school run without crossing a street', v: () => homesWithKids().length >= 15 ? share01(moodNow(), 60, 85) * (running('school') ? 1 : .6) : 0 },
   clean:  { icon: 'recycle', name: 'Cleanest Tower', why: 'You could eat off the lobby floor. Please don\'t', v: () => G.trash || !count('recycle') ? 0 : share01(trashRoom() / Math.max(1, reach()), 1, 1.4) * .5 + .4 },
   green:  { icon: 'tree', name: 'Greenest Skyline', why: 'Trees at the top, warm rock at the bottom', v: () => .45 * Math.min(1, count('garden') / 2) + .35 * Math.min(1, count('power')) + .2 * share01(count('recycle'), 1, 4) },

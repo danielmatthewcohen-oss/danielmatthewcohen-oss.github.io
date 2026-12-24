@@ -24,7 +24,7 @@ const VENUE = {
   forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
 const SMALL_FAME = { cafe: 1, shop: 2 };
-const SMALL_MAX = { cafe: 36, shop: 9 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0, seatsIn = u => Math.round(maxOf(u.type) * roomy(u)); // 0: always room for one more
+const SMALL_MAX = { cafe: 36, shop: 9 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0, seatsIn = u => Math.round(maxOf(u.type) * roomy(u) * perk(u, 'seats')); // 0: always room for one more
 const LOUD = { arcade: 9, bowling: 13, club: 20, ballroom: 9 }; // what homes and hotel rooms next door, above or below lose
 const wants = t => t || quiet ? DEMAND[t] : DEMAND[0] + .13 * clamp((G.fame - 30) / 70, 0, 1); // the better known the tower, the more people pay the high price
 const isFun = t => !!(VENUE[t] || SMALL_FAME[t]);
@@ -56,7 +56,9 @@ const freshLife = () => ({ fame: 0, fl: 0, vis: 0, visN: 0, trash: 0, grace: 0, 
   // VIPs: who is coming or here, the last report, the highest star they approved, the day after a failed one, raves so far; and where the helipad stands
   visit: null, vipLast: null, vipOk: 3, vipTry: 0, raves: 0, pad: null,
   // the last earthquake, for as long as there is something left to repair, how many there were, and whether the frame has dampers
-  quake: null, quakes: 0, damp: 0 });
+  quake: null, quakes: 0, damp: 0,
+  // what the scientists in the labs have worked out
+  lab: freshLab() });
 let vip = null; // whoever is visiting right now
 function cleanLife(o) { // from a save
   const b = freshLife(); if (!o || typeof o !== 'object') return b;
@@ -70,7 +72,7 @@ function cleanLife(o) { // from a save
   if (L && typeof L === 'object' && L.n && VIP_JOBS.includes(L.j) && Array.isArray(L.m) && L.m.length === 5) b.vipLast = { n: S(L.n, 60), j: L.j, d: N(L.d), for: VIP_PASS[L.for] ? +L.for : 0, m: L.m.map(v => clamp(N(v), 0, 20)), s: clamp(N(L.s), 0, 100), ok: L.ok ? 1 : 0 };
   { const Q = o.quake; if (Q && typeof Q === 'object' && N(Q.n) > 0) b.quake = { m: clamp(+Q.m || 5, 1, 9), d: N(Q.d), n: N(Q.n), lost: N(Q.lost) }; b.quakes = Math.max(0, N(o.quakes)); b.damp = o.damp ? 1 : 0; }
   if (o.pad && Number.isFinite(+o.pad.x)) b.pad = { x: clamp(N(o.pad.x), b.lotL, b.lotR - 12) }; if (b.rave && !b.raves) b.raves = 1;
-  for (const k of ['goal', 'cups', 'town', 'sc', 'cast']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
+  b.lab = cleanLab(o.lab); for (const k of ['goal', 'cups', 'town', 'sc', 'cast']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
 }
 const reach = () => Math.round(G.pop + G.vis); // everyone who lives, works or stays here, plus a normal day's visitors
 const shut = u => !!(u && (u.fire || u.broke || u.hurt));
@@ -83,7 +85,7 @@ function cosy(f) { if (cosyRev !== srev) { cosyRev = srev; cosySet.clear(); for 
 function fameParts() { // what every kind of place adds to the tower's name, the most first
   const out = [];
   for (const t of [...Object.keys(VENUE), 'cafe', 'shop']) {
-    const L = objsOf(t); if (!L.length) continue; let q = 0; for (const u of L) q += shut(u) ? 0 : clamp(rating(u) / 75, .3, 1.15) * fresh(u);
+    const L = objsOf(t); if (!L.length) continue; let q = 0; for (const u of L) q += shut(u) ? 0 : clamp(rating(u) / 75, .3, 1.15) * fresh(u) * perk(u, 'fame');
     out.push({ t, n: L.length, q: q / L.length, v: fameOf(t) * Math.sqrt(L.length) * q / L.length }); // variety counts for more than copies
   }
   return out.sort((a, b) => b.v - a.v);
@@ -134,14 +136,14 @@ function stocked() { // what loading docks add to every sale
   if (stockRev === rev) return stockWas; stockRev = rev; return stockWas = stockNow();
 }
 function stockNow() {
-  const n = objsOf('dock').filter(u => !shut(u)).length; return n ? 1 + .25 * Math.min(1, n * 10 / Math.max(1, venues().length + count('cafe') + count('shop'))) : 1;
+  const n = objsOf('dock').reduce((a, u) => a + (shut(u) ? 0 : perk(u, 'cap')), 0); return n ? 1 + .25 * Math.min(1, n * 10 / Math.max(1, venues().length + count('cafe') + count('shop'))) : 1;
 }
 const EATS = { cafe: 1, restaurant: 1, foodhall: 1 }; let fedRev = -1, fedWas = 1;
 function fedWell(u) { // what fresh food from below adds where people eat
-  if (!EATS[u.type]) return 1; if (fedRev === rev) return fedWas; fedRev = rev; const n = objsOf('farm').filter(o => !shut(o)).length; return fedWas = n ? 1 + .2 * Math.min(1, n * 8 / Math.max(1, eateries())) : 1;
+  if (!EATS[u.type]) return 1; if (fedRev === rev) return fedWas; fedRev = rev; const n = objsOf('farm').reduce((a, o) => a + (shut(o) ? 0 : perk(o, 'cap')), 0); return fedWas = n ? 1 + .2 * Math.min(1, n * 8 / Math.max(1, eateries())) : 1;
 }
 function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.type] ? SHAFTS[o.type].upkeep * o.cars.length : (TYPES[o.type] && TYPES[o.type].upkeep) || 0; return up + (G.pad ? PAD.upkeep : 0); }
-const saved = up => Math.min(up / 2, 8000 * objsOf('power').reduce((a, u) => a + (shut(u) ? 0 : roomy(u)), 0));
+const saved = up => Math.min(up / 2, 8000 * objsOf('power').reduce((a, u) => a + (shut(u) ? 0 : roomy(u) * perk(u, 'cap')), 0));
 const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up)) * HOOK.tax()); };
 
 // ---------- visitors ----------
@@ -159,7 +161,7 @@ function visitors(h, wd) {
   const pk = objsOf('parking').filter(u => !shut(u) && accessible(u)), c = crowd(), we = wd >= 5, w = we ? 1.35 : 1;
   if (h >= 10 && h <= 19) for (const u of objsOf('shop')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.4 * c) * (we ? 1.5 : 1) * enough('shop')), [120, 240], pk);
   if (h >= 8 && h <= 20) for (const u of objsOf('cafe')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.8 * c) * enough('cafe')), [120, 240], pk);
-  for (const u of venues()) { if (shut(u)) continue; const n = guests(u, h, we); if (n) sendVisitors(u, vary(n * roomy(u) * c * w * fresh(u) * cozyBelow(u) / count(u.type) ** .5), VENUE[u.type].stay, pk); }
+  for (const u of venues()) { if (shut(u)) continue; const n = guests(u, h, we); if (n) sendVisitors(u, vary(n * roomy(u) * perk(u, 'draw') * c * w * fresh(u) * cozyBelow(u) / count(u.type) ** .5), VENUE[u.type].stay, pk); }
 }
 function somewhere(h, near) { // an open place, the closer of two picked at random
   const L = [...venues(), ...objsOf('cafe'), ...objsOf('shop')].filter(o => o !== near && !shut(o) && openAt(o.type, h) && o.type !== 'ballroom'); if (!L.length) return null;
@@ -271,6 +273,7 @@ function crews() { // once an hour, and whenever something is paid for: finish w
 }
 function mended(o) { const jam = o.jam; if (o.broke) o.ev = 70; o.broke = o.hurt = o.fix = o.jam = 0; delete o.how; if (jam) invalidate(); else { o.dirty = o.pests = 0; rev++; } HOOK.mended(o); }
 const tidyUp = o => { // a room from a file
+  if (o.up != null) { o.up = LINE_OF[o.type] ? clamp(Math.round(+o.up) || 0, 0, 3) : 0; if (!o.up) delete o.up; }
   for (const k of ['dirty', 'pests', 'broke', 'fire', 'hurt', 'seen', 'last', 'loy', 'fix', 'fx']) if (o[k] != null) o[k] = clamp(Math.round(+o[k]) || 0, 0, 1e9); if (o.show) o.show = SHOWS[o.type] && typeof o.show === 'object' ? { t: String(o.show.t).slice(0, 60), f: clamp(+o.show.f || 0, 0, 1), big: o.show.big ? 1 : 0 } : undefined;
   if (o.hurt) o.how = o.how === 'w' ? 'w' : 'q'; else delete o.how; if (o.mine) o.mine = 1; if (o.party != null) o.party = Array.isArray(o.party) ? o.party.filter(h => h === 13 || h === 18) : []; if (o.book != null) o.book = String(o.book).slice(0, 60); if (o.fam) { o.fam = HOOK.cleanFam(o.fam, o.names); if (!o.fam) delete o.fam; }
 };
@@ -384,7 +387,7 @@ function dig(f, xs) { // the deeper, the better the finds
   if (f >= 0) return; for (const x of xs) { const k = -f * 1000 + x; if (hash(G.seed + k * 7) < .004 - f * .001 && !G.found.includes(k)) { G.found.push(k); if (!G.gift) later(3, payGift); G.gift += 1000 * Math.round(20 + hash(G.seed + k * 13) * 80 * (.6 - f * .12)); } } }
 function payGift() { if (!G.gift) return; const n = G.gift; G.gift = 0; earn(n); const much = !quiet && n > evPay(.1); toast(`The diggers found something old and valuable: ${fmt(n)}`, much ? 'big' : '', { k: 'dig', big: much ? 1 : 0, q: much ? 0 : 1 }); if (much) HOOK.event({ k: 'find' }); }
 
-const trashRoom = () => Math.round((1500 + 1800 * objsOf('recycle').reduce((a, u) => a + (shut(u) ? 0 : roomy(u)), 0)) * HOOK.bins()); // people whose trash gets taken care of
+const trashRoom = () => Math.round((1500 + 1800 * objsOf('recycle').reduce((a, u) => a + (shut(u) ? 0 : roomy(u) * perk(u, 'cap')), 0)) * HOOK.bins()); // people whose trash gets taken care of
 
 // ---------- by the hour and by the day ----------
 function lifeHour(h) {
@@ -405,10 +408,11 @@ function lifeHour(h) {
   checkIcon(); checkFame(); HOOK.surprise(h);
 }
 function lifeDay(d, wd) {
+  labDay();
   G.vis = Math.round(G.vis ? G.vis * .5 + G.visN * .5 : G.visN); G.visN = 0;
   const t = fameTarget(); G.fame = clamp(G.fame + (t - G.fame) * (t > G.fame ? .22 : .1), 0, 100);
   for (const u of allObjs()) if (TYPES[u.type]) {
-    if (u.seen != null || u.last) { u.last = u.seen || 0; u.seen = 0; } if (!quiet && isFun(u.type)) venueDay(u); if (u.show) u.show.f = Math.max(.05, u.show.f * .955);
+    if (u.seen != null || u.last) { u.last = u.seen || 0; u.seen = 0; } if (!quiet && isFun(u.type)) venueDay(u); if (u.show) u.show.f = Math.max(.05, u.show.f * (.955 + .009 * upOf(u)));
     if (u.type === 'ballroom') { u.party = []; if (Math.random() < .5 + G.fame / 150) u.party.push(18); if (wd >= 5 && Math.random() < .5 + G.fame / 200) u.party.push(13); u.book = u.party.length ? pick(PARTIES)() : ''; }
     if (u.broke && u.occ) u.occ = false;
   }
@@ -422,4 +426,56 @@ function lifeDay(d, wd) {
     for (let i = vary(G.pop / 250); i > 0 && L.length; i--) { const p = pick(L), u = G.objs[p.home]; if (!u) continue; if (C.length) { const t = d * TPD + Math.round(rand(10, 16) * TPH); sched(t, p, pick(C).id); sched(t + randInt(150, 300), p, u.id); u.ev = Math.min(100, u.ev + 2); } else { u.ev -= 7; sad++; } }
     if (sad && d % 5 === 0) toast(`${sad} tenants felt unwell and had nowhere to go. A Clinic would help`, 'warn', { q: G.auto });
   }
+}
+
+// ---------- the research lab ----------
+/* Scientists work out better versions of what the tower is made of, one line at a time and three steps to a line.
+   Whatever is built later comes with all of it. What is there already has to be fitted, for a share of what it cost. */
+const LINES = { // on: the kinds of room, or a whole category. does: one step, in words. w: how much a tower gains, for autopilot and for the lab's own choice
+  office: { name: 'Offices', icon: 'office', cat: 'office', does: '6% more rent, and happier people', mood: 3, w: 1, steps: ['Quiet air', 'Desks that stand up', 'Daylight lamps'] },
+  home:   { name: 'Homes', icon: 'home', cat: 'condo', does: 'A quarter more in service charges, and happier people', mood: 4, w: .8, steps: ['Thicker walls', 'Warm floors', 'Kitchens that help'] },
+  hotel:  { name: 'Hotel rooms', icon: 'bed', cat: 'hotel', does: '6% more a night, and happier guests', mood: 3, pay: .06, w: 1, steps: ['Cloud mattresses', 'Rain showers', 'Windows that dim'] },
+  food:   { name: 'Food and shops', icon: 'cup', on: ['cafe', 'restaurant', 'foodhall', 'shop'], does: '8% more on every bill', pay: .08, w: 1.3, steps: ['Order from your seat', 'Open kitchens', 'Tasting counters'] },
+  screen: { name: 'Cinemas and theaters', icon: 'mask', on: ['cinema', 'theatre'], does: '6% more guests, and shows stay fresh longer', draw: .06, w: 1.1, steps: ['Sound from everywhere', 'Reclining seats', 'Laser light'] },
+  night:  { name: 'Nightlife', icon: 'music', on: ['club', 'jazz', 'ballroom'], does: 'A quarter less noise, and 6% more from every guest', pay: .06, w: 1, steps: ['Floating floors', 'Double doors', 'Silent walls'] },
+  play:   { name: 'Games and sports', icon: 'ball', on: ['arcade', 'bowling', 'rink', 'arena'], does: '10% more guests, and room for them', draw: .1, seats: .1, w: 1.1, steps: ['Quicker turnstiles', 'Team play', 'Instant replays'] },
+  wonder: { name: 'Sights', icon: 'spark', on: ['aquarium', 'garden', 'spa', 'observatory', 'cavern', 'forum'], does: '8% more fame, and 6% more guests', draw: .06, fame: .08, w: 1.2, steps: ['Audio guides', 'Evening lights', 'Tours behind the scenes'] },
+  lift:   { name: 'Elevators', icon: 'lift', does: 'Every car takes 12% more people', w: 2.2, steps: ['Wider doors', 'Slim motors', 'Cars that share the calls'] },
+  green:  { name: 'Machinery', icon: 'recycle', on: ['recycle', 'power', 'farm', 'dock'], does: 'Recycling, power, farms and docks do 15% more', cap: .15, w: .8, steps: ['Smart sorting', 'Heat pumps', 'Robot carts'] },
+};
+const LINE_OF = {}; for (const k in LINES) for (const t in TYPES) if (LINES[k].cat ? TYPES[t].cat === LINES[k].cat : (LINES[k].on || []).includes(t)) LINE_OF[t] = k; for (const t in SHAFTS) LINE_OF[t] = 'lift';
+const NEED = [50, 130, 280], STEP_STAR = [2, 3, 4], PATENT = 110, FUND = [0, 3000, 9000], FUND_X = [1, 1.5, 2]; // research points for each step, the star it takes, and what more money for the scientists does
+const freshLab = () => ({ on: '', p: {}, lv: {}, fund: 0, n: 0, pat: 0, mine: 0, mf: 0 }); // the line they work on, points and steps so far by line, the budget, inventions and patents so far; mine: the player chose the line, mf: the budget
+function cleanLab(o) {
+  const b = freshLab(); if (!o || typeof o !== 'object') return b; const N = (v, a, z) => clamp(Math.round(+v) || 0, a, z);
+  for (const k in LINES) { const v = N(o.lv && o.lv[k], 0, 3), p = clamp(+(o.p && o.p[k]) || 0, 0, 200); if (v) b.lv[k] = v; if (p) b.p[k] = p; b.n += v; } { const p = clamp(+(o.p && o.p.patent) || 0, 0, PATENT); if (p) b.p.patent = p; }
+  if (o.on === 'patent' || Object.hasOwn(LINES, String(o.on))) b.on = String(o.on); b.fund = N(o.fund, 0, 2); b.pat = N(o.pat, 0, 1e6); b.mine = o.mine ? 1 : 0; b.mf = o.mf ? 1 : 0; return b;
+}
+const lineLv = k => G.lab.lv[k] || 0, lvFor = t => LINE_OF[t] ? lineLv(LINE_OF[t]) : 0, upOf = u => u.up || 0; // steps invented, and steps this very room has
+const perk = (u, what) => { const L = u.up && LINES[LINE_OF[u.type]]; return L && L[what] ? 1 + L[what] * u.up : 1; }, liftMood = u => { const L = u.up && LINES[LINE_OF[u.type]]; return L && L.mood ? L.mood * u.up : 0; };
+const labsOn = () => objsOf('lab').filter(u => u.occ && !shut(u) && accessible(u));
+const labRate = (f = G.lab.fund) => { const L = labsOn(); return L.length ? L.reduce((a, u) => a + .5 + rating(u) / 200, 0) / L.length * 8 * L.length ** .6 * FUND_X[f] : 0; }; // points a day
+const canStudy = k => k === 'patent' ? true : Object.hasOwn(LINES, k) && lineLv(k) < 3 && G.stars >= STEP_STAR[lineLv(k)], needOf = k => k === 'patent' ? PATENT : NEED[Math.min(2, lineLv(k))], patentPay = () => 45000 * G.stars;
+const inLine = k => k === 'lift' ? shafts() : allObjs().filter(o => LINE_OF[o.type] === k), stepCost = u => SHAFTS[u.type] ? Math.round(SHAFTS[u.type].car * .15 * u.cars.length / 100) * 100 : Math.max(500, Math.round(TYPES[u.type].cost * .05 / 100) * 100);
+const fitCost = u => Math.max(0, lvFor(u.type) - upOf(u)) * stepCost(u), toFit = k => inLine(k).filter(u => fitCost(u) > 0 && !(TYPES[u.type] && shut(u)));
+function lineWorth(k) { const L = inLine(k); return L.reduce((a, u) => a + (SHAFTS[u.type] ? SHAFTS[u.type].car * u.cars.length * .5 : TYPES[u.type].cost), 0) * LINES[k].w / (needOf(k) - (G.lab.p[k] || 0) * .9); }
+function nextStudy() { let to = 'patent', b = 0; for (const k in LINES) if (canStudy(k)) { const v = lineWorth(k) + 1; if (v > b) { b = v; to = k; } } return to; } // what would do this tower the most good for the least work
+function study(k, mine) { if (!canStudy(k)) return false; G.lab.on = k; G.lab.mine = mine ? 1 : 0; return true; }
+function setFund(n, mine) { G.lab.fund = clamp(n, 0, 2); G.lab.mf = mine ? 1 : 0; }
+function labDay() { // each midnight
+  const R = G.lab, n0 = labsOn().length; if (!n0) return; let cost = FUND[R.fund] * n0; if (cost && G.money < cost * 3) { R.fund = 0; cost = 0; if (!quiet) toast('There is no money for extra research. The labs go on without it', 'warn', { k: 'flask', page: 'lab', q: G.auto }); } if (cost) spend(cost);
+  if (!canStudy(R.on)) study(nextStudy()); else if (R.on === 'patent' && !R.mine && nextStudy() !== 'patent') study(nextStudy());
+  const k = R.on; R.p[k] = (R.p[k] || 0) + labRate(); if (R.p[k] < needOf(k)) return; R.p[k] -= needOf(k);
+  if (k === 'patent') { R.pat++; earn(patentPay()); if (!quiet) toast(`Another company bought one of the lab's patents for ${fmt(patentPay())}`, '', { k: 'flask', q: 1 }); return; }
+  const v = R.lv[k] = lineLv(k) + 1; R.n++; const L = toFit(k), c = L.reduce((a, u) => a + fitCost(u), 0), S = LINES[k].steps[v - 1]; study(nextStudy());
+  if (!quiet) { logLine(`The lab invented ${S.toLowerCase()} for ${LINES[k].name.toLowerCase()}`, { k: 'flask' }); HOOK.event({ k: 'invent', line: k, v, name: S, n: L.length, cost: c }); }
+}
+function fit(u) { const c = fitCost(u); if (!c || G.money < c) return false; spend(c); u.up = lvFor(u.type); rev++; return true; }
+function fitLine(k, most = G.money) { // as many as the money goes for, the ones people use first
+  let n = 0, c = 0; for (const u of toFit(k).sort((a, b) => (b.occ ? 1 : 0) - (a.occ ? 1 : 0) || (b.earned || 0) - (a.earned || 0))) { const x = fitCost(u); if (c + x > most || !fit(u)) break; c += x; n++; } return { n, c };
+}
+function apLab() { // autopilot, once a day: the budget, and fitting what was invented
+  const R = G.lab; if (!R.mf && labsOn().length) R.fund = spare() > 12e6 ? 2 : spare() > 2.5e6 ? 1 : 0;
+  let left = Math.max(0, (spare() - nestEgg()) * .3); if (left < 5000) return;
+  for (const k of Object.keys(LINES).filter(k => lineLv(k)).sort((a, b) => LINES[b].w - LINES[a].w)) { const { n, c } = fitLine(k, left); left -= c; if (n > 2) { apLog(`Fitted ${LINES[k].steps[lineLv(k) - 1].toLowerCase()} in ${n} ${k === 'lift' ? 'elevators' : 'rooms'}`); break; } }
 }

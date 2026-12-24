@@ -40,7 +40,7 @@ const changes = o => (route(0, o.f) || []).filter(g => g.kind === 'e').length;
 
 // ---------- one room ----------
 function noisyOne(u) { // the neighbour making the most noise
-  let best = null, most = 0; const at = (f, x, k) => { const c = cell(f, x), o = c > 0 && G.objs[c], n = o ? (LOUD[o.type] || 0) * k : 0; if (n > most) { most = n; best = o; } };
+  let best = null, most = 0; const at = (f, x, k) => { const c = cell(f, x), o = c > 0 && G.objs[c], n = o ? (LOUD[o.type] || 0) * k * (1 - .25 * (LINE_OF[o.type] === 'night' && o.up || 0)) : 0; if (n > most) { most = n; best = o; } };
   at(u.f, u.x - 1, 1); at(u.f, u.x + u.w, 1); for (let i = 0; i < u.w; i++) { at(u.f - 1, u.x + i, .8); at(u.f + 1, u.x + i, .8); } return best;
 }
 const cheaper = o => (o.tier || 0) < 2 && priced(o.type) ? { label: `Lower the price to ${TIERS[o.tier + 1]}`, do: 'tier', id: o.id, tier: o.tier + 1 } : null;
@@ -98,13 +98,14 @@ function troubles() { // up to eight things worth looking at, the worst first; r
   if (G.stars >= 3 && G.pop > 800 && !count('clinic')) put('sick', 50, 'Nowhere to go when you feel unwell', 'A few tenants get ill every day, and it makes them unhappy', [], auto, { label: 'Build a Clinic', do: 'tool', type: 'clinic' });
   // empty rooms, type by type
   for (const t of Object.keys(TYPES)) { if (!['office', 'condo'].includes(TYPES[t].cat)) continue; const L = objsOf(t), E = L.filter(o => !o.occ && !strandedNow(o) && !shut(o)); if (E.length < 4 || E.length < L.length * .2) continue; const hi = E.filter(o => (o.tier || 0) < 2); put('empty', 20 + E.length, `${calls1(E.length, 'empty ' + (t === 'hq' ? 'HQ' : TYPES[t].name.toLowerCase()))}`, `Out of ${L.length}. A lower price fills them faster`, E, G.auto && !heldType(t) ? 'auto' : 'you', hi.length ? { label: 'Lower their prices', do: 'lower', ids: hi.map(o => o.id) } : null); }
+  { const k = Object.keys(LINES).filter(k => lineLv(k)).map(k => [k, toFit(k)]).sort((a, b) => b[1].length * LINES[b[0]].w - a[1].length * LINES[a[0]].w)[0]; if (k && k[1].length) { const [j, L] = k, c = L.reduce((a, o) => a + fitCost(o), 0); put('fit', 12, `${LINES[j].steps[lineLv(j) - 1]}, ready to fit`, `${calls1(L.length, j === 'lift' ? 'elevator' : 'room')} still without it. ${LINES[j].does}`, L, auto, { label: L.length === 1 ? 'Fit it' : 'Fit them all', cost: c, do: 'fit', line: j }); } }
   const S = venues().filter(o => o.show && o.show.f < .28 && !shut(o)); if (S.length) put('shows', 15 + S.length, S.length === 1 ? `${nameOf(S[0])} needs something new` : `${S.length} places need something new`, 'Everyone has seen what is on, so fewer people come', S, auto, { label: S.length === 1 ? 'Book a new show' : 'Book new shows', cost: S.reduce((a, o) => a + SHOWS[o.type].cost[0], 0), do: 'shows', ids: S.map(o => o.id) });
   return trWas = out.sort((a, b) => (a.who === 'better') - (b.who === 'better') || b.w - a.w).slice(0, 8);
 }
 // do what a fix says; true when something changed. Tools are picked up by HOOK.tool, which the interface provides.
 function doFix(x) {
   if (!x) return false; const o = x.id && G.objs[x.id]; trKey = '';
-  if (x.cost && G.money < x.cost && !['repair', 'shows'].includes(x.do)) { toast('Not enough money', 'bad'); return false; }
+  if (x.cost && G.money < x.cost && !['repair', 'shows', 'fit'].includes(x.do)) { toast('Not enough money', 'bad'); return false; }
   switch (x.do) {
     case 'car': if (!o || o.cars.length >= 8) return false; spend(SHAFTS[o.type].car); o.cars.push(newCar(o)); toast(`Added a car to the ${SHAFTS[o.type].name.toLowerCase()} ${spanName(o)}`); return true;
     case 'fast': if (!o || !modernize(o)) return false; toast('Modernized. Quicker motors and roomier cars'); return true;
@@ -112,6 +113,7 @@ function doFix(x) {
     case 'tier': if (!o) return false; o.tier = x.tier; rev++; return true;
     case 'lower': { let n = 0; for (const i of x.ids) { const u = G.objs[i]; if (u && u.tier < 2) { u.tier++; n++; } } rev++; if (n) toast(`Lowered the price of ${calls1(n, 'room')}`); return n > 0; }
     case 'repair': { let n = 0; for (const i of x.ids) { const u = G.objs[i]; if (!u || !wrecked(u) || u.fix) continue; if (G.money < repairCost(u)) { if (!n) toast('Not enough money', 'bad'); break; } if (repair(u)) n++; } if (n) toast(n === 1 ? 'The repair crew is on its way' : `Repair crews are on their way to ${n} places`); return n > 0; }
+    case 'fit': { const { n, c } = fitLine(x.line); toast(n ? `Fitted ${calls1(n, x.line === 'lift' ? 'elevator' : 'room')} for ${fmt(c)}` : 'Not enough money', n ? '' : 'bad'); return n > 0; }
     case 'shows': { let n = 0; for (const i of x.ids) { const u = G.objs[i]; if (!u || !SHOWS[u.type]) continue; if (G.money < SHOWS[u.type].cost[0]) { if (!n) toast('Not enough money', 'bad'); break; } if (newShow(u, false)) n++; } if (n) toast(`Booked ${calls1(n, 'new show')}`); return n > 0; }
     case 'engine': callEngine(); return true;
     case 'tool': return !!(HOOK.tool && HOOK.tool(x.type, o || null));

@@ -48,10 +48,10 @@ function chart(el, { days, series, bars, value, unit = 'Day ' }) { // one axis; 
 }
 
 // ---------- the desk ----------
-const PAGES = [['today', 'Today', 'star'], ['people', 'People', 'people'], ['business', 'Business', 'cash'], ['city', 'City', 'vote'], ['pilot', 'Autopilot', 'auto']];
+const PAGES = [['today', 'Today', 'star'], ['people', 'People', 'people'], ['business', 'Business', 'cash'], ['lab', 'Research', 'flask'], ['city', 'City', 'vote'], ['pilot', 'Autopilot', 'auto']];
 const SUBS = { today: [['goals', 'Goals and news'], ['rates', 'Ratings']], business: [['money', 'Money'], ['prices', 'Prices'], ['places', 'Places'], ['rooms', 'Rooms']], city: [['town', 'Around town'], ['cups', 'Trophies']], pilot: [['plan', 'Strategy'], ['learn', 'Learning']] };
 const subOf = { today: 'goals', business: 'money', city: 'town', pilot: 'plan' }; // the part of each page that was open last
-const OLD = { goals: 'today/goals', needs: 'today/goals#needs', grow: 'today/goals#grow', news: 'today/goals#news', tenants: 'today/rates#happy', rates: 'today/rates', fame: 'today/rates#fame', happy: 'today/rates#happy', lift: 'today/rates#lift', clean: 'today/rates#clean', safe: 'today/rates#safe', crowd: 'today/rates#crowd', cups: 'city/cups', city: 'city/town', money: 'business/money', prices: 'business/prices', places: 'business/places', tower: 'business/rooms', people: 'people', pilot: 'pilot' }; // short names for places on the desk
+const OLD = { goals: 'today/goals', needs: 'today/goals#needs', grow: 'today/goals#grow', news: 'today/goals#news', tenants: 'today/rates#happy', rates: 'today/rates', fame: 'today/rates#fame', happy: 'today/rates#happy', lift: 'today/rates#lift', clean: 'today/rates#clean', safe: 'today/rates#safe', crowd: 'today/rates#crowd', cups: 'city/cups', city: 'city/town', money: 'business/money', prices: 'business/prices', places: 'business/places', tower: 'business/rooms', people: 'people', lab: 'lab', fit: 'lab#fit', pilot: 'pilot' }; // short names for places on the desk
 const pageY = {}, opened = new Set(); let deskAt = 0, deskMoved = 0;
 const deskKey = () => desk + (subOf[desk] ? '/' + subOf[desk] : '');
 function showReports(name = 'goals', keep) { // opens the desk at a place: 'goals', 'prices', 'needs' and so on
@@ -178,7 +178,7 @@ const BODY = {
 };
 const waitOf = s => { const w = typeof shaftWait === 'function' ? shaftWait(s) : null; return w && w.n ? w.avg : (s.nq || 0) / 1000; };
 const liftRow = s => { const w = typeof shaftWait === 'function' ? shaftWait(s) : null; return listRow(`data-go="${s.id}"`, 'lift', `${SHAFTS[s.type].name}, ${flName(s.bot)} to ${flName(s.top)}`, `${plural(s.cars.length, 'car')}${w && w.n ? `, average wait ${w.avg < 1 ? 'under a minute' : plural(Math.round(w.avg), 'minute')}` : s.nq > 1 ? `, ${s.nq} waiting now` : ''}`); };
-const TROUBLE_ICON = { fire: 'flame', broke: 'cash', repair: 'fix', cut: 'stairs', better: 'smile', wait: 'lift', queue: 'lift', price: 'tag', noise: 'bell', pests: 'warn', trash: 'recycle', cramped: 'family', picky: 'crown', dirty: 'bed', sick: 'heat', empty: 'home', shows: 'mask' };
+const TROUBLE_ICON = { fire: 'flame', broke: 'cash', repair: 'fix', cut: 'stairs', better: 'smile', wait: 'lift', queue: 'lift', price: 'tag', noise: 'bell', pests: 'warn', trash: 'recycle', cramped: 'family', picky: 'crown', dirty: 'bed', sick: 'heat', empty: 'home', shows: 'mask', fit: 'flask' };
 function troubleRow(t) {
   const who = { auto: ['auto', 'Autopilot is on it'], better: ['check', 'Getting better'] }[t.who], ids = (t.ids || []).filter(i => G.objs[i]), k = 't' + t.k + ids[0], on = ids.length > 1 && opened.has(k);
   return `<div class="job ${t.who}">${icon(TROUBLE_ICON[t.k] || 'warn')}<span><b>${esc(t.title)}</b><small>${esc(t.detail || '')}</small>${who ? `<em>${icon(who[0])}${who[1]}</em>` : ''}</span><span class="two">${t.fix && t.who !== 'better' ? fixBtn(t.fix, t.who === 'you' ? 'pri' : '') : ''}${ids.length === 1 ? `<button class="btn" data-go="${ids[0]}">Show me</button>` : ids.length ? `<button class="btn" data-open="${k}">${on ? 'Hide them' : `Show all ${ids.length}`}</button>` : ''}</span>${on ? `<div class="ppl">${ids.slice(0, 60).map(i => SHAFTS[G.objs[i].type] ? liftRow(G.objs[i]) : roomRow(G.objs[i])).join('')}</div>` : ''}</div>`;
@@ -226,5 +226,5 @@ function deskClick(t, d) { // true when it was for the desk
   if (d.def) { const [ref, i] = d.def.split(':'); setPrice(typesFor(ref), +i); return again(); }
   if (d.hold) { const T = typesFor(d.hold), on = !T.every(byMe); for (const x of T) setHold(x, on); save(); showToast(on ? 'These prices are yours now' : 'Autopilot sets these prices again', 'auto'); return again(); }
   if (d.sw) { flipSwitch(t, d.sw); return true; }
-  return aimClick(d) || pilotClick(d);
+  if (labClick(d)) return again(); return aimClick(d) || pilotClick(d);
 }

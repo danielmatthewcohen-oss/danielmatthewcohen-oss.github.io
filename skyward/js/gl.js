@@ -204,7 +204,7 @@ const View = (() => {
     }
     // a slim light under every room in the colour of its kind, so the tower can be read at a glance
     const line = prop('edge', { stat: true, line: true }, 'k');
-    for (const o of allObjs()) if (TYPES[o.type]) { const t = catOf(o.type), n = o.type === 'lobby' ? null : o; if (n) B(line, o.x + .1, o.f * 3 - .2, .13, o.x + o.w - .1, o.f * 3 - .09, .15, VENUE[t] && t !== 'garden' && t !== 'restaurant' && t !== 'foodhall' ? blendHex(KIND[t], 0, .22) : KIND[t] || 0x8a94a2); }
+    for (const o of allObjs()) if (TYPES[o.type]) { const t = catOf(o.type), n = o.type === 'lobby' ? null : o; if (n) B(line, o.x + .1, o.f * 3 - .2, .13, o.x + o.w - .1, o.f * 3 - .09, .15, VENUE[t] && t !== 'garden' && t !== 'restaurant' && t !== 'foodhall' ? blendHex(KIND[t], 0, .22) : KIND[t] || 0x8a94a2); if (n) for (let i = 0; i < upOf(o); i++) B(line, o.x + .35 + i * .5, o.f * 3 - .22, .13, o.x + .68 + i * .5, o.f * 3 - .07, .165, 0xfff6d8); /* one light for each upgrade */ }
     for (const o of objsOf('lobby')) for (const [a, b] of runs(o.f, (g, x) => cell(g, x) === o.id)) B(line, a + .1, o.f * 3 - .2, .13, b - .1, o.f * 3 - .09, .15, KIND.lobby);
     // roofs
     let top = null; roof = null; const PX = G.pad ? G.pad.x : 1e6, PF = padFloor(), under = (x, f) => PX < 1e6 && x > PX - 1.6 && x < PX + PAD.w + 1.6 && PF - f < 2;

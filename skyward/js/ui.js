@@ -9,6 +9,7 @@ const plural = (n, w, many) => n.toLocaleString() + ' ' + (n === 1 ? w : many ||
 
 // ---------- icons (24 x 24 line drawings) ----------
 const ICON = {
+  flask: '<path d="M9.5 3h5M10.5 3v6.2L5.2 18a2 2 0 0 0 1.7 3h10.2a2 2 0 0 0 1.7-3l-5.3-8.8V3M7.8 14.5h8.4"/>',
   helipad: '<circle cx="12" cy="12" r="9"/><path d="M9.2 8v8M14.8 8v8M9.2 12h5.6"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   p1: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',

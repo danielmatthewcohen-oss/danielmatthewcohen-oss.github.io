@@ -5,7 +5,7 @@ global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { sto
 vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios', 'cast', 'insight'].filter(f => fs.existsSync(path.join(__dirname, `../js/${f}.js`))).map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
 ;(() => {
   const CAUSES_OK = ['wait', 'price', 'noise', 'trash', 'pests', 'cramped', 'picky', 'cut', 'repair', 'fire']; let bad = 0, n = 0; const is = (what, ok, more = '') => { n++; if (!ok) { bad++; console.log('FAILED', what, more); } };
-  const lot = (top = 6) => { newGame(); G.money = 1e9; G.stars = 5; G.calm = true; G.vipAt = 1e9; placeRange('lobby', 0, 10, 49); placeRange('lobby', 0, 70, 109); for (let f = 1; f <= top; f++) placeRange('floor', f, 10, 109); for (let f = -1; f >= -4; f--) placeRange('floor', f, 10, 109); };
+  const lot = (top = 6) => { newGame(); G.money = 1e9; G.stars = 5; G.calm = true; G.vipAt = G.vipTry = 1e9; G.vipOk = Math.max(3, G.stars); placeRange('lobby', 0, 10, 49); placeRange('lobby', 0, 70, 109); for (let f = 1; f <= top; f++) placeRange('floor', f, 10, 109); for (let f = -1; f >= -4; f--) placeRange('floor', f, 10, 109); };
   const why = (o, k) => roomWhy(o).find(w => w.k === k), first = t => objsOf(t)[0], tr = k => { trKey = ''; return troubles().find(q => q.k === k); };
 
   lot(); placeUnit('office', 5, 20); const A = first('office'); is('no elevator is the reason', why(A, 'cut') && roomWhy(A)[0].k === 'cut'); is('and the fix is to build one', why(A, 'cut').fix.do === 'tool' && why(A, 'cut').fix.type === 'elev');
@@ -17,7 +17,7 @@ vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenar
 
   is('high price counts', why(A, 'price').lost === 12 && why(A, 'price').fix.tier === 1); is('and can be lowered', doFix(why(A, 'price').fix) && A.tier === 1 && !why(A, 'price'));
   placeUnit('condo', 2, 20); placeUnit('club', 2, 28); const H = first('condo'); is('the loud neighbor is named', why(H, 'noise') && why(H, 'noise').id === first('club').id); G.trash = 9; is('trash', !!why(H, 'trash') && tr('trash').who === 'better'); G.vis = 9000; is('trash that needs a new center', tr('trash').fix && tr('trash').who === 'you'); G.trash = 0; G.vis = 0;
-  first('club').hurt = 1; const R = tr('repair'); is('repairs', R && R.fix.cost === repairCost(first('club')) && doFix(R.fix) && !first('club').hurt && !tr('repair')); placeUnit('cinema', 3, 20); newShow(first('cinema')); first('cinema').show.f = .1; is('old shows', tr('shows') && doFix(tr('shows').fix) && first('cinema').show.f === 1);
+  first('club').hurt = 1; const R = tr('repair'); is('repairs', R && R.fix.cost === repairCost(first('club')) && doFix(R.fix) && first('club').fix > 1 && !tr('repair') && tr('mending')); mended(first('club')); is('repaired', !wrecked(first('club')) && !tr('mending')); placeUnit('cinema', 3, 20); newShow(first('cinema')); first('cinema').show.f = .1; is('old shows', tr('shows') && doFix(tr('shows').fix) && first('cinema').show.f === 1);
   G.money = 100; is('no money, no fix', !doFix({ do: 'car', id: E.id, cost: 60000 })); G.money = 1e9; is('unknown fix is harmless', !doFix(null) && !doFix({ do: 'x' }));
 
   // the ratings on the left

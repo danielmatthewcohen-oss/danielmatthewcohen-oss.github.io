@@ -38,7 +38,7 @@ function tick(now) {
   moveCam(dt, frac); if (thumbQueue.length && View.ready) makeThumb(); const jolt = shakeCam(dt); if (jolt) { cam.x += jolt[0]; cam.y += jolt[1]; }
   View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? undefined : photoHour }); if (now - stripAt > 1200) { stripAt = now; fillStrip(); } if (wantShot) takeShot();
   if (!document.body.classList.contains('shoot')) drawOverlay(dt); if (jolt) { cam.x -= jolt[0]; cam.y -= jolt[1]; } tunePicture(dt, busy);
-  if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAim(); drawRates(); drawAlert(); runPractice(); tourCheck(); }
+  if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAim(); drawRates(); mullCheck(); drawAlert(); runPractice(); tourCheck(); }
 }
 function afterLoad(fly) {
   G.pilot = tidyPilot(G.pilot); if (G.auto && !G.pilot) takeOff();
@@ -49,7 +49,7 @@ const fail = msg => { if (!window.bootLost) bootFail(msg); };
 
 async function boot() {
   if (window.bootLost) return; // a file is missing, and index.html is already saying so
-  document.body.classList.toggle('calm', prefs.calm); for (const k in Sound.on) Sound.on[k] = !!prefs[k];
+  document.body.classList.toggle('calm', prefs.calm); for (const k in Sound.on) Sound.on[k] = !!prefs[k]; Sound.pickTune(prefs.tune, clamp(+prefs.vol || 0, 0, 2));
   const slow = setTimeout(() => { if ($('bootAgain').classList.contains('hidden')) $('bootMsg').textContent = 'Getting the graphics ready. It only takes this long the first time.'; }, 2500);
   if (!await View.init(cv)) return fail('This browser can\'t draw 3D graphics (it needs WebGL 2). On an iPad, update to iPadOS 15 or later.');
   slot = isInt(prefs.slot, 0, 3) ? prefs.slot : 0; let ok = false; try { ok = load(); } catch (e) { console.error(e); try { localStorage.setItem(SAVE_KEYS[slot] + '-broken', localStorage.getItem(SAVE_KEYS[slot])); } catch (_) {} }

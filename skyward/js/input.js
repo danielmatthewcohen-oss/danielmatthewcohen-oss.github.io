@@ -3,7 +3,7 @@
 
 // ---------- camera ----------
 let glide = { x: 0, y: 0 }, flight = null, zoomTo = null, follow = null;
-const lotW = () => G.lotR - G.lotL, minZoom = () => clamp(Math.min(innerWidth / (Math.max(COLS, lotW()) + 70), innerHeight / 262, (innerHeight - 230) / (highest() * 3 + 14)), .9, 5), MAXZ = 130;
+const lotW = () => G.lotR - G.lotL, minZoom = () => clamp(Math.min(innerWidth / (Math.max(COLS, lotW()) + 70), innerHeight / 262, (innerHeight - 230) / (highest() * 3 + 14)), .5, 5), MAXZ = 130;
 const inLot = x => clamp(x, Math.min(0, G.lotL) - 28, Math.max(COLS, G.lotR) + 28);
 function clampCam() { cam.z = clamp(cam.z, minZoom(), MAXZ); cam.x = inLot(cam.x); cam.y = clamp(cam.y, MINF * 3 - 3, (Math.max(75, G.top) + 6) * 3); }
 function stopCam() { glide.x = glide.y = 0; flight = zoomTo = null; }
@@ -106,10 +106,12 @@ function personAt(sx, sy) { // whoever is closest to the finger, if people are b
   if (cam.z >= View.Q.card) { const id = cell(f, Math.floor(w.x)), o = id > 0 && G.objs[id]; if (o && o.who) o.who.forEach(near); }
   return best;
 }
+function padAt(sx, sy) { const w = View.toWorld(sx, sy), y = (padFloor() + 1) * 3; return !!G.pad && w.x > G.pad.x && w.x < G.pad.x + PAD.w && w.y > y - .2 && w.y < y + Math.max(4.6, 26 / cam.z); }
 function tapLook(sx, sy, t) {
-  const twice = t - lastTap.t < 320 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 34; lastTap = { t: twice ? 0 : t, x: sx, y: sy };
-  if (twice) { const w = View.toWorld(sx, sy); if (cam.z < 30) flyTo(w.x, w.y, clamp(cam.z * 2.6, 22, 58), 480); else { const v = homeView(); flyTo(v.x, v.y, v.z); } return; }
-  const p = personAt(sx, sy); if (p) { Sound.play('tap'); return selectPerson(p); }
+  const twice = t - lastTap.t < 320 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 34, had = twice ? lastTap.had : !P.classList.contains('hidden'); lastTap = { t: twice ? 0 : t, x: sx, y: sy, had };
+  if (twice) { const w = View.toWorld(sx, sy); if (!had) closePanel(); // the first tap opened it, and that was not what they meant
+    if (cam.z < 30) flyTo(w.x, w.y, clamp(cam.z * 2.6, 22, 58), 480); else { const v = homeView(); flyTo(v.x, v.y, v.z); } return; }
+  if (padAt(sx, sy)) { Sound.play('tap'); return showReports('vip'); } const p = personAt(sx, sy); if (p) { Sound.play('tap'); return selectPerson(p); }
   const c = toCell(sx, sy), top = frontId(c.f, c.cx), back = cell(c.f, c.cx), id = top !== back && isRoom(back) && selected === top ? back : top; if (c.f >= 0 && c.f < 3 && lotsForSale().some(q => Math.abs(c.wx - q.x) < 6)) { Sound.play('tap'); return showReports('goals'); }
   if (id > 0) { Sound.play('tap'); selectObj(id, cam.z < 9); } else closePanel(); // from far away a tap also takes you there
 }
@@ -127,11 +129,16 @@ function slideTo(x, check) { if (!check(x).ok) for (const k of [1, -1, 2, -2, 3,
 let spotMark = null, spotN = 0, spotFor = '';
 function showSpot(by) { // by: the room this is meant to help, if there is one
   const t = tool, S = SHAFTS[t]; if (t !== spotFor) { spotFor = t; spotN = 0; } let L;
-  if (S) L = bestShafts(t, by); else if (TYPES[t] && t !== 'lobby') { L = bestSpots(t); if (by) L.sort((a, b) => Math.abs(a.f - by.f) - Math.abs(b.f - by.f)); } else return false;
+  if (S) L = bestShafts(t, by); else if (TYPES[t] && t !== 'lobby') { L = bestSpots(t); if (by) L.sort((a, b) => Math.abs(a.f - by.f) - Math.abs(b.f - by.f)); } else if (t === 'helipad') L = bestPads(); else return false;
   const what = toolInfo(t).name; if (!L.length) { showToast(TYPES[t] && G.stars < TYPES[t].star ? `${what} unlocks at ${TYPES[t].star} stars` : `There is no room for ${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what} yet. Add a floor, or remove something`, 'bad'); return false; }
   const q = L[spotN++ % L.length], h = q.h || 1, dock = $('dock').getBoundingClientRect(), hide = innerHeight - Math.min(innerHeight, dock.top), z = clamp(Math.min(innerWidth * .5 / Math.max(q.w, 24), (innerHeight - hide - 150) / (h * 3 + 8)), minZoom(), 24), s = typeof viewShift === 'function' ? viewShift() : [0, 0];
   spotMark = { t, f: q.f, x: q.x, w: q.w, h, at: performance.now() }; follow = null; flyTo(q.x + q.w / 2 - s[0] / z, (q.f + h / 2) * 3 - (hide / 2 - 30) / z, z, 700); return true;
 }
+function bestPads() { // the highest roofs with room for all of it first, away from where the pad is now
+  const out = []; for (let x = G.lotL; x + PAD.w <= G.lotR; x += 1) { const r = checkPad(x); if ((r.ok || r.why === 'Not enough money') && !(G.pad && Math.abs(G.pad.x - x) < PAD.w)) out.push({ f: r.f + 1, x: r.x, w: PAD.w, h: 1, v: r.f - (r.n < PAD.w ? 1000 : 0) }); }
+  out.sort((a, b) => b.v - a.v); const far = []; for (const q of out) if (!far.some(r => Math.abs(r.x - q.x) < PAD.w)) far.push(q); return far.slice(0, 6);
+}
+const padX = c => { const x = Math.round(c.wx - PAD.w / 2); for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) if (checkPad(x + d).ok) return x + d; return x; };
 function bestShafts(t, by) { // free columns, the ones that reach the most floors first
   const out = [], top = Math.min(G.top, Math.max(towerTop(), 1)), S = SHAFTS[t]; if (G.stars < S.star) return out;
   for (let x = G.lotL; x + 3 <= G.lotR; x++) { let f = by ? by.f : 0; if (!colFree(x, f, f) || !cell(f, x + 1)) continue; let a = f, b = f; while (b < top && b - a + 2 <= spanOf(t) && colFree(x, b + 1, b + 1)) b++; while (a > (by ? MINF : 0) && b - a + 2 <= spanOf(t) && colFree(x, a - 1, a - 1) && (a - 1 >= 0 || cell(a - 1, x + 1))) a--; if (b > a) out.push({ f: a, x, w: 3, h: b - a + 1, v: Math.min(b - a, 40) - Math.abs(x - 60) * .05 }); }
@@ -142,7 +149,7 @@ function drawSpots() {
   const T = TYPES[tool]; if (spotMark && (spotMark.t !== tool || performance.now() - spotMark.at > 60000)) spotMark = null; if (!T || tool === 'lobby') { if (!spotMark) return; }
   const v = View, beat = calm() ? .5 : .5 + .5 * Math.sin(v.time * 3.2), poor = T && G.money < T.cost, col = poor ? '255,192,70' : '110,235,170', box = (q, w, h, pad = 0) => { const a = v.project(q.x, (q.f + h) * 3 - .3, 0), b = v.project(q.x + w, q.f * 3 + .05, 0); return [a.x - pad, a.y - pad, b.x - a.x + pad * 2, b.y - a.y + pad * 2]; };
   if (T && tool !== 'lobby') for (const q of spotsFor(tool)) { const [x, y, w, h] = box(q, q.w, 1); if (y > v.H || y + h < 0 || x > v.W || x + w < 0) continue; oc.fillStyle = `rgba(${col},${.16 + beat * .1})`; oc.strokeStyle = `rgba(${col},.85)`; oc.lineWidth = 1.5; oc.beginPath(); oc.roundRect(x, y, w, Math.max(3, h), Math.min(6, h / 3)); oc.fill(); oc.stroke(); }
-  if (spotMark && !View.ghost) { const q = spotMark, [x, y, w, h] = box(q, q.w, q.h, 2 + beat * 3); oc.strokeStyle = '#ffd27a'; oc.lineWidth = 3; oc.beginPath(); oc.roundRect(x, y, w, h, 7); oc.stroke(); pill(x + w / 2, y - 18, SHAFTS[tool] ? `Drag from ${flName(q.f)} up to ${flName(q.f + q.h - 1)}` : `Tap here, ${flName(q.f)}`, { size: 14, bg: '#ffd27a', fg: '#2a1e05' }); }
+  if (spotMark && !View.ghost) { const q = spotMark, [x, y, w, h] = box(q, q.w, q.h, 2 + beat * 3); oc.strokeStyle = '#ffd27a'; oc.lineWidth = 3; oc.beginPath(); oc.roundRect(x, y, w, h, 7); oc.stroke(); pill(x + w / 2, y - 18, SHAFTS[tool] ? `Drag from ${flName(q.f)} up to ${flName(q.f + q.h - 1)}` : tool === 'helipad' ? 'Tap here, on the roof' : `Tap here, ${flName(q.f)}`, { size: 14, bg: '#ffd27a', fg: '#2a1e05' }); }
 }
 function updateGhost(s, c) {
   let list, text, ok = false; const T = TYPES[tool], n1 = (r, more = '') => (ok = r.ok, r.ok ? fmt(r.cost) + more : r.why);
@@ -150,6 +157,8 @@ function updateGhost(s, c) {
   else if (tool === 'floor' || tool === 'lobby') { const r = checkRange(tool, s.f, s.cx, c.cx); text = n1(r); list = [{ x: Math.max(G.lotL, Math.min(s.cx, c.cx)), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: r.ok }]; }
   else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), r = checkShaft(tool, x, s.f, c.f), h = Math.abs(c.f - s.f) + 1; text = n1(r, ` · ${h} floors`); list = [{ x, f: Math.min(s.f, c.f), w: 3, h, ok: r.ok }]; }
   else if (tool === 'stairs' || tool === 'escal') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), r = checkStairs(c.f, x, tool); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
+  else if (tool === 'helipad') { const r = checkPad(padX(c)); text = r.ok ? `${G.pad ? 'Move it here, ' : ''}${fmt(r.cost)}` : r.why; ok = r.ok; list = [{ x: r.x, f: r.f + 1, w: PAD.w, ok: r.ok }]; }
+  else if (tool === 'demolish' && G.pad && s.f === c.f && s.f > padFloor() && s.cx >= G.pad.x && s.cx < G.pad.x + PAD.w && s.f <= padFloor() + 2) { ok = true; list = [{ x: G.pad.x, f: padFloor() + 1, w: PAD.w, ok: false }]; text = 'Remove the helipad'; }
   else if (tool === 'demolish') {
     const id = frontId(s.f, s.cx), o = id > 0 && s.f === c.f && s.cx === c.cx && G.objs[id]; ok = true;
     if (o) { const S = SHAFTS[o.type]; list = [{ x: o.x, f: S ? o.bot : o.f, w: o.w, h: S ? o.top - o.bot + 1 : 1, ok: false }]; text = buyOut(o) ? `Buy back for ${fmt(buyOut(o))}` : `Remove ${o.biz ? objName(o) : 'the ' + objName(o).toLowerCase()}`; }
@@ -157,20 +166,20 @@ function updateGhost(s, c) {
   }
   if (!list) return; View.ghost = { type: tool, del: tool === 'demolish', list };
   let x0 = 1e9, x1 = -1e9, top = -1e9; for (const g of list) { x0 = Math.min(x0, g.x); x1 = Math.max(x1, g.x + g.w); top = Math.max(top, g.f + (g.h || 1)); }
-  const f = SHAFTS[tool] ? `${flName(Math.min(s.f, c.f))} to ${flName(Math.max(s.f, c.f))}` : flName(tool === 'floor' || tool === 'lobby' || tool === 'demolish' ? s.f : c.f); ghostLabel = { x: (x0 + x1) / 2, y: top * 3 - .1, text, f, ok };
+  const f = tool === 'helipad' ? 'Roof' : SHAFTS[tool] ? `${flName(Math.min(s.f, c.f))} to ${flName(Math.max(s.f, c.f))}` : flName(tool === 'floor' || tool === 'lobby' || tool === 'demolish' ? s.f : c.f); ghostLabel = { x: (x0 + x1) / 2, y: top * 3 - .1, text, f, ok };
 }
 let byHand = false;
 function commitBuild(s, c) {
   const before = G.money, T = TYPES[tool]; byHand = true;
   try {
     if (tool === 'demolish') {
-      const id = frontId(s.f, s.cx), one = s.f === c.f && s.cx === c.cx; if (id > 0 && one) return askRemove(G.objs[id]); demolishSlabs(s.f, s.cx, c.cx); return;
+      const id = frontId(s.f, s.cx), one = s.f === c.f && s.cx === c.cx; if (G.pad && s.f === c.f && s.f > padFloor() && s.f <= padFloor() + 2 && s.cx >= G.pad.x && s.cx < G.pad.x + PAD.w) return ask('Remove the helipad?', 'VIPs will arrive by taxi, and the charter flights stop.', 'Remove it', () => { removePad(); save(); updateHud(); }); if (id > 0 && one) return askRemove(G.objs[id]); demolishSlabs(s.f, s.cx, c.cx); return;
     }
     recorded(() => {
       if (T && tool !== 'lobby') { const p = planAt(s, c); if (p.ok) placeFill(tool, p); else toast(p.why, 'bad'); }
       else if (tool === 'floor' || tool === 'lobby') placeRange(tool, s.f, s.cx, c.cx);
       else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), ok = checkShaft(tool, x, s.f, c.f).ok; placeShaft(tool, x, s.f, c.f); if (ok) for (let f = Math.min(s.f, c.f); f <= Math.max(s.f, c.f); f++) joinUp(f, x, 3); }
-      else if (tool === 'stairs' || tool === 'escal') placeStairs(c.f, slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), tool);
+      else if (tool === 'helipad') { if (placePad(padX(c))) { View.chopper(0); buildTray(); } } else if (tool === 'stairs' || tool === 'escal') placeStairs(c.f, slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), tool);
     });
     if (G.money < before) { spotMark = null; Sound.play('build'); floater((s.wx + c.wx) / 2, Math.max(s.f, c.f) * 3 + 3, '−' + fmt(before - G.money), '#ffd9d6'); save(); coachCheck(); }
   } finally { byHand = false; updateHud(); }
@@ -212,9 +221,14 @@ function drawOverlay(dt) {
     const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05); if (biz) pill(p.x, p.y, o.biz, { size: clamp(cam.z * .3, 10, 15), bg: c === 'office' ? 'rgba(14,19,29,.6)' : 'rgba(74,38,10,.86)', fg: c === 'office' ? '#e6edf8' : '#ffe2a8' }); else pill(p.x, p.y, c === 'office' ? 'For lease' : 'For sale', { size: clamp(cam.z * .28, 10, 14), bg: 'rgba(255,255,255,.88)', fg: '#1c2432' });
   }
   if (cam.z >= 3 && f0 <= 1 && !rateView) for (const q of lotsForSale()) { const p = v.project(q.x, 5.4, 0); if (p.x < 60 || p.x > v.W - 60 || p.y < 150 || p.y > v.H - 60) continue; pill(p.x, p.y, `Lot for sale, ${fmt(q.cost)}`, { size: clamp(cam.z * .8, 10, 13), bg: G.money >= q.cost ? '#ffd27a' : 'rgba(14,19,29,.82)', fg: G.money >= q.cost ? '#2a1e05' : '#fff' }); }
+  { const W = wrecks(), beat = calm() ? .8 : .65 + .35 * Math.sin(v.time * 4); if (W.length) for (const o of W) { // damage shows from any distance: a dark hole with a red edge, and a yellow one once a crew is on it
+    const s = SHAFTS[o.type], y1 = s ? (o.top + 1) * 3 - .3 : o.f * 3 + 2.7, y0 = s ? o.bot * 3 : o.f * 3; if (o.x > b.x || o.x + o.w < a.x || y0 > b.y || y1 < a.y) continue; const p = v.project(o.x, y1, 0), q = v.project(o.x + o.w, y0, 0), w = Math.max(5, q.x - p.x), h = Math.max(4, q.y - p.y);
+    const col = atWork(o) ? 'rgba(255,214,64,.95)' : `rgba(255,74,52,${beat})`; if (cam.z < 9) { oc.fillStyle = s ? 'rgba(18,12,10,.6)' : 'rgba(18,12,10,.9)'; oc.fillRect(p.x, p.y, w, h); } oc.strokeStyle = col; oc.lineWidth = cam.z < 9 ? 1.6 : 2.5; oc.strokeRect(p.x + .8, p.y + .8, w - 1.6, h - 1.6);
+    if (cam.z >= 16 && !s) pill(p.x + w / 2, p.y + h * .28, atWork(o) ? `Repairs until ${clockAt(o.fix)}` : o.fix ? 'Waiting for a crew' : o.how === 'w' ? 'Under water' : o.broke ? 'Burned out' : 'Closed: cracked', { size: clamp(cam.z * .5, 10, 13), bg: atWork(o) ? '#ffd640' : '#ff9a4a', fg: '#1d1206' });
+  } }
   if (cam.z >= 5) for (const o of allObjs()) { // rooms that need help
-    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = o.broke || o.hurt || o.pests || o.dirty > 1; if (!((o.strikes && !o.tb) || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
-    oc.fillStyle = hot || (o.strikes && !cut) || o.broke ? '#ff6b64' : '#ffc046'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
+    const cut = o.noAccess && G.tick - o.noAccess < TPH * 3, hot = o.fire, low = (o.broke || o.hurt ? !o.fix : 0) || o.pests || o.dirty > 1; if (!((o.strikes && !o.tb) || cut || hot || low) || !seen(o)) continue; const p = v.project(o.x + o.w - .5, o.f * 3 + 2.2, 0), r = clamp(cam.z * .42, 6, 12);
+    oc.fillStyle = hot || (o.strikes && !cut) || (o.broke && !o.fix) ? '#ff6b64' : '#ffc046'; oc.beginPath(); oc.arc(p.x - r * .4, p.y, r, 0, 7); oc.fill(); oc.fillStyle = '#1d1206'; oc.font = `800 ${r * 1.45}px ${FONT}`; oc.fillText('!', p.x - r * .4, p.y + .5);
   }
   if (!rateView && prefs.names && cam.z >= 30) for (const o of venues()) if (seen(o) && (o.show || o.book) && !shut(o)) { const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05), s = clamp(cam.z * .26, 10, 13); pill(p.x, p.y + clamp(cam.z * .3, 10, 15) * 1.95, o.show ? (o.show.big ? '★ ' : '') + o.show.t : o.book, { size: s, bg: 'rgba(14,19,29,.72)', fg: '#ffd27a' }); }
   if (!rateView && cam.z >= 5) { // a story worth reading, and the regulars

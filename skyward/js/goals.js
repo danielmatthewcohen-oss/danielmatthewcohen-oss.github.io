@@ -4,14 +4,14 @@
    Part of the simulation (no drawing, no page). Loads after city.js. Practice towers do without it. */
 
 // ---------- room to grow ----------
-const HEIGHTS = [[90, 3e6], [105, 5e6], [120, 8e6], [135, 12e6], [150, 17e6]]; // what the city asks for a higher limit
-const LAND = { w: [[-28, 4e6], [-56, 10e6]], e: [[148, 6e6], [176, 14e6]] };    // and for the lots next door
-const canGrow = () => G.stars >= 5 && !HOOK.busy('permit');
+const HEIGHTS = [[90, 3e6], [105, 5e6], [120, 8e6], [135, 12e6], [150, 17e6], [175, 25e6], [200, 34e6], [225, 45e6], [250, 60e6]]; // what the city asks for a higher limit
+const LAND = { w: [[-28, 4e6], [-56, 10e6], [-104, 22e6], [-152, 40e6]], e: [[148, 6e6], [176, 14e6], [224, 28e6], [272, 48e6]] }; // and for the lots next door
+const canGrow = () => G.stars >= 3 && !HOOK.busy('permit');
 function offers() { // what can be bought now, cheapest first
   const out = [], cost = n => Math.round(n * (policy('builder') ? .75 : 1)), h = HEIGHTS.find(q => q[0] > G.top), w = LAND.w.find(q => q[0] < G.lotL), e = LAND.e.find(q => q[0] > G.lotR);
   if (h) out.push({ k: 'top', v: h[0], cost: cost(h[1]), icon: 'up', name: `a permit for ${h[0]} floors`, label: `Build up to ${h[0]} floors`, more: `The limit is ${G.top} now` });
-  if (w) out.push({ k: 'lotL', v: w[0], cost: cost(w[1]), icon: 'floors', name: 'the lot to the west', label: 'Buy the lot to the west', more: '28 tiles wide, room for another tower' });
-  if (e) out.push({ k: 'lotR', v: e[0], cost: cost(e[1]), icon: 'floors', name: 'the lot to the east', label: 'Buy the lot to the east', more: '28 tiles wide, room for another tower' });
+  if (w) out.push({ k: 'lotL', v: w[0], cost: cost(w[1]), icon: 'floors', name: 'the lot to the west', label: 'Buy the lot to the west', more: `${G.lotL - w[0]} tiles wide, room for another tower` });
+  if (e) out.push({ k: 'lotR', v: e[0], cost: cost(e[1]), icon: 'floors', name: 'the lot to the east', label: 'Buy the lot to the east', more: `${e[0] - G.lotR} tiles wide, room for another tower` });
   return out.sort((a, b) => a.cost - b.cost);
 }
 function buyRoom(k) {
@@ -25,13 +25,13 @@ function highest() { if (topAt !== srev) { topAt = srev; topWas = 0; for (let f 
 const ROMAN = ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const TITLES = [null,
   { name: 'Skyline Icon', says: 'Postcards, posters, and a crowd with cameras on the sidewalk', req: ICON_REQS },
-  { name: 'City Landmark', says: 'Taxi drivers no longer ask for the address', req: [['People', () => reach(), 7500, 'hq'], ['Floors', highest, 85, 'floor'], ['Sports Arena', () => count('arena'), 1, 'arena']] },
-  { name: 'National Treasure', says: 'Protected by law, and printed on a stamp', req: [['People', () => reach(), 9000, 'hq'], ['Civic Forum', () => count('forum'), 1, 'forum'], ['Goals met', () => G.jobs, 5, ''], ['Happiness', () => moodNow(), 70, '']] },
-  { name: 'Wonder of the World', says: 'There were seven. Now there are eight', req: [['People', () => reach(), 11000, 'hq'], ['Floors', highest, 115, 'floor'], ['Sky Gardens', () => count('garden'), 2, 'garden'], ['Trophies', () => G.cups.length, 8, '']] },
-  { name: 'Living Legend', says: 'Children everywhere draw this tower when they draw a city', req: [['People', () => reach(), 13500, 'hq'], ['Floors', highest, 145, 'floor'], ['Goals met', () => G.jobs, 15, ''], ['Trophies', () => G.cups.length, 16, '']] },
+  { name: 'City Landmark', says: 'Taxi drivers no longer ask for the address', req: [['People', () => reach(), 15000, 'hq'], ['Floors', highest, 85, 'floor'], ['Sports Arena', () => count('arena'), 1, 'arena']] },
+  { name: 'National Treasure', says: 'Protected by law, and printed on a stamp', req: [['People', () => reach(), 18000, 'hq'], ['Civic Forum', () => count('forum'), 1, 'forum'], ['Rave reviews from VIPs', () => G.raves, 3, '', 'vip'], ['Goals met', () => G.jobs, 5, ''], ['Happiness', () => moodNow(), 70, '']] },
+  { name: 'Wonder of the World', says: 'There were seven. Now there are eight', req: [['People', () => reach(), 22000, 'hq'], ['Floors', highest, 115, 'floor'], ['Rave reviews from VIPs', () => G.raves, 6, '', 'vip'], ['Sky Gardens', () => count('garden'), 2, 'garden'], ['Trophies', () => G.cups.length, 8, '']] },
+  { name: 'Living Legend', says: 'Children everywhere draw this tower when they draw a city', req: [['People', () => reach(), 27000, 'hq'], ['Floors', highest, 145, 'floor'], ['Rave reviews from VIPs', () => G.raves, 10, '', 'vip'], ['Goals met', () => G.jobs, 15, ''], ['Trophies', () => G.cups.length, 16, '']] },
 ];
 function titleAt(n) { // after the fifth it goes on for as long as anyone cares to play
-  if (TITLES[n]) return TITLES[n]; const k = n - 5; return { name: `Living Legend ${ROMAN[k + 1] || k + 1}`, says: 'Still the one the others are measured against', req: [['Goals met', () => G.jobs, 15 + 7 * k, ''], ['Trophies', () => G.cups.length, 16 + 4 * k, ''], ['Earned since the last title', () => G.made, 3e7 + 1e7 * k, '$'], ['Happiness', () => moodNow(), 74, '']] };
+  if (TITLES[n]) return TITLES[n]; const k = n - 5; return { name: `Living Legend ${ROMAN[k + 1] || k + 1}`, says: 'Still the one the others are measured against', req: [['Floors', highest, Math.min(MAXF - 5, 145 + 20 * k), 'floor'], ['People', () => reach(), 27000 + 5000 * k, 'hq'], ['Goals met', () => G.jobs, 15 + 7 * k, ''], ['Trophies', () => G.cups.length, 16 + 4 * k, ''], ['Earned since the last title', () => G.made, 3e7 + 1e7 * k, '$'], ['Happiness', () => moodNow(), 74, '']] };
 }
 const nextTitle = () => titleAt(G.rank + 1), titleGrant = n => 1e6 * n;
 const reqShare = R => R.reduce((a, r) => a + clamp(r[1](G) / r[2], 0, 1), 0) / R.length;
@@ -47,10 +47,11 @@ const mainGoal = () => { // the big one: name, requirements and how far along; n
 // ---------- short goals ----------
 const nice = (n, s = 1) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - s); return Math.ceil(n / k) * k; };
 const emptyShare = () => { const m = market(), n = m.no + m.nc; return n ? (m.vo + m.vc) / n : 0; };
+const lately = i => { const L = G.ledger.days.slice(0, 7); return L.length ? L.reduce((a, d) => a + (d[i] || 0), 0) / L.length : 0; }, growth = () => { const H = G.hist.slice(-8); return H.length > 1 ? (H[H.length - 1][2] - H[0][2]) / (H.length - 1) : 0; }; // a goal asks for about what the last week could do, so it is never met by the time it is read
 const JOBS = { // now: where we are. make: [target, days, reward] or null when it makes no sense today
-  people: { w: 3, icon: 'users', tool: 'office', text: n => `Reach ${n.toLocaleString()} tenants and guests`, now: () => G.pop, make: () => [nice(G.pop * rand(1.02, 1.05) + 12, 2), randInt(6, 9), .7] },
+  people: { w: 3, icon: 'users', tool: 'office', text: n => `Reach ${n.toLocaleString()} tenants and guests`, now: () => G.pop, make: () => { const d = randInt(6, 9); return [nice(Math.max(G.pop * rand(1.02, 1.05) + 12, G.pop + growth() * d * .9), 2), d, .7]; } },
   crowd:  { w: 3, icon: 'ticket', tool: 'restaurant', text: n => `Welcome ${n.toLocaleString()} visitors in one day`, now: () => Math.max(G.visN, G.goal && G.goal.k === 'crowd' ? G.goal.c : 0), make: () => G.vis > 60 && [nice(G.vis * rand(1.04, 1.14), 2), randInt(4, 7), .6] },
-  build:  { w: 3, icon: 'crane', tool: 'office', text: n => `Build ${n} new rooms`, now: () => G.goal ? G.goal.c : 0, make: () => [clamp(Math.round(6 + G.stars * 2 + rand(0, 6)), 6, 24), randInt(4, 7), .5] },
+  build:  { w: 3, icon: 'crane', tool: 'office', text: n => `Build ${n} new rooms`, now: () => G.goal ? G.goal.c : 0, make: () => { const d = randInt(4, 7), n = lately('n') * d * .9; return [Math.max(clamp(Math.round(6 + G.stars * 2 + rand(0, 6)), 6, 24), n > 24 ? Math.round(n / 5) * 5 : Math.round(n)), d, .5]; } },
   floors: { w: 3, icon: 'up', tool: 'floor', text: n => `Reach floor ${n}`, now: highest, make: () => highest() + 3 <= G.top && [Math.min(G.top, highest() + randInt(3, 6)), randInt(6, 9), .7] },
   mood:   { w: 2, icon: 'heart', text: n => `Get average happiness to ${n}%`, now: () => moodNow(), make: () => moodNow() < 82 && [Math.min(85, moodNow() + randInt(1, 3)), randInt(4, 7), .6] },
   trash:  { w: 4, icon: 'recycle', tool: 'recycle', text: () => 'Clear up the trash', now: () => G.trash ? 0 : 1, make: () => G.trash > 1 && [1, 8, .7] },
@@ -60,7 +61,7 @@ const JOBS = { // now: where we are. make: [target, days, reward] or null when i
   wins:   { w: 2, icon: 'ball', text: n => n > 1 ? `See the ${town().team.n} win ${n} games` : `See the ${town().team.n} win a game`, now: () => G.goal ? town().team.wins - G.goal.c : 0, make: () => G.stars >= 3 && seasonDay(today()) < 12 && (Math.random() < .5 ? [1, 5, .4] : [2, 9, .6]) },
   fame:   { w: 2, icon: 'star', tool: 'club', text: n => `Raise the tower's fame to ${n}`, now: () => Math.floor(G.fame), make: () => G.fame < 90 && G.fame > 5 && [Math.min(95, Math.ceil(G.fame + rand(4, 8))), randInt(6, 9), .6] },
 };
-const PAY = [0, .1, .12, .2, .3, 1], LEAST = [0, 4e4, 6e4, 6e4, 0, 0]; // a nice extra while the tower is young, not a shortcut to five stars, but always enough to build something with
+const PAY = [0, .1, .12, .2, .3, .5], LEAST = [0, 4e4, 6e4, 6e4, 0, 0]; // a nice extra while the tower is young, not a shortcut to five stars, but always enough to build something with
 const jobPay = share => Math.max(evPay(share * PAY[G.stars] * (1 + .1 * Math.min(5, G.streak))), Math.round(LEAST[G.stars] * share / .6 / 1000) * 1000);
 function newJob() {
   const young = G.stars < 2 && !G.jobs && !G.sc; let L = Object.keys(JOBS).filter(k => !young || k === 'people' || k === 'build').filter(k => k !== (G.goal ? G.goal.k : lastJob)).map(k => [k, JOBS[k].make()]).filter(q => q[1]); if (!L.length) L = [['build', JOBS.build.make()]];

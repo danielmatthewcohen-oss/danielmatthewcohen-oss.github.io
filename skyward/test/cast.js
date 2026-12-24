@@ -7,7 +7,7 @@ vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenar
 ;(() => {
   let bad = 0, n = 0; const is = (what, ok, more = '') => { n++; if (!ok) { bad++; console.log('FAILED', what, (typeof more === 'string' ? more : JSON.stringify(more)).slice(0, 500)); } };
   const run = t => { for (let i = 0; i < t; i++) step(); }, till = h => { while (Math.abs(G.tick % TPD - h * TPH) > .5) step(); };
-  const lot = (stars = 5, top = 8, deep = -10) => { newGame(); G.money = 1e9; G.stars = stars; G.calm = true; G.vipAt = 1e9; placeRange('lobby', 0, 10, 49); placeRange('lobby', 0, 70, 109); for (let f = 1; f <= top; f++) placeRange('floor', f, 10, 109); for (let f = -1; f >= deep; f--) placeRange('floor', f, 10, 109); };
+  const lot = (stars = 5, top = 8, deep = -10) => { newGame(); G.money = 1e9; G.stars = stars; G.calm = true; G.vipAt = G.vipTry = 1e9; G.vipOk = Math.max(3, G.stars); placeRange('lobby', 0, 10, 49); placeRange('lobby', 0, 70, 109); for (let f = 1; f <= top; f++) placeRange('floor', f, 10, 109); for (let f = -1; f >= deep; f--) placeRange('floor', f, 10, 109); };
   const seats = () => { let b = 0; for (const u of allObjs()) if (u.who) { for (const p of u.who) if (p.st !== IN || p.at !== u.id) b++; if (new Set(u.who.map(p => p.seat)).size !== u.who.length) b++; } return b; };
 
   // the regulars: five people, three parts, and an answer that is remembered

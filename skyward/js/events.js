@@ -29,7 +29,7 @@ function news(ic, title, text, o = {}) { // goes in the log, and on a card while
   logLine(`${title}. ${text}`, { k: ic, id: o.id, big: o.big }); HOOK.event({ k: 'news', ic, title, text, ...o });
 }
 function evPay(share) { // sized to what this tower takes in on a normal day, so it always matters
-  const L = G.ledger.days.slice(0, 7), avg = L.length ? L.reduce((a, d) => a + (d.inc || 0), 0) / L.length : 0; return Math.max(1000, Math.round(Math.max(15000 * G.stars, avg) * share / 1000) * 1000);
+  const L = G.ledger.days.slice(0, 7), avg = L.length ? L.reduce((a, d) => a + (d.inc || 0) - (d.gift || 0), 0) / L.length : 0; return Math.max(1000, Math.round(Math.max(15000 * G.stars, avg) * share / 1000) * 1000);
 }
 const nextGap = () => Math.round(OFTEN[G.often][1] * rand(.5, 1.5) * TPD), nextNice = () => Math.round(OFTEN[G.often][3] * rand(.7, 1.3) * TPD); // disasters keep their own time
 const OFFER_PAY = .5; // offers come twice as often as they used to, for a little less each
@@ -48,11 +48,12 @@ function surprise(h) { // once an hour
 }
 function startEvent(k) {
   if (G.ev) return false; const ev = EVENTS[k].run(); if (!ev) return false; if (!EVENTS[k].own) { G.lastEv = k; if (EVENTS[k].bad) G.nextEv = G.tick + nextGap(); else G.nextOf = G.tick + nextNice(); }
-  if (ev !== true) { G.ev = { k, t0: G.tick, ...ev }; later(ev.end - G.tick, evCheck); if (G.auto && G.ev.ask) answer(!(G.ev.cost > spare())); else HOOK.event({ k: 'ev', ev: G.ev }); }
+  if (ev !== true) { G.ev = { k, t0: G.tick, ...ev }; later(ev.end - G.tick, evCheck); if (G.auto && G.ev.ask && !HOOK.ponder(G.ev)) apAnswer(); else HOOK.event({ k: 'ev', ev: G.ev }); }
   return true;
 }
+const apAnswer = () => answer(!(G.ev.cost > spare()));
 function evCheck() { // has the current one run its course?
-  const ev = G.ev; if (!ev || G.tick < ev.end) return; G.ev = null;
+  const ev = G.ev; if (!ev || G.tick < ev.end) return; if (ev.ask && G.auto) { if (HOOK.ponder(ev)) { ev.end = G.tick + TPH; later(TPH, evCheck); } else apAnswer(); return; } G.ev = null;
   if (ev.ask) { if (EVENTS[ev.k].no) EVENTS[ev.k].no(ev); else news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} called off`, 'Nobody answered, so they went somewhere else'); } else EVENTS[ev.k].done(ev); HOOK.event({ k: 'evEnd', ev });
 }
 function answer(yes) { // to a banquet, a film crew, a festival or a candidate
@@ -78,25 +79,44 @@ const loanLine = () => G.owed > 0 ? `The bank is still owed ${fmt(G.owed)}. It t
 
 // ---------- damage ----------
 const hurtRooms = () => allObjs().filter(o => o.hurt);
-function hurt(u, how) { u.hurt = 1; u.how = how; rev++; for (const p of [...u.who]) if (!isCrew(p)) startTrip(p, 0); } // q: cracked by an earthquake, w: under water
+function hurt(u, how) { u.hurt = 1; u.how = how; u.fix = 0; rev++; for (const p of [...u.who]) if (!isCrew(p)) startTrip(p, 0); } // q: cracked by an earthquake, w: under water
 const breakable = () => allObjs().filter(o => TYPES[o.type] && o.type !== 'lobby' && !TYPES[o.type].crew && !shut(o) && !(isCat(o, 'hotel') && o.occ));
 const soakable = () => breakable().filter(o => o.f < 0);
-const mendAll = () => hurtRooms().reduce((a, u) => a + repairCost(u), 0);
-function repairAll() { const n = mendAll(); if (!n) return false; if (G.money < n) { toast('Not enough money', 'bad'); return false; } for (const u of hurtRooms()) repair(u); return true; }
+const mendAll = () => unpaid().reduce((a, u) => a + repairCost(u), 0);
+function repairAll() { // as far as the money goes: elevators first, then the cheap ones
+  const L = unpaid().sort((a, b) => (b.jam || 0) - (a.jam || 0) || repairCost(a) - repairCost(b)); let n = 0; for (const u of L) if (repair(u, true)) n++; if (L.length && !n) toast('Not enough money', 'bad'); return n;
+}
+HOOK.mended = o => { // is that the last of it?
+  if (wrecks().length || !G.quake) return; const Q = G.quake; G.quake = null; news('check', 'The tower is whole again', `Everything the earthquake broke is repaired${Q.lost ? `, except for ${Q.lost === 1 ? 'the room' : `the ${Q.lost} rooms`} we lost` : ''}`, { good: 1 });
+};
+function jam(s) { // an elevator that will not move until it is repaired
+  const stuck = []; for (const k in s.q) stuck.push(...s.q[k].u, ...s.q[k].d); for (const c of s.cars) { stuck.push(...c.pass); c.pass = []; c.dwell = 0; c.pos = Math.round(c.pos); c.dir = 0; c.target = null; } s.q = {}; s.nq = 0; s.jam = 1; s.fix = 0; invalidate(); for (const p of stuck) { p.st = WALK; failTrip(p); }
+}
+const dampCost = () => 300000 + 15000 * towerTop();
+function fitDampers() { const n = dampCost(); if (G.damp || G.money < n) return false; spend(n); G.damp = 1; news('shield', 'Quake dampers fitted', 'Giant shock absorbers in the frame. The next earthquake does less than half the damage', { good: 1, q: G.auto }); if (G.auto) apLog(`Fitted quake dampers for ${fmt(n)}`); return true; }
 function healing() { // each midnight: water drains by itself, cracks don't
-  for (const u of hurtRooms()) { u.hurt++; if (u.how === 'w' && u.hurt > 3) { u.hurt = 0; rev++; } else if (u.how === 'q' && u.hurt > 4 && u.occ) vacate(u, 'nobody fixed the cracks'); }
+  for (const u of hurtRooms()) { u.hurt++; if (u.how === 'w' && u.hurt > 3) mended(u); else if (u.how === 'q' && u.hurt > 4 && u.occ && !u.fix) vacate(u, 'nobody fixed the cracks'); }
 }
 function ease(t0) { // nobody blames the tower for the whole wait when the power is out
   const d = Math.round(Math.max(0, G.tick - t0) * .75); for (const s of shafts()) for (const k in s.q) for (const p of s.q[k].u.concat(s.q[k].d)) p.qT = Math.min(G.tick, p.qT + d);
 }
 
 // ---------- bad days ----------
-function quake() {
-  const m = Math.round(rand(4.2, 6.5) * 10) / 10, L = breakable(), n = Math.min(L.length, clamp(Math.round(L.length * (m - 4) * .022), Math.min(2, L.length), 24)), hit = [];
-  for (let i = 0; i < n; i++) { const u = L.splice(Math.floor(Math.random() * L.length), 1)[0]; hurt(u, 'q'); hit.push(u); }
-  for (const u of allObjs()) if (u.occ && u.ev != null) u.ev = Math.max(0, u.ev - (m - 4) * 1.6);
-  const stop = Math.round(40 + (m - 4) * 55), t0 = G.tick; G.halt = Math.max(G.halt, G.tick + stop); later(stop, () => ease(t0));
-  HOOK.event({ k: 'quake', m, hit }); news('quake', `Earthquake, magnitude ${m.toFixed(1)}`, `${hit.length === 1 ? 'One room is' : hit.length + ' rooms are'} cracked and closed. Elevators stop for a safety check`, { bad: 1, id: hit[0] && hit[0].id }); return true;
+const MAG = m => m.toFixed(1), WAS = n => n === 1 ? 'room is' : 'rooms are';
+function quake(after, power) { // after: how strong, when it is an aftershock of an earlier one; power: how strong this one has to be
+  const m = after || power || Math.round(rand(4.4, 6.6) * 10) / 10, soft = G.damp ? .4 : 1, L = breakable(), n = Math.min(L.length, clamp(Math.round(L.length * Math.max(.004, .025 + (m - 4.4) * .055) * soft), Math.min(after || G.damp ? 1 : 3, L.length), 140)), hit = [], big = soft < 1 ? m - .8 : m;
+  while (hit.length < n) { // it runs along the weak spots of the frame, so damage comes in patches
+    const c = pick(L), near = L.map(u => [Math.abs(u.f - c.f) * 7 + Math.abs(u.x + u.w / 2 - c.x - c.w / 2) + rand(0, 9), u]).sort((a, b) => a[0] - b[0]).slice(0, Math.min(n - hit.length, randInt(3, 9))); for (const [, u] of near) { L.splice(L.indexOf(u), 1); hurt(u, u.f < 0 && Math.random() < .5 ? 'w' : 'q'); hit.push(u); }
+  }
+  let lost = 0; if (big > 5.6 && !after) for (const u of hit.filter(u => u.f > 0 && u.w <= 14 && !(isCat(u, 'condo') && u.occ)).slice(0, 1 + Math.floor((big - 5.6) * 4))) { if (u.occ) vacate(u, 'the ceiling came down'); hit.splice(hit.indexOf(u), 1); demolish(u.id); lost++; } // beyond repair: only the bare floor is left
+  let fires = 0; if (big > 5.1) for (const u of L.filter(u => u.f >= -1 && u.type !== 'guard' && !u.fire && G.objs[u.id]).sort(() => Math.random() - .5).slice(0, big > 6 ? 2 : 1)) { ignite(u); fires++; }
+  const S = shafts().filter(s => !s.jam && s.type !== 'service' && shafts().some(q => q !== s && !q.jam && q.type !== 'service' && q.bot <= Math.max(0, s.bot) && q.top >= s.top * .8)), jams = big > 4.9 && S.length > 1 ? S.sort(() => Math.random() - .5).slice(0, big > 6 && S.length > 5 ? 2 : 1) : []; for (const s of jams) jam(s);
+  for (const u of allObjs()) if (u.occ && u.ev != null) u.ev = Math.max(0, u.ev - (m - 3.6) * 2.4 * soft);
+  const stop = Math.round(40 + Math.max(0, m - 4) * 55), t0 = G.tick; G.halt = Math.max(G.halt, G.tick + stop); later(stop, () => ease(t0)); if (m > 5.7 && !running('power')) G.dark = Math.max(G.dark, G.tick + stop);
+  const Q = G.quake; if (hit.length + jams.length) G.quake = { m: Math.max(m, Q ? Q.m : 0), d: today(), n: hit.length + jams.length + (Q ? Q.n : 0), lost: lost + (Q ? Q.lost : 0) }; if (!after) { G.quakes++; for (let i = m > 5.5 ? randInt(1, 3) : randInt(0, 2); i > 0; i--) { const k = Math.round((m - rand(1, 1.9)) * 10) / 10; if (k >= 3.2) later(randInt(TPH, TPD), () => { if (towerTop() > 2) quake(k); }); } }
+  if (G.auto) later(20, apRepairs); HOOK.event({ k: 'quake', m, hit, lost, fires, jams, after: !!after });
+  const parts = [hit.length ? `${hit.length} ${WAS(hit.length)} cracked and closed` : '', jams.length ? `${jams.length === 1 ? 'an elevator is' : 'two elevators are'} jammed` : '', fires ? fires === 1 ? 'one room is on fire' : 'two rooms are on fire' : '', lost ? `${lost} ${lost === 1 ? 'room is' : 'rooms are'} beyond repair` : ''].filter(Boolean);
+  news('quake', `${after ? 'Aftershock' : 'Earthquake'}, magnitude ${MAG(m)}`, parts.length ? (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]).replace(/^./, c => c.toUpperCase()) : 'Nothing broke this time', { bad: 1, big: after ? 0 : 1, id: hit[0] && hit[0].id, quake: 1, q: after && !hit.length }); return true;
 }
 function blackout() {
   if (running('power')) { G.fame = Math.min(100, G.fame + 1); news('bolt', 'The city went dark, but not us', 'The Geothermal Plant kept every light on', { q: 1 }); return true; }

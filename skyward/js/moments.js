@@ -12,6 +12,7 @@ const momentUp = () => !MO.classList.contains('hidden');
 MO.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset; Sound.play('tap'); if (d.mo === 'x') return endMoment(); if (d.mo === 'all') { MO.querySelector('.pics').classList.add('all'); b.remove(); clearTimeout(moTimer); return; }
   if (d.go) { endMoment(); if (G.objs[d.go]) selectObj(+d.go, true); return; } if (d.tool) { endMoment(); HOOK.tool(d.tool); return; }
+  if (d.mo === 'mend') { endMoment(); if (repairAll()) { Sound.play('build'); bulletinEnd = 0; save(); updateHud(); drawAlert(); } return; } if (d.mo === 'hurt') { endMoment(); toDamage(); return; }
   if (d.mo === 'fix') { const x = nextFix; endMoment(); if (x && doFix(x)) { if (x.do !== 'tool') Sound.play('build'); save(); updateHud(); } return; } if (d.mo === 'goals') { endMoment(); showReports('goals'); }
 });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && momentUp()) { endMoment(); e.stopImmediatePropagation(); } }, true);
@@ -30,7 +31,7 @@ function starMoment(n) {
   if (n >= 5) return; const un = [...Object.keys(TYPES).filter(t => TYPES[t].star === n && t !== 'lobby'), ...Object.keys(SHAFTS).filter(t => SHAFTS[t].star === n), ...(n === 2 ? ['escal'] : [])], BEST = { 2: ['hotel', 'restaurant', 'jazz'], 3: ['cinema', 'rink', 'club'], 4: ['garden', 'cavern', 'aquarium'] }[n] || []; un.sort((a, b) => (BEST.includes(b) ? 1 : 0) - (BEST.includes(a) ? 1 : 0));
   if (!BUILDING() && !gesture && !calm() && !(typeof desk !== 'undefined' && desk)) { const v = homeView(); follow = null; flyTo(v.x, v.y, v.z, 1700); }
   const stars = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'lit' : ''}" style="animation-delay:${i * .13}s">${icon('star')}</i>`).join('');
-  moment(`<div class="stars">${stars}</div><h3>${NUM[n][0].toUpperCase() + NUM[n].slice(1)} stars</h3><p>${esc(G.name || 'Skyward')} is moving up in the world. ${un.length} new things to build:</p><div class="pics">${un.map(t => `<button data-tool="${t}"><span class="pic" data-pic="${t}"></span>${esc(toolInfo(t).name)}</button>`).join('')}</div>${un.length > 3 ? `<button class="more" data-mo="all">Show all ${un.length}</button>` : ''}`, G.auto ? 14 : 22, 'low');
+  moment(`<div class="stars">${stars}</div><h3>${NUM[n][0].toUpperCase() + NUM[n].slice(1)} stars</h3><p>${esc(G.name || 'Skyward')} is moving up in the world.${G.vipLast && G.vipLast.for === n && G.vipLast.ok ? ` ${esc(G.vipLast.n)} gave it ${G.vipLast.s} out of 100.` : ''} ${un.length} new things to build:</p><div class="pics">${un.map(t => `<button data-tool="${t}"><span class="pic" data-pic="${t}"></span>${esc(toolInfo(t).name)}</button>`).join('')}</div>${un.length > 3 ? `<button class="more" data-mo="all">Show all ${un.length}</button>` : ''}`, G.auto ? 14 : 22, 'low');
 }
 
 // ---------- while nobody was watching ----------
@@ -51,9 +52,11 @@ function backAgain(ms) { // the game was closed, or in the background, for this 
 const agoText = ms => ms >= 36e5 * 36 ? plural(Math.round(ms / 864e5), 'day') : ms >= 36e5 ? plural(Math.round(ms / 36e5), 'hour') : plural(Math.round(ms / 6e4), 'minute');
 const STORY = { family: 'family', birth: 'family', school: 'info', cup: 'ball', title: 'trophy', election: 'info', fire: 'flame', rescue: 'shield', cast: 'smile', goal: 'check', movein: 'home' };
 const storyIcon = k => icon(ICON[STORY[k]] ? STORY[k] : ICON[k] ? k : 'bell');
+const PEOPLE_NEWS = /^(family|heart|crown|trophy|star|cheers)$/;
 function stories(since) { // the biggest news since then, newest first
   const i = since ? G.log.indexOf(since) : 0, L = (i < 0 ? G.log : G.log.slice(0, since ? i : 12)).filter(e => !/^Autopilot:/.test(e.text)), big = L.filter(e => e.big), out = [], seen = {};
-  for (const e of [...big, ...(big.length >= 4 ? [] : L.filter(e => !e.big && !/rent collected|^A new goal/.test(e.text)))]) { const like = e.big ? e.text : e.k || e.text.replace(/^.*? on \S+ /, '').replace(/[\d$.,]+/g, '#'), had = seen[like]; if (had) { had.more++; continue; } out.push(seen[like] = { ...e, more: 0 }); } // the same news twice is one line
+  big.sort((a, b) => PEOPLE_NEWS.test(b.k) - PEOPLE_NEWS.test(a.k)); // people first
+  for (const e of [...big, ...(big.length >= 4 ? [] : L.filter(e => !e.big && !/rent collected|^A new goal/.test(e.text)))]) { const like = e.k === 'flame' || e.k === 'dig' ? e.k : e.big ? e.text : e.k || e.text.replace(/^.*? on \S+ /, '').replace(/[\d$.,]+/g, '#'), had = seen[like]; if (had) { had.more++; continue; } out.push(seen[like] = { ...e, more: 0 }); } // the same news twice is one line
   return out.slice(0, 5);
 }
 const tale = e => esc(e.text) + (e.more ? ` <small>And ${e.more} more like it.</small>` : '');

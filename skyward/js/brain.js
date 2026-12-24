@@ -1,8 +1,8 @@
 'use strict';
 /* Autopilot's memory and everything you can see of it: the notebook kept on this device, practice towers in the
    background, the card that says what it is thinking, and the Autopilot page. The learning itself is in pilot.js. */
-const BOOK_KEY = 'skyward-pilot-v2'; // the rules changed, so older notes no longer apply
-try { localStorage.removeItem('skyward-pilot-v1'); } catch (e) {}
+const BOOK_KEY = 'skyward-pilot-v3'; // the rules changed, so older notes no longer apply
+try { for (const k of ['skyward-pilot-v1', 'skyward-pilot-v2']) localStorage.removeItem(k); } catch (e) {}
 let book = (() => { try { const t = localStorage.getItem(BOOK_KEY); if (t) return tidyBook(JSON.parse(t)); } catch (e) {} return tidyBook(typeof START_BOOK === 'undefined' ? null : START_BOOK); })();
 const saveBook = () => { try { localStorage.setItem(BOOK_KEY, JSON.stringify(book)); } catch (e) {} };
 const planName = s => STRATS[s].name, dayNow = () => Math.floor(G.tick / TPD);

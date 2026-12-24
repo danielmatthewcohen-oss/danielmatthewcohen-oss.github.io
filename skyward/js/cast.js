@@ -6,7 +6,7 @@
 const castBox = (() => {
 const CARD_GAP = 2, TALE_GAP = 3, ENCORE = 30; // days between two cards, between two new faces, and before somebody new takes over a part
 const OLD_CAFES = [['The Second Cup', 'because nobody ever stopped at one'], ['Two Sugars', 'because that was always the answer'], ['The Slow Spoon', 'because there was no other speed'], ['Crumbs', 'because of the state of the floor']];
-let cue = null, lead = '', riderId = 0; // whose card is next; what autopilot was asked; the elevator with somebody holding the door
+let cue = null, byHand = 0, lead = '', riderId = 0; // whose card is next; what autopilot was asked; the elevator with somebody holding the door
 const cast = () => G.cast || (G.cast = { next: 0, last: -9, L: [] });
 const taleOf = k => G.cast ? G.cast.L.find(c => c.k === k && !c.end) : null;
 const given = c => c.n.split(' ')[0];
@@ -22,7 +22,7 @@ const liftSign = s => s.cars.length + (s.fast ? 100 : 0), liftMean = s => { cons
 const tenantsWith = (lo, hi, test = () => true) => catObjs('condo').filter(u => u.occ && u.fam && u.names && !HOOK.dear(u) && test(u)).flatMap(u => u.fam.m.map((m, i) => [u, i, m.a])).filter(q => q[2] >= lo && q[2] < hi).map(([u, i]) => ({ id: u.id, n: u.names[i] }));
 const glad = (c, n) => { const u = homeRoom(c); if (u) u.ev = clamp(u.ev + n, 0, 100); }, famed = n => { G.fame = clamp(G.fame + n, 0, 100); };
 function tell(c, title, text, o = {}) { // how it went. When autopilot answered, start with what they had asked
-  const u = homeRoom(c), was = lead; lead = ''; news(TALES[c.k].ic, was || title, was ? `${title}. ${text}` : text, { good: o.bad ? 0 : 1, big: 1, id: o.id || (u ? u.id : undefined), q: 1, ...o });
+  const u = homeRoom(c), was = lead; lead = ''; news(TALES[c.k].ic, was || title, was ? `${title}. ${text}` : text, { good: o.bad ? 0 : 1, big: 1, id: o.id || (u ? u.id : undefined), q: byHand || !G.auto ? 0 : 1, ...o });
 }
 const expect = (c, w, days) => { c.w = w; c.u = today() + days; }, byDay = c => `by day ${c.u + 1}`;
 

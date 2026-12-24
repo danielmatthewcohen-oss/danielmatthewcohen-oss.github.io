@@ -8,7 +8,7 @@ let tourVip = -9, touring = false, tShot = null, handAt = 0, tourN = 0, tourLine
 function tourStart() { if (touring || !started) return; if (BUILDING()) chooseCat('look'); closePanel(); follow = null; stopCam(); touring = true; tShot = null; document.body.classList.add('touring'); }
 function tourStop() { if (!touring) return; touring = false; tShot = null; View.highlight = 0; handAt = performance.now(); document.body.classList.remove('touring'); TC.className = 'hidden'; }
 function tourButton() { TB.classList.toggle('on', !!prefs.sit); TB.setAttribute('aria-pressed', !!prefs.sit); }
-TB.onclick = () => { Sound.play('tap'); prefs.sit = !prefs.sit; savePrefs(); tourButton(); if (prefs.sit) { tourStart(); if (!speed) setSpeed(lastSpeed || 1); } else tourStop(); };
+TB.onclick = () => { Sound.play('tap'); prefs.sit = !prefs.sit; savePrefs(); tourButton(); if (prefs.sit) { endMoment(); tourStart(); if (!speed) setSpeed(lastSpeed || 1); } else tourStop(); };
 function tourCheck() { // several times a second
   if (!prefs.sit !== !TB.classList.contains('on')) tourButton(); if (!prefs.sit || touring) { if (touring && (modalOpen() || momentUp() || BUILDING() || selected || selPerson || ['shoot', 'panel-open'].some(c => document.body.classList.contains(c)))) tourStop(); return; }
   if (modalOpen() || BUILDING() || selected || selPerson || momentUp() || document.body.classList.contains('panel-open') || document.body.classList.contains('shoot') || gesture) { handAt = performance.now(); return; } if (performance.now() - handAt > 15000) tourStart();
@@ -26,8 +26,8 @@ const oneOf = (L, w = () => 1) => { L = L.filter(o => !tourSeen.includes(o.id));
 const tourHalls = () => [...venues(), ...objsOf('cafe'), ...objsOf('shop')].filter(o => !shut(o) && o.who && o.who.length >= 6);
 const SHOTS = {
   fire: () => { const o = burning()[0]; return o && roomShot(o, 'fire', 'Fire', () => `${nameOf(o)}, ${flName(o.f)}. ${engine ? 'The fire brigade is on its way' : count('guard') ? 'Security is running' : 'Nobody is coming'}`, 8); },
-  vip: () => vip && !vip.dead && tourN - tourVip > 5 && View.personPos(vip, 1) && { k: 'vip', p: vip, head: vip.name, line: () => `${/^[aeiou]/i.test(vip.vip) ? 'An' : 'A'} ${typeof vip.vip === 'string' ? vip.vip : 'very important person'}, looking around`, secs: 12, z: 44 },
-  story: () => { for (const e of G.log.slice(0, 30)) if (e.big && e.id && today() + 1 - e.d < 2 && !tourTold.has(e.text + e.d)) { const o = G.objs[e.id]; tourTold.add(e.text + e.d); if (o && o.f != null) return roomShot(o, 'story', 'Today', () => e.text, 10); } return null; },
+  vip: () => vip && !vip.dead && tourN - tourVip > 5 && View.personPos(vip, 1) && { k: 'vip', p: vip, head: vip.name, line: () => `${/^[aeiou]/i.test(vip.vip) ? 'An' : 'A'} ${typeof vip.vip === 'string' ? vip.vip : 'very important person'}${wishOf(G.visit) ? `, hoping for ${wishOf(G.visit)[0]}` : ', looking around'}`, secs: 12, z: 44 },
+  story: () => { for (const e of G.log.slice(0, 30)) if (e.big && e.id && today() + 1 - e.d < 2 && !tourTold.has(e.text + e.d)) { const o = G.objs[e.id]; if (o && o.who && !o.who.length) continue; tourTold.add(e.text + e.d); if (o && o.f != null) return roomShot(o, 'story', 'Today', () => e.text, 10); } return null; },
   made: () => { const q = tourNew.find(q => performance.now() - q.at < 9e4 && G.objs[q.id] && !tourSeen.includes(q.id)), o = q && G.objs[q.id]; return o && roomShot(o, 'made', `New: ${TYPES[o.type].name}`, () => `Autopilot just built it on ${flName(o.f)}`, 7); },
   regular: () => { const L = typeof castList === 'function' ? castList().filter(c => c.room && G.objs[c.room] && !tourSeen.includes(c.room)) : []; if (!L.length) return null; const c = pick(L); return roomShot(G.objs[c.room], 'regular', c.name, () => c.line || c.role, 10); },
   hall: () => { const o = oneOf(tourHalls(), o => o.who.length); return o && roomShot(o, 'hall', nameOf(o), () => `${crowdText(o, o.who.length)}, ${flName(o.f)}`); },

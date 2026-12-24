@@ -9,6 +9,7 @@ const plural = (n, w, many) => n.toLocaleString() + ' ' + (n === 1 ? w : many ||
 
 // ---------- icons (24 x 24 line drawings) ----------
 const ICON = {
+  helipad: '<circle cx="12" cy="12" r="9"/><path d="M9.2 8v8M14.8 8v8M9.2 12h5.6"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   p1: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',
   p2: '<path d="M4 6v12l8-6zM12.5 6v12l8-6z" fill="currentColor"/>',
@@ -85,7 +86,7 @@ const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hi
 
 // ---------- settings kept on this device ----------
 const PKEY = 'skyward-prefs';
-const prefs = Object.assign({ fx: true, amb: true, mus: false, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, aims: true, rates: true, alerts: 'key', strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
+const prefs = Object.assign({ fx: true, amb: true, mus: false, tune: 'day', vol: 1, weather: true, names: true, calm: false, quality: 'auto', coached: false, slot: 0, practice: true, think: true, aims: true, rates: true, alerts: 'key', strat: '' }, (() => { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch (e) { return {}; } })());
 const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) {} };
 const calm = () => prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -166,7 +167,7 @@ const CATS = [
   { id: 'hotel', name: 'Hotel', icon: 'hotel', tools: ['hotel', 'twin', 'suite'] },
   { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'shop'] },
   { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'aquarium', 'garden', 'observatory', 'forum', 'arena'] },
-  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'clinic', 'school'] },
+  { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'clinic', 'school', 'helipad'] },
   { id: 'below', name: 'Underground', icon: 'dig', tools: ['parking', 'foodhall', 'jazz', 'pods', 'lab', 'farm', 'dock', 'recycle', 'spa', 'rink', 'metro', 'power', 'cavern'] }, null,
   { id: 'demolish', name: 'Remove', icon: 'del' },
 ];
@@ -176,17 +177,18 @@ const EXTRA = {
   elev: { name: 'Elevator', star: 1, desc: 'Drag up or down to span up to 30 floors. Tap it afterwards to add cars. It can run in front of rooms, and rooms can go behind it.' },
   escal: { name: 'Escalator', star: 2, desc: 'Links two floors like stairs, but quicker and no effort at all. Made for busy floors near the lobby.' },
   express: { name: 'Express', star: 2, desc: 'Fast, any height. Stops at the ground, every 10th floor and its ends.' },
+  helipad: { name: 'Helipad', star: 3, desc: 'Goes on the roof, on floor 10 or higher, and rises with the tower. VIPs fly in and like it, and charter flights bring rich visitors.' },
   service: { name: 'Staff elevator', star: 2, desc: 'Only cleaners and guards ride it. They get around faster and stay out of everyone else\'s way.' },
 };
 const toolInfo = t => EXTRA[t] || TYPES[t];
-const toolCost = t => t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' || t === 'escal' ? flightCost(t) : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
-const costText = t => t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' || t === 'escal' ? fmt(flightCost(t)) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
+const toolCost = t => t === 'helipad' ? (G.pad ? PAD.move : PAD.cost) : t === 'floor' ? SLAB_COST : t === 'lobby' ? TYPES.lobby.perCell * 4 : t === 'stairs' || t === 'escal' ? flightCost(t) : SHAFTS[t] ? SHAFTS[t].base + SHAFTS[t].perFloor * 2 : TYPES[t] ? TYPES[t].cost : 0;
+const costText = t => t === 'helipad' ? (G.pad ? `Move, ${fmt(PAD.move)}` : fmt(PAD.cost)) : t === 'floor' ? '$500 a tile' : t === 'lobby' ? '$3,000 a tile' : t === 'stairs' || t === 'escal' ? fmt(flightCost(t)) : SHAFTS[t] ? `${fmt(SHAFTS[t].base)} + ${fmt(SHAFTS[t].perFloor)} a floor` : fmt(TYPES[t].cost);
 const KIND_UI = { floors: '#ddd1b8', travel: '#f4f6fa', office: '#6497f7', condo: '#fbab66', hotel: '#ef86d3', food: '#f5625c', fun: '#f8db38', staff: '#bac7d0', below: '#d3a578', demolish: '#ff7d76' }; // the room colours, a step lighter for small icons
 let tool = 'look', openCat = 'look', reading = ''; const lastTool = {}; // reading: a locked card someone wants to know more about
 const BUILDING = () => tool !== 'look';
 
 const thumbs = new Map(), thumbQueue = [];
-const THUMB = { lobby: ['prop', 'lounge', 4], elev: ['prop', 'door', 3], express: ['prop', 'door', 3], service: ['prop', 'door', 3], stairs: ['prop', 'stairs', 3], escal: ['prop', 'escal', 3] };
+const THUMB = { lobby: ['prop', 'lounge', 4], elev: ['prop', 'door', 3], express: ['prop', 'door', 3], service: ['prop', 'door', 3], stairs: ['prop', 'stairs', 3], escal: ['prop', 'escal', 3], helipad: ['prop', 'helipad', 12] };
 function wantThumb(t) { if (t !== 'floor' && !thumbs.has(t) && !thumbQueue.includes(t)) thumbQueue.push(t); }
 function makeThumb() { // one picture at a time, just before a frame is drawn
   const t = thumbQueue.shift(); if (!t) return; const [k, n, w] = THUMB[t] || ['room', t, TYPES[t].w];
@@ -208,11 +210,11 @@ function buildTray() {
   const c = CATS.find(q => q && q.id === openCat), T = $('tray'), keep = T.querySelector('.cards'), sx = keep && T.dataset.c === openCat ? keep.scrollLeft : 0;
   if (openCat === 'demolish') { T.dataset.c = openCat; T.innerHTML = `<div class="about"><p><b>Remove.</b> Tap a room, elevator, escalator or stairs to take it out, or drag along empty floor to clear it. You don't get money back, but you can undo a build.</p></div>`; T.classList.remove('hidden'); return; }
   if (!c.tools) { T.classList.add('hidden'); T.dataset.c = ''; return; }
-  const read = reading && c.tools.includes(reading) ? reading : tool, info = c.tools.includes(read) && toolInfo(read), room = TYPES[read] && read !== 'lobby', shut2 = info && G.stars < info.star, facts = info && typeof roomFacts === 'function' ? roomFacts(read).line : '', spot = typeof showSpot === 'function' && !shut2 && (room || SHAFTS[read]);
+  const read = reading && c.tools.includes(reading) ? reading : tool, info = c.tools.includes(read) && toolInfo(read), room = TYPES[read] && read !== 'lobby', shut2 = info && G.stars < info.star, facts = info && typeof roomFacts === 'function' ? roomFacts(read).line : '', spot = typeof showSpot === 'function' && !shut2 && (room || SHAFTS[read] || read === 'helipad');
   T.innerHTML = `<div class="cards">` + c.tools.map(t => {
     const I = toolInfo(t), lock = G.stars < I.star;
     return `<button style="--k:${kindCss(t === 'floor' ? 'lobby' : t)}" class="card${read === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${read === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
-  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${facts ? info.desc.replace(/^\d+ \w+\. /, '') : info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Find a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
+  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${facts ? info.desc.replace(/^\d+ \w+\. /, '') : info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${read === 'helipad' && !shut2 ? '<span class="hint">Tap a roof.</span>' : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Find a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
   T.classList.remove('hidden'); T.dataset.c = openCat;
   T.querySelectorAll('[data-pic]').forEach(el => { if (el.dataset.pic !== 'floor') fillPic(el); });
   const cards = T.querySelector('.cards'), on = cards.querySelector('.on'); cards.scrollLeft = sx || (on ? on.offsetLeft - 60 : 0); document.documentElement.style.setProperty('--tray', T.offsetHeight + 'px');

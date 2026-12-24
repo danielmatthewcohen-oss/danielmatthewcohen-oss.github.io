@@ -1,7 +1,7 @@
 'use strict';
 /* All sound is made live with Web Audio: no recordings. */
 const Sound = (() => {
-  let ac = null, out, fx, amb, mus, noise, city, rain, birds = 0, chordAt = 0, chord = 0;
+  let ac = null, out, fx, amb, mus, noise, city, rain, birds = 0, band = null, tune = 'day', dayTune = '', dayAt = 0; const LOUD3 = [.16, .3, .5]; let vol = 1;
   const on = { fx: true, amb: true, mus: true }, lastAt = {};
   function start() { // browsers only allow sound after a tap
     if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
@@ -9,7 +9,7 @@ const Sound = (() => {
     try { ac = new AC(); } catch (e) { return; }
     out = ac.createDynamicsCompressor(); out.connect(ac.destination);
     const bus = v => { const g = ac.createGain(); g.gain.value = v; g.connect(out); return g; };
-    fx = bus(on.fx ? .55 : 0); amb = bus(on.amb ? .5 : 0); mus = bus(on.mus ? .2 : 0);
+    fx = bus(on.fx ? .55 : 0); amb = bus(on.amb ? .5 : 0); mus = bus(on.mus ? LOUD3[vol] : 0);
     const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let last = 0;
     for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; last = (last + .03 * w) / 1.03; d[i] = last * 2.4 + w * .06; } noise = b;
     const loop = (type, f, q) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(amb); s.start(0, Math.random() * 2); return g; };
@@ -36,30 +36,23 @@ const Sound = (() => {
     thunder: () => { hit(2600, .05, .18, .7, 'highpass'); hit(240, .12, 1.8, 2.4); hit(110, .4, 2.4, 2.2); },
     down: () => { tone(330, 0, 1.1, .2, 'sawtooth', fx, .12); hit(300, 0, .3, .6); },
     splash: () => { hit(1500, 0, .7, .8, 'highpass'); hit(500, .1, .9, .9); },
+    heli: () => { for (let i = 0; i < 46; i++) { const u = i / 45, v = .15 + .85 * Math.sin(Math.min(1, u * 1.15) * Math.PI); hit(150, i * .105, .085, 1.5 * v); if (i % 2) hit(420, i * .105, .05, .28 * v); } },
     ooh: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * .07, .6, .12, 'triangle')),
     star: () => [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, i * .11, .7, .17, 'triangle'); tone(f * 2, i * .11, .4, .05); }),
     shutter: () => { hit(3200, 0, .04, .8, 'highpass'); hit(2200, .08, .05, .7, 'highpass'); },
   };
   function play(name) { if (!ac || !on.fx || ac.state !== 'running') return; const now = ac.currentTime; if (now - (lastAt[name] || -1) < .07) return; lastAt[name] = now; FX[name](); }
-  // slow, soft chords that wander around one key
-  const CH = [[0, 4, 7, 11], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 17], [2, 5, 9, 12], [4, 7, 11, 14]], NEXT = [[1, 2, 4], [2, 4, 5], [0, 3], [0, 1], [3, 5], [1, 2]];
-  function music(night) {
-    const t = ac.currentTime; if (t < chordAt - .4) return;
-    const at = Math.max(0, chordAt - t), len = 7.5, c = CH[chord], base = night ? 130.8 : 146.8; chordAt = Math.max(t, chordAt) + len - .6; chord = NEXT[chord][Math.floor(Math.random() * NEXT[chord].length)];
-    c.forEach((n, i) => {
-      const o = ac.createOscillator(), g = ac.createGain(), fl = ac.createBiquadFilter(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = base * Math.pow(2, n / 12); o.detune.value = (i - 1.5) * 4; fl.type = 'lowpass'; fl.frequency.value = night ? 700 : 1100;
-      g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(.17, t + at + 2.4); g.gain.linearRampToValueAtTime(.0001, t + at + len + .8); o.connect(fl).connect(g).connect(mus); o.start(t + at); o.stop(t + at + len + 1);
-    });
-    for (let i = 0; i < 4; i++) if (Math.random() < .62) tone(base * 2 * Math.pow(2, c[Math.floor(Math.random() * 4)] / 12), at + 1 + i * 1.5 + Math.random() * .3, 1.8, .085, 'sine', mus);
+  function music(env) { // the style that was picked, or the one that fits the hour. That one never changes more than once in two minutes, however fast the days go by
+    if (!band) band = makeMusic(ac, mus); const t = ac.currentTime; let k = TUNES[tune] ? tune : 'day'; if (k === 'day') { k = tuneAt(env.hour ?? 12); if (dayTune && k !== dayTune && t < dayAt + 120) k = dayTune; else if (k !== dayTune) { dayTune = k; dayAt = t; } } band.play(k);
   }
   function update(env, zoom) { // called a few times a second
     if (!ac || ac.state !== 'running') return;
     const t = ac.currentTime, near = Math.max(.25, Math.min(1, zoom / 22)); city.gain.setTargetAtTime((.10 + .22 * (1 - env.night)) * near, t, 1); rain.gain.setTargetAtTime(env.rain * (env.snowing ? .02 : .30), t, 1);
     if (on.amb && env.night < .3 && env.rain < .2 && env.season !== 3 && t > birds) { birds = t + 3 + Math.random() * 9; const f = 2300 + Math.random() * 1500; for (let i = 0; i < 2 + Math.random() * 3; i++) tone(f * (1 + Math.random() * .15), i * .13, .09, .022, 'sine', amb, 1.25); }
     if (on.amb && env.night > .7 && env.season === 1 && t > birds) { birds = t + .9 + Math.random() * .8; for (let i = 0; i < 3; i++) tone(4300, i * .05, .035, .008, 'sine', amb); }
-    if (on.mus) music(env.night > .5);
+    if (on.mus) music(env); else if (band && band.now) band.play('');
   }
-  function set(k, v) { on[k] = v; if (!ac) return; const g = { fx: [fx, .55], amb: [amb, .5], mus: [mus, .2] }[k]; g[0].gain.setTargetAtTime(v ? g[1] : 0, ac.currentTime, .1); }
+  function set(k, v) { on[k] = v; if (!ac) return; const g = { fx: [fx, .55], amb: [amb, .5], mus: [mus, LOUD3[vol]] }[k]; g[0].gain.setTargetAtTime(v ? g[1] : 0, ac.currentTime, .1); }
   function sleep(z) { if (ac) (z ? ac.suspend() : ac.resume()).catch(() => {}); }
-  return { start, play, update, set, sleep, on };
+  return { start, play, update, set, sleep, on, pickTune(k, v) { tune = k; vol = v; dayTune = ''; if (ac) mus.gain.setTargetAtTime(on.mus ? LOUD3[vol] : 0, ac.currentTime, .1); }, get tune() { return band ? band.now : ''; } };
 })();

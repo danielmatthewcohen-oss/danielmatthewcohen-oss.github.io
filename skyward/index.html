@@ -9,12 +9,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Skyward">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=19">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=19">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=20">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=20">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Skyward — Tower Tycoon</title>
-<link rel="stylesheet" href="css/style.css?v=19">
-<link rel="stylesheet" href="css/moments.css?v=19">
+<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/moments.css?v=20">
 </head>
 <body>
 <canvas id="cv" aria-label="Your tower"></canvas>
@@ -70,35 +70,38 @@ window.bootFail = function (msg) { var m = document.getElementById('bootMsg'), b
 window.addEventListener('error', function (e) { var t = e.target; if (t && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) { window.bootLost = 1; bootFail(navigator.onLine === false ? 'You are offline, and the game is not saved on this device yet. Connect once and try again.' : 'Part of the game did not arrive. Check the connection and try again.'); } }, true);
 </script>
 
-<script src="js/sim.js?v=19"></script>
-<script src="js/life.js?v=19"></script>
-<script src="js/events.js?v=19"></script>
-<script src="js/family.js?v=19"></script>
-<script src="js/city.js?v=19"></script>
-<script src="js/goals.js?v=19"></script>
-<script src="js/scenarios.js?v=19"></script>
-<script src="js/cast.js?v=19"></script>
-<script src="js/pilot.js?v=19"></script>
-<script src="js/start.js?v=19"></script>
-<script src="js/insight.js?v=19"></script>
-<script src="js/models.js?v=19"></script>
-<script src="js/rooms.js?v=19"></script>
-<script src="js/shaders.js?v=19"></script>
-<script src="js/gl.js?v=19"></script>
-<script src="js/audio.js?v=19"></script>
-<script src="js/ui.js?v=19"></script>
-<script src="js/input.js?v=19"></script>
-<script src="js/panel.js?v=19"></script>
-<script src="js/reports.js?v=19"></script>
-<script src="js/menu.js?v=19"></script>
-<script src="js/brain.js?v=19"></script>
-<script src="js/alerts.js?v=19"></script>
-<script src="js/aims.js?v=19"></script>
-<script src="js/rates.js?v=19"></script>
-<script src="js/offline.js?v=19"></script>
-<script src="js/moments.js?v=19"></script>
-<script src="js/tour.js?v=19"></script>
-<script src="js/main.js?v=19"></script>
+<script src="js/sim.js?v=20"></script>
+<script src="js/life.js?v=20"></script>
+<script src="js/events.js?v=20"></script>
+<script src="js/family.js?v=20"></script>
+<script src="js/city.js?v=20"></script>
+<script src="js/goals.js?v=20"></script>
+<script src="js/scenarios.js?v=20"></script>
+<script src="js/cast.js?v=20"></script>
+<script src="js/pilot.js?v=20"></script>
+<script src="js/start.js?v=20"></script>
+<script src="js/insight.js?v=20"></script>
+<script src="js/models.js?v=20"></script>
+<script src="js/rooms.js?v=20"></script>
+<script src="js/shaders.js?v=20"></script>
+<script src="js/gl.js?v=20"></script>
+<script src="js/music.js?v=20"></script>
+<script src="js/audio.js?v=20"></script>
+<script src="js/ui.js?v=20"></script>
+<script src="js/input.js?v=20"></script>
+<script src="js/panel.js?v=20"></script>
+<script src="js/reports.js?v=20"></script>
+<script src="js/menu.js?v=20"></script>
+<script src="js/brain.js?v=20"></script>
+<script src="js/alerts.js?v=20"></script>
+<script src="js/aims.js?v=20"></script>
+<script src="js/rates.js?v=20"></script>
+<script src="js/offline.js?v=20"></script>
+<script src="js/moments.js?v=20"></script>
+<script src="js/vips.js?v=20"></script>
+<script src="js/guide.js?v=20"></script>
+<script src="js/tour.js?v=20"></script>
+<script src="js/main.js?v=20"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
 </body>
 </html>

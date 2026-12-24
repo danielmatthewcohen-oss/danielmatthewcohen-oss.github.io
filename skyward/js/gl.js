@@ -184,7 +184,7 @@ const View = (() => {
   const stLN = { stat: true, leaf: true, near: 1 }, stLF = { stat: true, leaf: true, near: -1, lo: true };
   const isShaft = c => c > 0 && G.objs[c] && SHAFTS[G.objs[c].type];
   const isStair = c => c > 0 && G.objs[c] && (G.objs[c].type === 'stairs' || G.objs[c].type === 'escal');
-  const HOODS = [[-31, -.4, 17, 15, 5, .11], [-58, -.4, 24, 24, 5, .73], [-92, -.4, 30, 12, 5, .37], [135, -.4, 18, 18, 5, .52], [157, -.4, 26, 30, 5, .88], [188, -.4, 34, 14, 5, .29]]; // x, z, width, height, depth, seed
+  const HOODS = [[-31, -.4, 17, 15, 5, .11], [-58, -.4, 24, 24, 5, .73], [-92, -.4, 30, 12, 5, .37], [135, -.4, 18, 18, 5, .52], [157, -.4, 26, 30, 5, .88], [188, -.4, 34, 14, 5, .29], [-122, -.4, 26, 26, 5, .44], [-150, -.4, 24, 16, 5, .81], [-188, -.4, 32, 34, 5, .19], [228, -.4, 24, 27, 5, .66], [256, -.4, 15, 17, 5, .33], [276, -.4, 34, 31, 5, .57]]; // x, z, width, height, depth, seed
   function buildStatic() {
     clearBatches(true);
     const slab = prop('slab', stC), wall = prop('facade', st), metal = prop('metal', st, 's');
@@ -206,7 +206,7 @@ const View = (() => {
     for (const o of allObjs()) if (TYPES[o.type]) { const t = catOf(o.type), n = o.type === 'lobby' ? null : o; if (n) B(line, o.x + .1, o.f * 3 - .2, .13, o.x + o.w - .1, o.f * 3 - .09, .15, VENUE[t] && t !== 'garden' && t !== 'restaurant' && t !== 'foodhall' ? blendHex(KIND[t], 0, .22) : KIND[t] || 0x8a94a2); }
     for (const o of objsOf('lobby')) for (const [a, b] of runs(o.f, (g, x) => cell(g, x) === o.id)) B(line, a + .1, o.f * 3 - .2, .13, b - .1, o.f * 3 - .09, .15, KIND.lobby);
     // roofs
-    let top = null; roof = null;
+    let top = null; roof = null; const PX = G.pad ? G.pad.x : 1e6, PF = padFloor(), under = (x, f) => PX < 1e6 && x > PX - 1.6 && x < PX + PAD.w + 1.6 && PF - f < 2;
     for (let f = 0; f <= HI; f++) for (const [a, b] of runs(f, (g, x) => !!cell(g, x) && !(g < MAXF && cell(g + 1, x)))) {
       const y = (f + 1) * 3, w = b - a;
       B(slab, a - .2, y, -.14, b + .2, y + .42, .13, FRAME); B(slab, a - .16, y, -5.38, b + .16, y + .42, -5.2, FRAME); B(metal, a - .22, y + .42, -.17, b + .22, y + .46, .15, 0xaeb6bf); B(prop('edge', st), a - .2, y + .3, .13, b + .2, y + .38, .15, 0xffd9a0);
@@ -214,12 +214,17 @@ const View = (() => {
       if (w < 5) continue;
       const n = Math.floor(w / 6);
       for (let i = 0; i < n; i++) {
-        const x = a + (i + .5) * w / n, h = hash(f * 31 + Math.round(x) * 7), k = f < 3 ? 'planter' : h < .3 ? 'hvac' : h < .5 ? 'solar' : h < .68 ? 'planter' : h < .84 ? 'lounge' : 'tank';
+        const x = a + (i + .5) * w / n; if (under(x, f)) continue; const h = hash(f * 31 + Math.round(x) * 7), k = f < 3 ? 'planter' : h < .3 ? 'hvac' : h < .5 ? 'solar' : h < .68 ? 'planter' : h < .84 ? 'lounge' : 'tank';
         prop(k, k === 'planter' ? stL : st).add(x, y, -2.8, 0, 1, 1, 1, h, rgba(k === 'planter' ? env.leaf[0] : 0x5f7f8c, 0), rgba(0xe9dfcc, 0));
       }
     }
     roof = top;
-    if (top && top.f >= 12) prop('mast', st).add(top.a + (top.b - top.a) * .82, top.y, -4, 0, 1, 1, 1, .3);
+    if (top && top.f >= 12) { const at = [.82, .18, .5].map(q => top.a + (top.b - top.a) * q).find(x => !under(x, top.f)); if (at != null) prop('mast', st).add(at, top.y, -4, 0, 1, 1, 1, .3); }
+    if (G.pad && PF) { // the helipad, with legs down to whatever roof is below it
+      const y = (PF + 1) * 3; prop('helipad', stC).add(PX, y, 0, 0, 1, 1, 1, .3, rgba(0xffffff, 0));
+      for (const q of [.6, 6, 11.4]) { let g = PF; while (g > 0 && PF - g < 30 && !cell(g, Math.floor(PX + q))) g--; if (g < PF && cell(g, Math.floor(PX + q))) for (const z of [-4.9, -.2]) B(metal, PX + q - .11, (g + 1) * 3, z - .11, PX + q + .11, y + .1, z + .11, 0x39424f); }
+      if (top && top.f === PF && PX + PAD.w > top.a && PX < top.b) roof2 = PX - top.a > top.b - PX - PAD.w ? [top.a, Math.max(top.a + 4, PX - .5)] : [Math.min(top.b - 4, PX + PAD.w + .5), top.b]; else roof2 = null;
+    } else roof2 = null;
     // earth, cut open wherever the basement is
     const soil = batch('soil', () => matM('quad', 31), st);
     for (let f = MINF; f < 0; f++) for (const [a, b] of runs(f, (g, x) => !cell(g, x))) B(soil, a - (a > G.lotL ? .001 : 460), f * 3, 0, b + (b < G.lotR ? .001 : 460), f * 3 + 3.001, 1, 0xffffff);
@@ -227,21 +232,21 @@ const View = (() => {
     B(soil, -460, -160, 0, COLS + 460, MINF * 3, 1, 0xffffff);
     const gr = batch('ground', () => matM('flat', 30), st); gr.add(-700, -.03, 0, 0, 1520, 1, 31, .5); gr.add(-2200, -.8, -128, 0, 4600, 1, 1500, .5);
     batch('river', () => matM('flat', 32), st).add(-1500, -1.7, -31, 0, 3200, 1, 100, .5); B(slab, -700, -1.8, -31.3, 820, .02, -31, 0x9a968e);
-    for (let x = -196; x < 320; x += 2) B(metal, x, 0, -30.7, x + .05, 1, -30.65, 0x3c4248);
-    B(metal, -196, .98, -30.72, 320, 1.03, -30.62, 0x3c4248); B(metal, -196, .5, -30.7, 320, .53, -30.66, 0x3c4248);
+    for (let x = -300; x < 420; x += 2) B(metal, x, 0, -30.7, x + .05, 1, -30.65, 0x3c4248);
+    B(metal, -300, .98, -30.72, 420, 1.03, -30.62, 0x3c4248); B(metal, -300, .5, -30.7, 420, .53, -30.66, 0x3c4248);
     // trees, lamps and benches; the plaza ones step aside for the tower
     const leaf = i => rgba(env.leaf[hash(i * 3.1) > .5 ? 1 : 0], 0);
     const blob = (x, z, r, a) => batch('blobS', blobM, { stat: true, blob: true }).add(x, .012, z, 0, r, 1, r * .7, a);
     const T = (k, x, z, s, i) => { if (env.season === 3) k = k.replace('tree', 'bare'); for (const b of [zoned(k, stLN, x), zoned(k, stLF, x, 'far')]) b.add(x, 0, z, hash(i) * 6, s, s * (.9 + .2 * hash(i + 9)), s, hash(i + 4), leaf(i)); blob(x, z, 1.9 * s, .9); };
-    for (let i = 0, x = -190; x < 312; x += 9.3, i++) {
+    for (let i = -11, x = -190 - 11 * 9.3; x < 415; x += 9.3, i++) {
       T(i % 2 ? 'treeA' : 'treeB', x + hash(i) * 2, -7.1, .72 + .2 * hash(i + 3), i + 50); T('treeA', x + 4 + hash(i) * 2, -19.4, .8 + .25 * hash(i + 5), i + 200);
       if (i % 2) T('treeB', x + hash(i) * 6, -28.4, 1, i + 400); zoned('bush', stL, x).add(x + 2, 0, -29.6, 0, 1, .8, 1, hash(i), leaf(i + 7));
     }
-    for (let x = -189; x < 312; x += 14) { zoned('lamp', st, x).add(x, 0, -8.5, Math.PI, 1, 1, 1, .5); zoned('lamp', st, x).add(x + 7, 0, -18.1, 0, 1, 1, 1, .5); zoned('bench', st, x).add(x + 5, 0, -23.4, Math.PI, 1, 1, 1, .5); }
+    for (let x = -287; x < 415; x += 14) { zoned('lamp', st, x).add(x, 0, -8.5, Math.PI, 1, 1, 1, .5); zoned('lamp', st, x).add(x + 7, 0, -18.1, 0, 1, 1, 1, .5); zoned('bench', st, x).add(x + 5, 0, -23.4, Math.PI, 1, 1, 1, .5); }
     const hoods = HOODS.concat(G.lotL > 10 ? [[G.lotL - 21, -.4, 19, 12, 5, .21], [G.lotR + 2, -.4, 21, 9, 5, .64]] : []).filter(q => q[0] + q[2] <= G.lotL || q[0] >= G.lotR), built = x => hoods.some(q => x > q[0] - 4 && x < q[0] + q[2] + 3); // the neighbors, until their land is bought
     const free = (x, r) => { for (let i = -r; i <= r; i++) if (cell(0, Math.round(x) + i)) return false; return true; };
     spots = []; for (let x = Math.min(-10, G.lotL + 2); x < Math.max(131, G.lotR); x += 4.2) if (free(x, 2)) spots.push(x);
-    for (let x = -120, i = 0; x < 240; x += 6.5, i++) {
+    for (let x = -250, i = 1; x < 370; x += 6.5, i++) {
       if (!free(x, 3) || built(x)) continue;
       if (i % 3 === 0) T('treeB', x, -3.4, .8, i + 700); else if (i % 3 === 1) { zoned('bench', st, x).add(x, 0, -4.4, 0, 1, 1, 1, .5); blob(x, -4.4, 1, .7); } else zoned('planter', stL, x).add(x, 0, -2.6, 0, 1, 1, 1, .4, leaf(i));
     }
@@ -364,7 +369,7 @@ const View = (() => {
       if (o && o.broke) ov = rgba(0x0d0b0a, .84); else if (o && o.hurt && !opt.rate) ov = o.how === 'w' ? rgba(0x1f7fa6, .34) : rgba(0x4a4038, card ? .62 : .3); else if (o && o.fire && !opt.rate) ov = rgba(0xff6a1e, .16 + .1 * Math.sin(time * 9 + o.id));
       if (o && highlight === o.id && !ov) ov = rgba(0xffffff, .10 + .06 * Math.sin(time * 4));
       if (o && o._t0) { const a = (now - o._t0) / 420; if (a < 1) { const q = 1 - Math.pow(1 - Math.max(0, a), 3); dy = (1 - q) * 1.6; ov = rgba(blendHex(kindOf(c.type), 0xffffff, .15), (1 - q) * .85); } else o._t0 = 0; }
-      if (card && !dy) { const uv = cardFor(c); if (uv) { if (!ov && c.type !== 'bare' && !opt.rate) ov = rgba(kindOf(c.type), smooth(17, 4, z) * (c.filled ? .62 : .26)); addCard(c, y, uv, lamp, warm, ov); continue; } }
+      if (card && !dy) { const uv = cardFor(c); if (uv) { if (!ov && c.type !== 'bare' && !opt.rate) ov = rgba(kindOf(c.type), smooth(17, 4, z) * (c.filled ? .62 : .26) * (1 - .65 * env.night)); addCard(c, y, uv, lamp, warm, ov); continue; } }
       const m = roomM(c.type, c.w, detail, c.filled);
       batch(m.key, m, { mode: 1, roomW: c.w, win: HAS_WIN(c.type) ? 1 : 0, warm, cast: true, leaf: c.type === 'garden' }).add(c.x, y + dy, 0, 0, 1, 1, 1, c.v * .27 + .06, rgba(tn[0], lamp), rgba(c.type === 'lobby' || c.type === 'bare' ? tn[1] : blendHex(tn[1], kindOf(c.type), .16), 0), ov);
       if ((!c.filled || c.type === 'bare') && c.w >= 4 && hash(c.f * 7 + c.x) < .8) { prop('works', { mode: 1, cast: true }).add(c.x + c.w * .5, y, -3.4, hash(c.x + c.f) - .5, 1, 1, 1, .2, rgba(0xffffff, 0)); prop('bulb', { mode: 1 }).add(c.x + c.w * .5, y, -2.7, 0, 1, 1, 1, .2, rgba(0xffffff, env.night * .8)); }
@@ -380,14 +385,15 @@ const View = (() => {
     for (const o of allObjs()) if (o.fire && o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) for (let i = 0, n = Math.max(2, Math.round(o.w / 1.6)); i < n; i++) { const s = .75 + .35 * hash(i + o.id); prop('blaze', { leaf: true }).add(o.x + (i + .5) * o.w / n, o.f * 3, -1.6 - 1.5 * hash(i * 5 + o.id), 0, s, s, s, hash(i * 3), 0xffffffff); }
     for (const o of hurtRooms()) if (o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) {
       if (o.how === 'w') prop('flood', { mode: 0 }).add(o.x + .02, o.f * 3 + .52 + .03 * Math.sin(time * 1.4 + o.id), -.02, 0, o.w - .04, 1, 1, .5, rgba(0xffffff, 0));
-      else { prop('tape', { mode: 0 }).add(o.x, o.f * 3, 0, 0, o.w, 1, 1, .5, rgba(0xffffff, 0)); for (let i = 0, n = Math.max(1, Math.round(o.w / 5)); i < n; i++) prop('rubble', { mode: 0 }).add(o.x + (i + .3 + .4 * hash(i + o.id)) * o.w / n, o.f * 3, -1.7 - hash(o.id * 3 + i), hash(o.id + i) * 6, .9, .9, .9, .5, rgba(0xffffff, 0)); }
+      if (atWork(o) && z > 9) { prop('works', { mode: 1, cast: true }).add(o.x + o.w * .5, o.f * 3, -2.2, .3, 1, 1, 1, .2, rgba(0xffffff, .5)); prop('bulb', { mode: 1 }).add(o.x + o.w * .5, o.f * 3, -1.9, 0, 1, 1, 1, .2, rgba(0xffffff, .9)); }
+      if (o.how !== 'w') { prop('tape', { mode: 0 }).add(o.x, o.f * 3, 0, 0, o.w, 1, 1, .5, rgba(0xffffff, 0)); for (let i = 0, n = Math.max(1, Math.round(o.w / 5)); i < n; i++) prop('rubble', { mode: 0 }).add(o.x + (i + .3 + .4 * hash(i + o.id)) * o.w / n, o.f * 3, -1.7 - hash(o.id * 3 + i), hash(o.id + i) * 6, .9, .9, .9, .5, rgba(0xffffff, 0)); }
     }
     const lit = k => inDark() ? k * .07 : k;
     for (const o of flights()) if (o.x < x1 && o.x + 3 > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) prop(o.type, { mode: 1, win: 1, cast: true }).add(o.x, o.f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), highlight === o.id ? rgba(0xffffff, .16) : 0);
     const door = prop('door', { mode: 1, warm: .4, cast: true }), pass = prop('pass', { mode: 1, warm: .4 }), back = prop('shaftBack', { mode: 1, warm: .2 }), car = prop('car', { mode: 1, warm: .7, cast: true }), rope = prop('metal', { mode: 0 }, 'd'), dot = prop('dot', {}), rail = prop('rail', { mode: 1, warm: .4 });
     for (const s of shafts()) {
       if (s.x > x1 || s.x + 3 < x0 || s.bot * 3 > y1 || (s.top + 1) * 3 < y0) continue;
-      const at = new Set(), hl = highlight === s.id ? rgba(0xffffff, .16) : 0, ex = s.type === 'express', front = inFront(s), lz = front ? lifted() : 0;
+      const at = new Set(), hl = s.jam ? rgba(0x5a3a24, .5) : highlight === s.id ? rgba(0xffffff, .16) : 0, ex = s.type === 'express', front = inFront(s), lz = front ? lifted() : 0;
       if (!front) back.add(s.x, s.bot * 3, -5.2, 0, 3, (s.top - s.bot + 1) * 3 - .3, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), hl);
       for (const c of s.cars) {
         const y = mix(c.prev != null ? c.prev : c.pos, c.pos, frac) * 3; at.add(c.pos); if (y > y1 || y + 3 < y0) continue;
@@ -426,7 +432,7 @@ const View = (() => {
     if (near || z < 8) { prop('boat', {}).add((time * 3.2 + 370) % 620 - 250, -1.75, -72, 0, 1, 1, 1, .5); prop('boat', {}).add(340 - (time * 2.1 + 300) % 640, -1.75, -101, Math.PI, .8, .8, .8, .2); }
     if (festive(Math.floor(G.tick / TPD)) && h > 18 && y1 > 6) { const k = smooth(18, 19, h) * smooth(23.9, 23, h), L = prop('lantern', {}); for (let i = 0; i < 90 * k; i++) { const r = hash(i * 17 + 5), u = (time * (.012 + .01 * r) + hash(i * 3)) % 1, a = .8 + r * .7; L.add(-10 + hash(i * 7) * 140 + Math.sin(time * .3 + i) * 1.5, 2 + u * 150, -6.5 - 34 * hash(i * 11), 0, a, a, a, r, 0xffffffff); } }
     if (party && h > 9 && h < 23 && y1 > 4) { const L = prop('balloon', {}), C = [0xe0533a, 0xffb52e, 0x2f9d8f, 0x5fa8ff, 0xd977c8, 0xffffff]; for (let i = 0; i < 64; i++) { const u = (time * (.016 + .01 * hash(i * 5)) + hash(i * 3 + 1)) % 1, a = Math.max(1.5 + hash(i * 9) * .9, 14 / z); L.add(-12 + hash(i * 7 + 2) * 146 + Math.sin(time * .5 + i) * 1.2, 1.5 + u * 130, -6.2 - 26 * hash(i * 11 + 4), 0, a, a, a, .5, rgba(C[i % 6], 0)); } }
-    flyDrone(dt, z); flyCrane(dt);
+    flyDrone(dt, z); flyCrane(dt); flyHeli(dt);
     if (near && z > 3 && !quiet) for (const q of lotsForSale()) prop('plot', {}).add(q.x, 0, -.2, 0, 1.5, 1.5, 1.5, .5);
     for (const b of batches.values()) if (!b.stat) b.send();
   }
@@ -442,7 +448,17 @@ const View = (() => {
   let craneK = 0, grewAt = -1e9, topSeen = -1;
   function flyCrane(dt) {
     const r = roof, t = highest(); if (topSeen >= 0 && t > topSeen) grewAt = G.tick; topSeen = t; const on = r && r.f > 5 && r.b - r.a > 9 && (G.auto ? !nextBuild().small : G.tick - grewAt < 2 * TPD && G.tick >= grewAt);
-    craneK = clamp(craneK + (on ? dt : -dt) * .8, 0, 1); if (!craneK || !r) return; const x = r.a + (r.b - r.a) * .2, k = craneK * craneK * (3 - 2 * craneK); prop('crane', { cast: true }).add(x, r.y - 11 * (1 - k), -3, 0, 1, 1, 1, .5); prop('jib', { cast: true }).add(x, r.y + 11.2 - 11 * (1 - k), -3, .5 + Math.sin(time * .05) * 1.5 + (speed ? 0 : 0), 1, 1, 1, .5);
+    craneK = clamp(craneK + (on ? dt : -dt) * .8, 0, 1); if (!craneK || !r) return; const x0 = r.a + (r.b - r.a) * .2, x = G.pad && x0 > G.pad.x - 2 && x0 < G.pad.x + PAD.w + 2 ? r.a + (r.b - r.a) * .7 : x0, k = craneK * craneK * (3 - 2 * craneK); prop('crane', { cast: true }).add(x, r.y - 11 * (1 - k), -3, 0, 1, 1, 1, .5); prop('jib', { cast: true }).add(x, r.y + 11.2 - 11 * (1 - k), -3, .5 + Math.sin(time * .05) * 1.5 + (speed ? 0 : 0), 1, 1, 1, .5);
+  }
+
+  // ---------- the helicopter: in from the right, a few seconds on the pad, and off to the left ----------
+  let jolted = 0; const jolt = m => { jolted = Math.max(jolted, m); };
+  const he = { t: -1, vip: 0, spin: 0 }, HELI = [5.5, 10, 15.5];
+  function chopper(vip) { if (!G.pad || !padFloor() || (he.t >= 0 && he.t < HELI[1])) return false; he.t = 0; he.vip = vip ? 1 : 0; return true; }
+  function flyHeli(dt) {
+    if (he.t < 0) return; if (!G.pad || he.t > HELI[2]) { he.t = -1; return; } if (speed) he.t += dt; const y0 = (padFloor() + 1) * 3 + 1.2, hi = Math.max(12, (roof ? roof.y : 0) - y0 + 9), come = he.t < HELI[0], go = he.t > HELI[1], u = come ? 1 - he.t / HELI[0] : go ? (he.t - HELI[1]) / (HELI[2] - HELI[1]) : 0; // u: 0 on the pad, 1 far away
+    const out = smooth(.3, 1, u), x = G.pad.x + 6 + (go ? -1 : 1) * 120 * out * out, y = y0 + hi * smooth(0, .55, u) + 14 * out + (u > .02 ? Math.sin(time * 2.2) * .12 : 0), tint = rgba(he.vip ? 0xffc93a : 0x2f9d8f, 0); if (speed) he.spin += dt * (u ? 21 : 13);
+    prop('heli', { cast: true }).add(x, y, -2.4, Math.PI, 1, 1, 1, .5, tint); prop('rotor', { cast: true }).add(x - .2, y + 3.18, -2.4, he.spin, 1, 1, 1, .5, rgba(0xffffff, 0));
   }
 
   // ---------- what a festival, a film crew or a storm leaves on the street ----------
@@ -457,7 +473,7 @@ const View = (() => {
   }
 
   // ---------- the builder drone, the neon sign and the searchlights ----------
-  let roof = null; const dr = { x: 0, y: 0, on: 0, job: null, t: 9, k: 1 }, sign = { text: null, t: null, a: 1 };
+  let roof = null, roof2 = null; const dr = { x: 0, y: 0, on: 0, job: null, t: 9, k: 1 }, sign = { text: null, t: null, a: 1 };
   function visit(o) { if (TYPES[o.type]) { dr.job = { x: o.x + o.w / 2, y: o.f * 3 + 1.4, w: o.w, c: kindOf(o.type) }; dr.t = 0; } }
   function flyDrone(dt, z) { // it flies to whatever autopilot builds, and waits above the roof in between
     const r = roof || { a: 50, b: 70, y: 3 }; dr.t += dt; if (dr.t > 3.2) dr.job = null; const s = clamp(30 / (1.9 * z), 1, 9), k = Math.min(1, dt * 3.4), sway = Math.sin(time * .5);
@@ -474,8 +490,8 @@ const View = (() => {
     const q = P.glow, r = roof; gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.uVP, false, vp); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); i1(q, 'uTx', 0);
     const quad = (o, u, v, t, c, text, fade = 1.4) => { f3(q, 'uO', o); f3(q, 'uU', u); f3(q, 'uV', v); gl.uniform2f(q.u.uT, t[0], t[1]); f3(q, 'uCol', c); f1(q, 'uText', text ? 1 : 0); f1(q, 'uFade', fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     if (r && r.f >= 2) { // the tower's name: dark letters by day, neon at night
-      const text = (G.name || 'Skyward').toUpperCase(); if (sign.text !== text) makeSign(text); const w = Math.min(r.b - r.a - 1.5, 4.6 * sign.a), h = w / sign.a, n = inDark() ? 0 : env.night, col = mix3([.022, .035, .065], G.stars >= 5 ? [3.6, 2.3, .8] : [.5, 2.9, 2.5], n);
-      gl.bindTexture(gl.TEXTURE_2D, sign.t); quad([(r.a + r.b) / 2, r.y + .5, .1], [w, 0, 0], [0, h, 0], [1, 1], col, true);
+      const text = (G.name || 'Skyward').toUpperCase(); if (sign.text !== text) makeSign(text); const [ra, rb] = roof2 || [r.a, r.b], w = Math.min(rb - ra - 1.5, 4.6 * sign.a), h = w / sign.a, n = inDark() ? 0 : env.night, col = mix3([.022, .035, .065], G.stars >= 5 ? [3.6, 2.3, .8] : [.5, 2.9, 2.5], n);
+      gl.bindTexture(gl.TEXTURE_2D, sign.t); quad([(ra + rb) / 2, r.y + .5, .1], [w, 0, 0], [0, h, 0], [1, 1], col, true);
     }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.bindTexture(gl.TEXTURE_2D, noise);
     const ball = evOn('banquet') && env.hour > 17 && env.hour < 23; if (r && !inDark() && (G.stars >= 4 || ball) && env.night > .05) for (let i = 0; i < (G.stars >= 5 || ball ? 4 : 2); i++) { // searchlights for a tower worth looking at
@@ -667,8 +683,9 @@ const View = (() => {
     setEnv(0, 99, { hour: 10.5, weather: false }); const t = makeTarget(W2, H2, Q.msaa), tn = (TINTS[name] || TINTS.office)[1], used = [];
     const put = (key, m, o, ...a) => { const b = new Batch(m, o); b.add(...a); b.send(); batches.set('thumb' + key, b); used.push('thumb' + key); };
     put('0', kind === 'room' ? roomM(name, w, true, true) : propM(name), { mode: 1, roomW: kind === 'room' ? w : 3, win: 1, warm: WARM[name] == null ? .5 : WARM[name] }, 0, 0, 0, 0, 1, 1, 1, .33, rgba(tn[0], .9), rgba(tn[1], 0));
+    if (name === 'helipad') { put('1', propM('heli'), { mode: 1 }, 6.2, 1.2, -2.4, Math.PI, 1, 1, 1, .5, rgba(0x2f9d8f, 0)); put('2', propM('rotor'), { mode: 1 }, 6, 4.38, -2.4, .5, 1, 1, 1, .5, rgba(0xffffff, 0)); }
     if (name === 'door') { put('1', propM('car'), { mode: 1, warm: .7 }, 0, .02, 0, 0, 1, 1, 1, .4, rgba(0xffffff, 1)); put('2', propM('shaftBack'), { mode: 1 }, 0, 0, -5.2, 0, 3, 2.8, 1, .3, rgba(0xffffff, .3)); }
-    Object.assign(cam, { x: w / 2, y: 1.36, z: cw / w }); scene(t, cam, cw, ch, { noRain: true }); post(t, W2, H2, 0);
+    Object.assign(cam, { x: w / 2, y: name === 'helipad' ? 2.5 : 1.36, z: cw / w }); scene(t, cam, cw, ch, { noRain: true }); post(t, W2, H2, 0);
     const out = document.createElement('canvas'); out.width = W2; out.height = H2; out.getContext('2d').drawImage(cvs, 0, cvs.height - H2, W2, H2, 0, 0, W2, H2);
     freeTarget(t); for (const k of used) { const b = batches.get(k); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vs); if (b.vg) gl.deleteVertexArray(b.vg); batches.delete(k); }
     for (const [q, n] of keep) { q.n = n; q.dirty = true; } Object.assign(cam, kc); Object.assign(env, ke); highlight = kh; ghost = kg; return out;
@@ -702,5 +719,5 @@ const View = (() => {
   function edge() { // the average color along the bottom of the picture, right after a frame
     if (!ok || gl.isContextLost()) return null; const w = cvs.width, b = new Uint8Array(w * 4), s = [0, 0, 0]; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); for (let i = 0; i < b.length; i++) if (i % 4 < 3) s[i % 4] += b[i]; return s.map(v => Math.round(v / w * .9)); // the page shades its edges a little
   }
-  return { init, edge, get ready() { return ok && !waiting.length; }, missing, resize, look, visit, plaza: () => spots.length ? setAt()[Math.min(1, spots.length - 1)] : null, bolt() { bolt.t = 0; bolt.k = 1; bolt.seed = Math.random() * 99; bolt.x = roof ? roof.a + (roof.b - roof.a) * (roof.f >= 12 ? .82 : Math.random()) : 60; }, list: () => [...batches].filter(([, b]) => b.n).map(([k, b]) => [k, b.n, b.m.solid.n / 3, Math.round(b.n * b.m.solid.n / 3), b.cast ? 1 : 0]).sort((a, b) => b[3] - a[3]), frame, thumb, quality, project, toWorld, personPos, env, stats, Q, get scale() { return scale; }, set scale(v) { scale = v; if (ok) resize(); }, get ghost() { return ghost; }, set ghost(g) { ghost = g; }, set highlight(i) { highlight = i || 0; }, get W() { return W; }, get H() { return H; }, get lost() { return !gl || gl.isContextLost(); }, get time() { return time; } };
+  return { init, edge, chopper, jolt, get heli() { return he.t; }, get ready() { return ok && !waiting.length; }, missing, resize, look, visit, plaza: () => spots.length ? setAt()[Math.min(1, spots.length - 1)] : null, bolt() { bolt.t = 0; bolt.k = 1; bolt.seed = Math.random() * 99; bolt.x = roof ? roof.a + (roof.b - roof.a) * (roof.f >= 12 ? .82 : Math.random()) : 60; }, list: () => [...batches].filter(([, b]) => b.n).map(([k, b]) => [k, b.n, b.m.solid.n / 3, Math.round(b.n * b.m.solid.n / 3), b.cast ? 1 : 0]).sort((a, b) => b[3] - a[3]), frame, thumb, quality, project, toWorld, personPos, env, stats, Q, get scale() { return scale; }, set scale(v) { scale = v; if (ok) resize(); }, get ghost() { return ghost; }, set ghost(g) { ghost = g; }, set highlight(i) { highlight = i || 0; }, get W() { return W; }, get H() { return H; }, get lost() { return !gl || gl.isContextLost(); }, get time() { return time; } };
 })();

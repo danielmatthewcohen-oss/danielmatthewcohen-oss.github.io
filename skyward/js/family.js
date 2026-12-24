@@ -74,7 +74,7 @@ function settle(v, fam, names) { // move a household that already exists into an
 function famDay(d) {
   const homes = catObjs('condo').filter(u => u.occ && u.fam), empty = catObjs('condo').filter(u => !u.occ && !shut(u) && accessible(u)); let moved = 0;
   for (const u of homes) {
-    const F = u.fam, had = F.m.map(m => Math.floor(m.a)); for (const m of F.m) m.a = Math.min(98, m.a + 1 / YEAR);
+    const F = u.fam, had = F.m.map(m => Math.floor(m.a)); for (const m of F.m) m.a = Math.min(98, Math.round((m.a + 1 / YEAR) * 1000) / 1000);
     const cake = F.m.findIndex((m, i) => minor(m) && Math.floor(m.a) > had[i] && m.a >= 2);
     if (cake >= 0) { u.ev = Math.min(100, u.ev + 4); if (d - lastCake >= 3) { lastCake = d; toast(`Birthday party on ${flName(u.f)}: ${u.names[cake]} is ${Math.floor(F.m[cake].a)}`, '', { k: 'cheers', id: u.id, q: 1 }); for (let i = 0; i < 6; i++) { const p = makePerson('visitor', 0); p.stay = [320, 460]; p.guestOf = u.id; sched(d * TPD + Math.round(rand(15.7, 16.4) * TPH), p, u.id); } } }
     const grown = F.m.findIndex((m, i) => i && m.a >= 19 && m.a < 23 && F.n); // ready for a place of their own
@@ -83,7 +83,7 @@ function famDay(d) {
       if (i >= 0) { const v = empty.splice(i, 1)[0]; settle(v, { n: F.n, m: [{ a: 19 }], pet: '', d }, [n]); toast(`${n} grew up on ${flName(u.f)} and just bought a studio on ${flName(v.f)}`, '', { k: 'family', id: v.id, big: 1, q: 1 }); } else toast(`${n}, who grew up on ${flName(u.f)}, is off to college`, '', { q: 1, k: 'family', id: u.id, big: 1 });
     } else if (F.n && F.m.length > 1 && F.m.length <= TYPES[u.type].cap && F.m[0].a < 43 && F.m[1].a > 21 && F.m[1].a < 43 && Math.random() < .005) {
       const n = pick(FIRST) + ' ' + F.n; joins(u, n, .02); u.ev = Math.min(100, u.ev + 6);
-      if (d - lastBaby >= 5) { lastBaby = d; news('family', 'A new neighbor', `${n} was born to ${famName(u)} on ${flName(u.f)}`, { good: 1, id: u.id, big: 1, q: 1 }); } else toast(`${n} was born on ${flName(u.f)}`, '', { k: 'family', id: u.id, q: 1 });
+      if (d - lastBaby >= 5) { lastBaby = d; news('family', 'A new neighbor', `${n} was born to ${famName(u).replace(/^The/, 'the')} on ${flName(u.f)}`, { good: 1, id: u.id, big: 1, q: 1 }); } else toast(`${n} was born on ${flName(u.f)}`, '', { k: 'family', id: u.id, q: 1 });
     } else if (!F.pet && F.m.length > 1 && Math.random() < .002) { F.pet = pick(PETS); toast(`${famName(u)} on ${flName(u.f)} adopted a ${F.pet}`, '', { k: 'heart', id: u.id, q: 1 }); }
     if (F.n && !moved && F.m.length > TYPES[u.type].cap && Math.random() < .2) { // time for a bigger home
       const i = empty.findIndex(v => TYPES[v.type].cap > TYPES[u.type].cap && TYPES[v.type].cap >= F.m.length - 1 && v.f > 0); if (i < 0) continue; const v = empty.splice(i, 1)[0], names = u.names, from = u.f, was = TYPES[u.type].name.toLowerCase(); moved = 1;

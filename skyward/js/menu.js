@@ -1,13 +1,16 @@
 'use strict';
 /* Menu, tower slots, saving copies, photo mode and the first-time guide. */
-const SW = [['fx', 'Sound effects'], ['amb', 'City sounds', 'Traffic, rain and birds'], ['mus', 'Music', 'Soft chords, made as you play'], ['names', 'Business names', 'Signs you can read when you zoom in'], ['aims', 'Goal card', 'What to aim for next, always on screen'], ['rates', 'Ratings card', 'Happiness, fame, waits and more, always on screen'], ['weather', 'Weather', 'Rain, snow and cloudy days'], ['calm', 'Less motion', 'No camera flights or fireworks']];
+const SW = [['fx', 'Sound effects'], ['amb', 'City sounds', 'Traffic, rain and birds'], ['names', 'Business names', 'Signs you can read when you zoom in'], ['aims', 'Goal card', 'What to aim for next, always on screen'], ['rates', 'Ratings card', 'Happiness, fame, waits and more, always on screen'], ['weather', 'Weather', 'Rain, snow and cloudy days'], ['calm', 'Less motion', 'No camera flights or fireworks']];
+const VOLS = ['Quiet', 'Medium', 'Loud'];
+const tunesHTML = () => `<div class="set wrap tunes"><span>Music<small>Made live as you play, so it works offline too</small></span><div class="tgrid" role="group" aria-label="Music">${[['', ['No music', 'Just the city']], ...Object.entries(TUNES)].map(([k, [n, t]]) => { const on = prefs.mus ? k === (TUNES[prefs.tune] ? prefs.tune : 'day') : !k; return `<button data-tune="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><b>${n}</b><small>${t}</small></button>`; }).join('')}</div>${prefs.mus ? `<div class="seg wide" role="group" aria-label="Music volume">${VOLS.map((n, i) => `<button data-vol="${i}" class="${prefs.vol === i ? 'on' : ''}"><b>${n}</b></button>`).join('')}</div>` : ''}</div>`;
+function pickTune(k, v) { prefs.mus = !!k; if (k) prefs.tune = k; if (v != null) prefs.vol = v; savePrefs(); Sound.start(); Sound.pickTune(prefs.tune, prefs.vol); Sound.set('mus', prefs.mus); const el = document.querySelector('.tunes'); if (el) el.outerHTML = tunesHTML(); }
 const swBtn = ([k, n, t]) => `<button class="set" data-sw="${k}" role="switch" aria-checked="${!!prefs[k]}"><span>${n}${t ? `<small>${t}</small>` : ''}</span><i class="sw${prefs[k] ? ' on' : ''}"></i></button>`;
 function flipSwitch(t, k) { const v = prefs[k] = !prefs[k]; savePrefs(); if (k in Sound.on) { Sound.start(); Sound.set(k, v); } t.setAttribute('aria-checked', v); t.querySelector('.sw').classList.toggle('on', v); document.body.classList.toggle('calm', prefs.calm); }
 function showMenu() { // what is used most comes first, what can't be taken back comes last
-  modal(`<h2>Menu</h2><div class="quick"><button class="btn" data-m="help">${icon('book')}How to play</button><button class="btn" data-m="scen">${icon('medal')}Scenarios</button><button class="btn" data-m="photo">${icon('camera')}Photo mode</button><button class="btn" data-m="new">${icon('spark')}What's new</button></div>
+  modal(`<h2>Menu</h2><div class="quick"><button class="btn" data-m="guide">${icon('book')}What everything is</button><button class="btn" data-m="help">${icon('look')}How to play</button><button class="btn" data-m="scen">${icon('medal')}Scenarios</button><button class="btn" data-m="photo">${icon('camera')}Photo mode</button><button class="btn" data-m="new">${icon('spark')}What's new</button></div>
     ${eventsHTML()}
-    <h4>Sound</h4><div class="sets">${SW.slice(0, 3).map(swBtn).join('')}</div>
-    <h4>Display</h4><div class="sets">${SW.slice(3).map(swBtn).join('')}</div><div class="set wrap"><span>Picture quality<small>Auto keeps things smooth</small></span><div class="seg">${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, n]) => `<button data-q="${k}" class="${prefs.quality === k ? 'on' : ''}"><b>${n}</b></button>`).join('')}</div></div>
+    <h4>Sound</h4><div class="sets">${SW.slice(0, 2).map(swBtn).join('')}</div>${tunesHTML()}
+    <h4>Display</h4><div class="sets">${SW.slice(2).map(swBtn).join('')}</div><div class="set wrap"><span>Picture quality<small>Auto keeps things smooth</small></span><div class="seg">${[['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, n]) => `<button data-q="${k}" class="${prefs.quality === k ? 'on' : ''}"><b>${n}</b></button>`).join('')}</div></div>
     <h4>Your towers</h4><div class="slots">${[0, 1, 2].map(i => {
       const d = i === slot ? { name: G.name, tick: G.tick, stars: G.stars, pop: G.pop } : peek(i);
       return `<button class="slot${i === slot ? ' on' : ''}" data-slot="${i}"><b>${d ? esc(d.name || 'Tower ' + (i + 1)) : 'Empty lot'}</b><small>${d ? `Day ${Math.floor(d.tick / TPD) + 1}, ${plural(+d.stars, 'star')}` : 'Tap to start a new tower'}</small>${d && d.pop != null ? `<small>${plural(+d.pop, 'tenant')}</small>` : ''}${i === slot ? '<small>Playing now</small>' : ''}</button>`;
@@ -26,7 +29,7 @@ const HOW = [
   ['ticket', 'Bring in the city', 'Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.'],
   ['shield', 'Hire staff', 'Cleaners, guards, a clinic and recycling keep a big tower running.'],
   ['dig', 'Go underground', 'Fifteen levels are waiting: labs, capsule hotels, a jazz cellar, an ice rink, and a crystal cavern at the bottom. Loud places draw more guests down there.'],
-  ['star', 'Aim for something', 'Stars unlock new rooms. After five stars come titles, permits for up to 150 floors, and the lots next door.'],
+  ['star', 'Aim for something', 'Stars unlock new rooms. The fourth and fifth hang on one night with a VIP. After five stars come titles. Permits for more floors, up to 250, and the lots next door are for sale from three stars.'],
   ['vote', 'Join the city', 'A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.'],
   ['cheers', 'Expect surprises', 'Offers, storms and fires come by now and then. Choose how often in the menu, or turn them off.'],
   ['auto', 'Let it run', 'Autopilot builds and runs the tower for you. Prices you set yourself stay as they are.'],
@@ -34,7 +37,7 @@ const HOW = [
 ];
 const KEYS = [['G', 'Today'], ['P', 'Prices'], ['F', 'Find'], ['B', 'Build'], ['M', 'Menu'], ['V', 'Colors by happiness'], ['H', 'Whole tower'], ['Z', 'Undo'], ['Space', 'Pause'], ['1 to 4', 'Speed'], ['Esc', 'Close']];
 function showHelp() {
-  modal(`<h2>How to play</h2><div class="how">${HOW.map(([i, t, d]) => `<div><span class="ic">${icon(i)}</span><p><b>${t}</b><br>${d}</p></div>`).join('')}</div>${note('Homes and hotel rooms dislike noise from clubs, bowling, arcades and ballrooms right beside, above or below them. Express elevators stop only at the ground, every 10th floor and their ends.', 1)}${matchMedia('(any-pointer: fine)').matches ? `<h4>Keys</h4><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div>` : ''}<div class="btns"><button class="btn pri gr" data-m="close">Got it</button></div>`);
+  modal(`<h2>How to play</h2><div class="how">${HOW.map(([i, t, d]) => `<div><span class="ic">${icon(i)}</span><p><b>${t}</b><br>${d}</p></div>`).join('')}</div>${note('Homes and hotel rooms dislike noise from clubs, bowling, arcades and ballrooms right beside, above or below them. Express elevators stop only at the ground, every 10th floor and their ends.', 1)}${matchMedia('(any-pointer: fine)').matches ? `<h4>Keys</h4><div class="keys">${KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('')}</div>` : ''}<div class="btns"><button class="btn pri gr" data-m="close">Got it</button><button class="btn gr" data-m="guide">${icon('book')}What everything is</button></div>`);
 }
 function showWin() {
   fireworks(26); selfClose();
@@ -50,13 +53,13 @@ const pickTool = t => { const c = CATS.find(q => q && q.tools && q.tools.include
 MB.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset; Sound.play('tap');
   switch (d.m) {
-    case 'close': return closeModal(); case 'help': return showHelp(); case 'scen': return showScenarios(); case 'offline': return checkOffline(true); case 'install': return installApp(); case 'export': return exportTower(); case 'import': return $('file').click();
+    case 'close': return closeModal(); case 'help': return showHelp(); case 'guide': return showGuide(); case 'scen': return showScenarios(); case 'offline': return checkOffline(true); case 'install': return installApp(); case 'export': return exportTower(); case 'import': return $('file').click();
     case 'photo': closeModal(); return startPhoto(); case 'new': return whatsNew(true);
     case 'restart': return ask('Start over?', 'This tower will be erased and replaced with an empty lot. Your other towers are not affected.', 'Erase and start over', () => { const again = slot === SCEN_SLOT && G.sc && G.sc.id; closeModal(); closePanel(); if (again) return startScenario(again); newGame(); likeLastTime(); speed = firstSpeed(); save(); afterLoad(true); });
   }
   if (d.tab) return showReports(d.tab);
   if (d.slot != null) { if (+d.slot === slot) return; closeModal(); return useTower(+d.slot); }
-  if (d.sw) return flipSwitch(t, d.sw);
+  if (d.sw) return flipSwitch(t, d.sw); if (d.tune != null) return pickTune(d.tune); if (d.vol) return pickTune(prefs.tune, +d.vol);
   if (eventsClick(d)) { const y = MB.scrollTop; showMenu(); MB.scrollTop = y; return; }
   if (d.q) { prefs.quality = d.q; savePrefs(); applyQuality(); t.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t)); }
 });
@@ -71,12 +74,12 @@ const fileBase = () => (G.name || 'skyward').toLowerCase().replace(/[^a-z0-9]+/g
 function exportTower() { shareFile(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), `${fileBase()}-day-${Math.floor(G.tick / TPD) + 1}.json`, 'Skyward tower'); }
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, num0 = v => Number.isFinite(+v) ? +v : 0;
 function cleanSave(d) { // a file can hold anything, so check it before letting it in
-  if (!d || d.v !== 1 || !Array.isArray(d.objs) || !Array.isArray(d.slabs) || d.objs.length > 9000 || !Number.isFinite(d.money) || !isInt(d.tick, 0, 1e9) || !isInt(d.stars, 1, 5)) return null;
+  if (!d || d.v !== 1 || !Array.isArray(d.objs) || !Array.isArray(d.slabs) || d.objs.length > 24000 || !Number.isFinite(d.money) || !isInt(d.tick, 0, 1e9) || !isInt(d.stars, 1, 5)) return null;
   const used = new Set(); let max = 0;
   for (const o of d.objs) {
     if (o && o.type === 'data') { o.type = 'lab'; o.occ = false; }
     if (!o || !isInt(o.id, 1, 1e7) || used.has(o.id) || !isInt(o.x, X0, X1 - 1) || !isInt(o.w, 1, X1 - X0) || o.x + o.w > X1) return null; used.add(o.id); max = Math.max(max, o.id);
-    if (Object.hasOwn(SHAFTS, o.type)) { if (!isInt(o.bot, MINF, MAXF) || !isInt(o.top, o.bot, MAXF)) return null; o.w = 3; o.cars = clamp(Math.floor(num0(o.cars)) || 1, 1, 8); o.fast = o.fast ? 1 : 0; o.rest = clamp(Math.round(num0(o.rest)), -1, 1); o.skip = Array.isArray(o.skip) ? [...new Set(o.skip.filter(f => isInt(f, o.bot, o.top)))] : []; if (o.top - o.bot + 1 - o.skip.length < 2) o.skip = []; continue; }
+    if (Object.hasOwn(SHAFTS, o.type)) { if (!isInt(o.bot, MINF, MAXF) || !isInt(o.top, o.bot, MAXF)) return null; o.w = 3; o.cars = clamp(Math.floor(num0(o.cars)) || 1, 1, 8); o.fast = o.fast ? 1 : 0; o.rest = clamp(Math.round(num0(o.rest)), -1, 1); for (const k of ['jam', 'fix', 'fx']) o[k] = clamp(Math.round(num0(o[k])), 0, 1e9); o.skip = Array.isArray(o.skip) ? [...new Set(o.skip.filter(f => isInt(f, o.bot, o.top)))] : []; if (o.top - o.bot + 1 - o.skip.length < 2) o.skip = []; continue; }
     if (!(Object.hasOwn(TYPES, o.type) || o.type === 'stairs' || o.type === 'escal') || !isInt(o.f, MINF, MAXF)) return null;
     if (o.tier != null && !isInt(o.tier, 0, 2)) o.tier = 0; if (o.ev != null) o.ev = clamp(num0(o.ev), 0, 100); for (const k of ['strikes', 'earned', 'soldFor', 'nth']) if (o[k] != null) o[k] = num0(o[k]);
     if (Array.isArray(o.names)) o.names = o.names.slice(0, 20).map(n => String(n).slice(0, 60)); else delete o.names; tidyUp(o); if (o.biz) o.biz = String(o.biz).slice(0, 60);

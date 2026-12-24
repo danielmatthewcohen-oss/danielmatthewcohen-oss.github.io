@@ -4,8 +4,8 @@ Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>
 global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
 global.OLD = JSON.parse(fs.readFileSync(path.join(__dirname, 'old-save.json'), 'utf8'));
 const src = f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8'), ui = src('ui'), at = ui.indexOf('const ICON = {');
-global.SRC = ['events', 'family', 'city', 'goals', 'scenarios', 'ui', 'panel', 'reports', 'menu', 'brain', 'alerts', 'aims', 'offline'].map(src).join('\n'); global.ICONS = ui.slice(at, ui.indexOf('};', at) + 400);
-vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios'].map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
+global.SRC = ['events', 'family', 'city', 'goals', 'scenarios', 'cast', 'ui', 'panel', 'reports', 'menu', 'brain', 'alerts', 'aims', 'offline'].map(src).join('\n'); global.ICONS = ui.slice(at, ui.indexOf('};', at) + 400);
+vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenarios', 'cast'].map(f => fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')).join('\n') + `
 ;(() => {
   let bad = 0, n = 0; const is = (what, ok, more = '') => { n++; if (!ok) { bad++; console.log('FAILED', what, more); } };
   const run = t => { for (let i = 0; i < t; i++) step(); }, till = h => { while (Math.abs(G.tick % TPD - h * TPH) > .5) step(); };
@@ -41,7 +41,7 @@ vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenar
   { newScenario('hotel'); const S = SCEN.hotel, was = S.req; let got = null; const h = HOOK.event; HOOK.event = e => { if (e.k === 'quest') got = e; }; S.req = [['Nothing', () => 1, 1]]; run(2 * TPH); S.req = was; HOOK.event = h; is('finishing one earns a medal', got && got.id === 'hotel' && got.medal === 'gold' && G.sc.done && !mainGoal().medal, got); }
 
   // every picture that is asked for exists
-  { const need = new Set(); for (const T of [EVENTS, POLICY, VOTES, JOBS, AWARDS, SHAMES, SCEN]) for (const k in T) if (T[k].icon) need.add(T[k].icon); lot(5); for (const o of offers()) need.add(o.icon); for (const m of SRC.matchAll(/(?:icon|news)\\('([a-z]+)'|\\b(?:ic|icon): '([a-z]+)'/g)) need.add(m[1] || m[2]); const miss = [...need].filter(k => !new RegExp("(^|[\\\\s{,.])" + k + "(:| =) ").test(ICONS)); is('all icons are drawn', !miss.length, miss); }
+  { const need = new Set(); for (const T of [EVENTS, POLICY, VOTES, JOBS, AWARDS, SHAMES, SCEN]) for (const k in T) if (T[k].icon) need.add(T[k].icon); for (const k in castBox.TALES) need.add(castBox.TALES[k].ic); for (const m of SRC.matchAll(/, \\{ k: '([a-z]+)', (?:id: [^,}]+, )?(?:big|id)/g)) need.add(m[1]); lot(5); for (const o of offers()) need.add(o.icon); for (const m of SRC.matchAll(/(?:icon|news)\\('([a-z]+)'|\\b(?:ic|icon): '([a-z]+)'/g)) need.add(m[1] || m[2]); const miss = [...need].filter(k => !new RegExp("(^|[\\\\s{,.])" + k + "(:| =) ").test(ICONS)); is('all icons are drawn', !miss.length, miss); }
 
   console.log(bad ? bad + ' of ' + n + ' checks failed' : 'all ' + n + ' checks passed');
 })();`);

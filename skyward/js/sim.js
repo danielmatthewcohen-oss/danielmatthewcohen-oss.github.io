@@ -5,7 +5,7 @@
 
 const HOOK = { toast() {}, money() {}, stars() {}, win() {}, built() {}, removed() {}, sound() {}, speed() {}, changed() {}, pilotDay() {}, event() {}, icon() {}, surprise() {}, pull: () => 1, cleanEv: () => null,
   // what the city, the families and the goals add; practice towers do without them
-  daily() {}, clean: () => null, household: () => null, cleanFam: () => undefined, famPlan: () => null, famLift: () => 0, tax: () => 1, bins: () => 1, homes: () => 1, first() {}, permits: () => 1, busy: () => false, title() {}, wish: () => '', extras() {}, expand: () => false, aim: () => 0 };
+  daily() {}, clean: () => null, household: () => null, cleanFam: () => undefined, famPlan: () => null, famLift: () => 0, tax: () => 1, bins: () => 1, homes: () => 1, first() {}, dear: () => false, rider: () => 0, runner: () => '', friends: () => 0, elected() {}, scorer: () => '', permits: () => 1, busy: () => false, title() {}, wish: () => '', extras() {}, expand: () => false, aim: () => 0 };
 const LOG = 120;
 function logLine(text, o) { // o: k, a picture that goes with it; id, the room it happened in; big: 1, worth telling again
   const l = { d: Math.floor(G.tick / TPD) + 1, text }; if (o) { if (o.k) l.k = o.k; if (o.id) l.id = o.id; if (o.big) l.big = 1; } G.log.unshift(l); if (G.log.length > LOG) G.log.length = LOG;
@@ -457,7 +457,7 @@ function carTick(s, c) {
     if (q && c.dir) {
       const list = c.dir > 0 ? q.u : q.d;
       while (list.length && c.pass.length < cap) {
-        const p = list.shift(); s.nq--; s.cl = null; p.waitT += (G.tick - p.qT) * (cosy(f) ? .5 : 1); if (!quiet) waited(p, s); p.st = RIDE; c.pass.push(p); did = true;
+        const p = list.shift(); s.nq--; s.cl = null; p.waitT += (G.tick - p.qT) * (cosy(f) ? .5 : HOOK.rider() === s.id ? .7 : 1); if (!quiet) waited(p, s); p.st = RIDE; c.pass.push(p); did = true;
       }
     }
     if (did) { c.dwell = 1; return; }
@@ -565,7 +565,7 @@ function newDay() {
   for (const o of allObjs()) {
     if ((!isCat(o, 'office') && !isCat(o, 'condo')) || !o.occ) continue;
     const score = rating(o); if (!quiet && (wd === 0 || wd === 6) && isCat(o, 'office')) continue; // yesterday they were closed
-    if (score < 35) { o.strikes++; if (o.strikes >= 3) vacate(o, 'the commute got to be too much'); }
+    if (score < 35) { o.strikes++; if (o.strikes >= 3 && !HOOK.dear(o)) vacate(o, 'the commute got to be too much'); }
     else o.strikes = 0;
   }
   if (G.auto) { apPrices(); HOOK.pilotDay(d); }
@@ -1203,7 +1203,7 @@ function clearWing(minF, w, maxF = towerTop()) { // the east wing with the fewes
   const ra = BLOCKS[0].wings[1][0]; let best = 0, bn = Infinity;
   for (let f = minF; f <= Math.min(maxF, towerTop()); f++) {
     let n = 0, ok = true;
-    for (let i = 0; i < w; i++) { const c = cell(f, ra + i); if (!c) { ok = false; break; } if (c > 0) { const o = G.objs[c]; if (!TYPES[o.type] || !TYPES[o.type].cat || o.mine) { ok = false; break; } n += o.occ ? 1 : 0.2; } }
+    for (let i = 0; i < w; i++) { const c = cell(f, ra + i); if (!c) { ok = false; break; } if (c > 0) { const o = G.objs[c]; if (!TYPES[o.type] || !TYPES[o.type].cat || o.mine || HOOK.dear(o)) { ok = false; break; } n += o.occ ? 1 : 0.2; } }
     if (ok && n < bn) { bn = n; best = f; }
   }
   if (best) for (const id of new Set([...G.grid[best - MINF].slice(ra - X0, ra - X0 + w)])) if (id > 0) demolish(id);
@@ -1212,7 +1212,7 @@ function clearWing(minF, w, maxF = towerTop()) { // the east wing with the fewes
 function clearBelow(t) { // no space left underground for something the tower must have: the cheapest rooms make way
   const M = BLOCKS[0], w = TYPES[t].w; let best = null, bc = Infinity;
   for (let f = TYPES[t].maxF; f >= MINF; f--) for (let x = M.L; x + w <= 61; x++) {
-    const ids = new Set(); let c = 0; for (let i = 0; i < w && c < Infinity; i++) { const k = cell(f, x + i), o = k > 0 && G.objs[k]; if (!k || (o && (!TYPES[o.type] || o.mine || o.type === 'recycle' || o.type === 'parking' || o.type === 'metro' || o.type === 'power'))) c = Infinity; else if (o && !ids.has(k)) { ids.add(k); c += TYPES[o.type].cost; } }
+    const ids = new Set(); let c = 0; for (let i = 0; i < w && c < Infinity; i++) { const k = cell(f, x + i), o = k > 0 && G.objs[k]; if (!k || (o && (!TYPES[o.type] || o.mine || HOOK.dear(o) || o.type === 'recycle' || o.type === 'parking' || o.type === 'metro' || o.type === 'power'))) c = Infinity; else if (o && !ids.has(k)) { ids.add(k); c += TYPES[o.type].cost; } }
     if (c < bc) { bc = c; best = { f, x, ids }; }
   }
   if (!best) return null; for (const id of best.ids) demolish(id); const u = opening(placeUnit(t, best.f, best.x)); if (u) linkDown(best.f); return u;
@@ -1224,7 +1224,7 @@ const saveFor = (cost, what) => { if (!apNote) apNote = { k: 'save', cost, what 
 const moodNow = () => { const h = G.hist[G.hist.length - 1]; return h && h[5] ? h[5] : 75; };
 const takings = t => TYPES[t].rent || (TYPES[t].night || 0) * 5 || (TYPES[t].sale || 0) / 12; // a rough week, to compare rooms by
 function wingRooms(f, a, b) { // the rooms on a wing, or null when something there should stay: homeowners, venues, and anything built by hand
-  const L = []; for (let x = a; x <= b; x++) { const c = cell(f, x); if (!c) return null; if (c < 0) continue; const o = G.objs[c], T = TYPES[o.type]; if (!T || !T.cat || o.mine || o.x < a || o.x + o.w - 1 > b || (T.cat === 'condo' && o.occ)) return null; if (L[L.length - 1] !== o) L.push(o); }
+  const L = []; for (let x = a; x <= b; x++) { const c = cell(f, x); if (!c) return null; if (c < 0) continue; const o = G.objs[c], T = TYPES[o.type]; if (!T || !T.cat || o.mine || HOOK.dear(o) || o.x < a || o.x + o.w - 1 > b || (T.cat === 'condo' && o.occ)) return null; if (L[L.length - 1] !== o) L.push(o); }
   return L;
 }
 function bestRooms(a, b, cat, f) { const out = [], opts = unlockedOf(cat, f).sort((p, q) => TYPES[q].w - TYPES[p].w); for (let x = a; ;) { const t = opts.find(t => x + TYPES[t].w - 1 <= b); if (!t) return out; out.push([t, x]); x += TYPES[t].w; } }
@@ -1271,7 +1271,7 @@ function swapVenue() { // the quietest venue makes way for the kind that does be
   for (const t in FUN) for (const u of objsOf(t)) { const r = takes.get(u); if (u.f < 1 || !r || r.w == null) continue; L.push([r.w / u.w, u]); const q = by[t] || (by[t] = [0, 0]); q[0] += r.w; q[1] += u.w; all += r.w; wide += u.w; }
   if (L.length < 6) return false; const mean = all / wide; L.sort((p, q) => p[0] - q[0]);
   for (const [v, u] of L) {
-    if (v > mean * .4) break; const spot = u.f + '|' + u.x, b = u.x + u.w - 1; if (u.mine || count(u.type) < 2 || (swapped.get(spot) || 0) >= 2) continue;
+    if (v > mean * .4) break; const spot = u.f + '|' + u.x, b = u.x + u.w - 1; if (u.mine || HOOK.dear(u) || count(u.type) < 2 || (swapped.get(spot) || 0) >= 2) continue;
     const quiet = has(u.f - 1, u.x, b, sleeps) || has(u.f + 1, u.x, b, sleeps); let best = null, bv = Math.max(v * u.w * 2, 0);
     for (const t in FUN) { const T = TYPES[t]; if (t === u.type || T.star > G.stars || T.w > u.w || T.cost > spare() || (quiet && LOUD[t]) || count(t) >= 3 + towerTop() / 10) continue; const e = (by[t] ? by[t][0] / by[t][1] : mean) * T.w; if (e > bv) { bv = e; best = t; } }
     if (!best) continue; const { f, x, biz } = u, out = [[best, x]]; swapDay = today(); swapped.set(spot, (swapped.get(spot) || 0) + 1); demolish(u.id); fillWing(x + TYPES[best].w, b, 'office', f, out); for (const [t, q] of out) if (checkUnit(t, f, q).ok) opening(placeUnit(t, f, q));

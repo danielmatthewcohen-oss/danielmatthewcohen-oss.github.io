@@ -81,6 +81,7 @@ function cleanSave(d) { // a file can hold anything, so check it before letting 
     if (!o || !isInt(o.id, 1, 1e7) || used.has(o.id) || !isInt(o.x, X0, X1 - 1) || !isInt(o.w, 1, X1 - X0) || o.x + o.w > X1) return null; used.add(o.id); max = Math.max(max, o.id);
     if (Object.hasOwn(SHAFTS, o.type)) { if (!isInt(o.bot, MINF, MAXF) || !isInt(o.top, o.bot, MAXF)) return null; o.w = 3; o.cars = clamp(Math.floor(num0(o.cars)) || 1, 1, 8); o.fast = o.fast ? 1 : 0; o.rest = clamp(Math.round(num0(o.rest)), -1, 1); for (const k of ['jam', 'fix', 'fx']) o[k] = clamp(Math.round(num0(o[k])), 0, 1e9); o.skip = Array.isArray(o.skip) ? [...new Set(o.skip.filter(f => isInt(f, o.bot, o.top)))] : []; if (o.top - o.bot + 1 - o.skip.length < 2) o.skip = []; continue; }
     if (!(Object.hasOwn(TYPES, o.type) || o.type === 'stairs' || o.type === 'escal') || !isInt(o.f, MINF, MAXF)) return null;
+    if (o.h != null) { if (!(TYPES[o.type] && TYPES[o.type].h && isInt(o.h, 2, 3)) || o.f + o.h - 1 > MAXF) delete o.h; }
     if (o.tier != null && !isInt(o.tier, 0, 2)) o.tier = 0; if (o.ev != null) o.ev = clamp(num0(o.ev), 0, 100); for (const k of ['strikes', 'earned', 'soldFor', 'nth']) if (o[k] != null) o[k] = num0(o[k]);
     if (Array.isArray(o.names)) o.names = o.names.slice(0, 20).map(n => String(n).slice(0, 60)); else delete o.names; tidyUp(o); if (o.biz) o.biz = String(o.biz).slice(0, 60);
   }

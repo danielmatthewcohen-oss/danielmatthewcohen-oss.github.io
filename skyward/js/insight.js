@@ -154,23 +154,24 @@ function moodCauses() { // what costs the tenants the most happiness, over the w
 }
 
 // ---------- before you build ----------
+const wideOf = T => `${T.w} wide${T.h ? `, ${FLOORS[T.h]} tall` : ''}`;
 const guestsPerDay = t => { // what the ones already here see, or a fair guess for the first
   const L = venuesOf(t).filter(o => o.last > 0); if (L.length) return Math.round(L.reduce((a, o) => a + o.last, 0) / L.length);
-  let n = 0; const u = { type: t, f: 1, tier: defTier(t), party: t === 'ballroom' ? [18] : null }; if (VENUE[t]) for (let h = 0; h < 24; h++) n += guests(u, h, false); else n = t === 'cafe' ? 60 : 40; return Math.round(n * Math.min(1.6, crowd()) * DEMAND[u.tier] * .95 * (VENUE[t] ? 1 : enough(t)));
+  let n = 0; const u = { type: t, f: 1, tier: defTier(t), party: t === 'ballroom' ? [18] : null }; if (VENUE[t]) for (let h = 0; h < 24; h++) n += guests(u, h, false) * ROOMY[tallOf(t)]; else n = t === 'cafe' ? 60 : 40; return Math.round(n * Math.min(1.6, crowd()) * DEMAND[u.tier] * .95 * (VENUE[t] ? 1 : enough(t)));
 };
 const venuesOf = t => objsOf(t);
 const roughDays = d => d < 14 ? calls1(Math.max(1, Math.round(d)), 'day') : calls1(Math.round(d / 7), 'week');
 function roomFacts(t) { // { line, people 0..5, payback in days or 0 }
   const T = TYPES[t], S = SHAFTS[t]; if (S) return { line: `Up to ${calls1(spanOf(t) >= NF ? G.top : spanOf(t), 'floor')}. ${fmt(S.perFloor)} a floor, ${fmt(S.car)} for each extra car`, people: 0, payback: 0 };
-  if (!T || t === 'lobby') return { line: '', people: 0, payback: 0 }; const p = tierPrice(t, defTier(t)), c = T.cat, wide = `${T.w} wide`, people = T.cap ? clamp(Math.round(T.cap / T.w * 5), 1, 5) : 0;
+  if (!T || t === 'lobby') return { line: '', people: 0, payback: 0 }; const p = tierPrice(t, defTier(t)), c = T.cat, wide = wideOf(T), people = T.cap ? clamp(Math.round(T.cap / T.w * 5), 1, 5) : 0;
   if (c === 'office') { const d = T.cost / p * 7; return { line: `${calls1(T.cap, 'worker')}, ${wide}. ${fmt(p)} a week, pays for itself in ${roughDays(d)}`, people, payback: Math.round(d) }; }
   if (c === 'condo') return { line: `${calls1(T.cap, 'resident')}, ${wide}. Sells once, ${fmt(p - T.cost)} more than it costs, then pays ${fmt(Math.round(T.sale * .02 / 100) * 100)} a week`, people, payback: 0 };
   if (c === 'hotel') { const L = objsOf(t), full = L.length > 5 ? clamp(L.filter(o => o.occ).length / L.length, .3, .95) : .6, night = p * full - (T.upkeep || 0), d = T.cost / Math.max(1, night); return { line: `${calls1(T.cap, 'guest')}, ${wide}. ${fmt(p)} a night, pays for itself in about ${roughDays(d)}`, people, payback: Math.round(d) }; }
   if (t === 'parking') return { line: `${wide}. ${fmt(p)} for every car`, people: 0, payback: 0 };
   if (T.price && t !== 'arena' && t !== 'forum') { const n = guestsPerDay(t), day = n * p - (T.upkeep || 0), d = T.cost / Math.max(1, day), many = count(t) > 0; return { line: day <= 0 ? `${wide}. About ${calls1(n, 'guest')} a day, which would not cover the upkeep yet` : `${wide}. ${many ? 'Yours see' : 'Expect'} about ${calls1(n, 'guest')} a day at ${fmt(p)}${d > 200 ? ', too few to pay for itself soon' : `, so it pays for itself in ${roughDays(d)}`}`, people: 0, payback: day > 0 ? Math.round(d) : 0 }; }
   if (t === 'farm') { const n = eateries(), left = Math.max(0, n - objsOf('farm').length * 8), sold = objsOf('cafe').concat(objsOf('restaurant'), objsOf('foodhall')).reduce((a, o) => a + (o.last || 0) * priceOf(o), 0), day = Math.round(sold * .2 * Math.min(1, 8 / Math.max(1, n)) - T.upkeep); return { line: `${wide}. ${!n ? 'You have no place to eat yet' : !left ? 'Your farms already feed every place to eat' : day > 0 ? `Would bring in about ${fmt(day)} a day more right now` : `Helps ${calls1(Math.min(8, left), 'place')} to eat`}`, people: 0, payback: left && day > 0 ? Math.round(T.cost / day) : 0 }; }
-  if (t === 'power') { const up = fullUpkeep(), n = Math.round(Math.min(8000, Math.max(0, up / 2 - saved(up)))); return { line: `${wide}. ${n ? `Would save you ${fmt(n)} a day right now` : 'Your upkeep is already cut in half'}`, people: 0, payback: n ? Math.round(T.cost / n) : 0 }; }
-  if (t === 'recycle') return { line: `${wide}. Handles 1,800 people a day. You have ${reach().toLocaleString()} and room for ${trashRoom().toLocaleString()}`, people: 0, payback: 0 };
+  if (t === 'power') { const up = fullUpkeep(), n = Math.round(Math.min(8000 * ROOMY[tallOf(t)], Math.max(0, up / 2 - saved(up)))); return { line: `${wide}. ${n ? `Would save you ${fmt(n)} a day right now` : 'Your upkeep is already cut in half'}`, people: 0, payback: n ? Math.round(T.cost / n) : 0 }; }
+  if (t === 'recycle') return { line: `${wide}. Handles ${Math.round(1800 * ROOMY[tallOf(t)]).toLocaleString()} people a day. You have ${reach().toLocaleString()} and room for ${trashRoom().toLocaleString()}`, people: 0, payback: 0 };
   return { line: `${wide}.${T.upkeep ? ` Costs ${fmt(T.upkeep)} a day to run` : ''}`, people: 0, payback: 0 };
 }
 
@@ -178,14 +179,15 @@ function roomFacts(t) { // { line, people 0..5, payback in days or 0 }
 let spKey = '', spWas = [];
 function spotsFor(t) { // every stretch of floor where this room would fit: { f, x, w, need, in }
   const key = t + srev + '|' + G.lotL + '|' + G.top + '|' + G.stars; if (key === spKey) return spWas; spKey = key; const out = spWas = [], T = TYPES[t]; if (!T || t === 'lobby' || G.stars < T.star || (t === 'metro' && count('metro'))) return out;
-  const lo = T.maxF ? MINF : Math.max(T.minF || (['office', 'condo', 'hotel'].includes(catOf(t)) ? 1 : MINF), t === 'garden' ? 50 : MINF), hi = Math.min(T.maxF || G.top, G.top, towerTop() + 1);
+  const h = tallOf(t), held = f => f < 0 ? h - 1 : 0, lo = T.maxF ? MINF : Math.max(T.minF || (['office', 'condo', 'hotel'].includes(catOf(t)) ? 1 : MINF), t === 'garden' ? 50 : MINF), hi = Math.min(T.maxF ? Math.min(T.maxF, -h) : G.top, G.top - h + 1, towerTop() + 1);
+  const upper = (f, x) => { for (let r = 0; r < h; r++) { const c = cell(f + r, x); if (!roomFits(c, f + r, x) || (c === 0 && r === held(f) && !supported(f + r, x))) return false; } return true; };
   for (let f = lo; f <= hi; f++) {
-    let a = null, floor = 0; const end = b => { if (a !== null && b - a >= T.w) out.push({ f, x: a, w: b - a, need: T.w, in: floor }); a = null; floor = 0; };
-    for (let x = G.lotL; x < G.lotR; x++) { const c = cell(f, x); if (c === -1 || (c === 0 && supported(f, x)) || (c > 0 && roomFits(c, f, x))) { if (a === null) a = x; if (c === -1) floor++; } else end(x); } end(G.lotR);
+    if (h > 1 && f < 0 && f + h > 0) continue; let a = null, floor = 0; const end = b => { if (a !== null && b - a >= T.w) out.push({ f, x: a, w: b - a, need: T.w, in: floor }); a = null; floor = 0; };
+    for (let x = G.lotL; x < G.lotR; x++) { const c = cell(f, x); if (h > 1 ? upper(f, x) : c === -1 || (c === 0 && supported(f, x)) || (c > 0 && roomFits(c, f, x))) { if (a === null) a = x; if (c === -1) floor++; } else end(x); } end(G.lotR);
   }
   return out;
 }
 function bestSpots(t) { // the same places, the most sensible first: people can get there, the floor exists, close to the middle
   return spotsFor(t).map(s => { const run = [...Array(s.w - s.need + 1).keys()], on = q => { let n = 0; for (let i = 0; i < s.need; i++) if (cell(s.f, q + i) === -1) n++; return n; }; let x = s.x, best = -1e9; for (const i of run) { const v = on(s.x + i) * 3 - Math.min(i, s.w - s.need - i) * .2 - Math.abs(s.x + i - 60) * .02; if (v > best) { best = v; x = s.x + i; } } // snug against one end, so the rest stays useful
-    const there = doorLobbies().length && (s.f === 0 || route(0, s.f) !== null); return { f: s.f, x, w: s.need, v: best + (there ? 60 : 0) - (s.f < 0 ? -s.f : s.f) * .15 }; }).sort((p, q) => q.v - p.v);
+    const there = doorLobbies().length && (s.f === 0 || route(0, s.f) !== null); return { f: s.f, x, w: s.need, h: tallOf(t), v: best + (there ? 60 : 0) - (s.f < 0 ? -s.f : s.f) * .15 }; }).sort((p, q) => q.v - p.v);
 }

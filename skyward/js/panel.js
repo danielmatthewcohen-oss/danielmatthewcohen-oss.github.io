@@ -44,13 +44,13 @@ function viewShift() { // how far the middle of the free part of the screen is f
 function clearView(o) { // slides the view over if the column would sit on top of this room
   const [sx, sy] = viewShift(); if (!sx && !sy) return; const px = innerWidth / 2 + (o.x + o.w - cam.x) * cam.z;
   if (sheet()) {
-    const want = cam.y - sy / cam.z, y = o.top != null ? clamp(want, o.bot * 3 + 1.5, o.top * 3 + 1.5) : o.f * 3 + 1.5, py = innerHeight / 2 + (cam.y - y) * cam.z; if (py < P.offsetTop - 34 && py > $('hud').getBoundingClientRect().bottom + 24) return;
+    const want = cam.y - sy / cam.z, y = o.top != null ? clamp(want, o.bot * 3 + 1.5, o.top * 3 + 1.5) : o.f * 3 + 1.5 * hOf(o), py = innerHeight / 2 + (cam.y - y) * cam.z; if (py < P.offsetTop - 34 && py > $('hud').getBoundingClientRect().bottom + 24) return;
     const z = Math.max(cam.z, Math.min(40, -sy / Math.max(1, y - MINF * 3 + 2))); flyTo(z > cam.z * 1.05 ? o.x + o.w / 2 : cam.x, y + sy / z, z, 420); // deep rooms need a closer look, because the view can't go below the bedrock
   } else if (px > P.offsetLeft - 16) flyTo(cam.x + (px - P.offsetLeft + 60) / cam.z, cam.y, cam.z, 420);
 }
 function selectObj(id, go) {
   const o = G.objs[id]; if (!o) return closePanel(); if (id !== selected) stepIn(); selPerson = null; follow = null; selected = id; View.highlight = id; openPanel(o.type); if (!go) return clearView(o);
-  const [sx, sy] = viewShift(), z = o.top != null ? Math.min(cam.z, (innerHeight * .6 + sy) / ((o.top - o.bot + 1) * 3)) : Math.max(cam.z, 34); flyTo(o.x + o.w / 2 - sx / z, (o.top != null ? (o.bot + o.top + 1) / 2 : o.f + .5) * 3 + sy / z, z);
+  const [sx, sy] = viewShift(), z = o.top != null ? Math.min(cam.z, (innerHeight * .6 + sy) / ((o.top - o.bot + 1) * 3)) : Math.max(cam.z, 34); flyTo(o.x + o.w / 2 - sx / z, (o.top != null ? (o.bot + o.top + 1) / 2 : o.f + hOf(o) / 2) * 3 + sy / z, z);
 }
 function selectPerson(p, go) {
   if (p !== selPerson) stepIn(); selected = 0; View.highlight = 0; selPerson = p; follow = null; openPanel(''); if (!go) return; const q = View.personPos(p, 1), [sx, sy] = viewShift(), z = Math.max(cam.z, 52);

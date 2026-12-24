@@ -4,7 +4,7 @@
    In a room, x runs 0..w, y is up from the floor, z runs from 0 (the open front) back to -5.2.
    People walk the strip in front (z > -1.15), so furniture stays behind it. */
 
-const RH = 2.72, RD = 5.2, HALL = 1.15; // room height, depth, front walkway
+let RH = 2.72; const RD = 5.2, HALL = 1.15, highOf = h => 2.72 + 3 * ((h || 1) - 1); // room height (more while a tall room is being made), depth, front walkway
 const M = { PAINT: 0, WOOD: 1, CARPET: 2, TILE: 3, STONE: 4, METAL: 5, WINDOW: 6, LAMP: 7, SCREEN: 8, FABRIC: 9, LEAF: 10, CONCRETE: 11, MOVIE: 12, ART: 13, GLOSS: 14, BRICK: 15, BOOKS: 16, GRASS: 17, WATER: 18, NEON: 19, SLATS: 20, ASPHALT: 21, FACADE: 22, CARPAINT: 23, CHECKER: 24, RUG: 25, FLAME: 26, HEAD: 27, TAIL: 28, DECK: 29, LEAVES: 35, EDGE: 36 };
 
 // ---------- geometry builder ----------
@@ -350,8 +350,8 @@ const ROOMS = {
       b.box(.1, 0, -2.45, w - .1, .28, -1.2, 0x3d1e28, M.CARPET); for (let r = 0; r < 2; r++) { const z = r ? -1.75 : -3.15, y = r ? .28 : 0; for (let i = 0; i < 18; i++) { const x = 1 + i * (w - 2) / 17; if (i === 8 || i === 9) continue; b.push(x, z, Math.PI, y); b.box(-.27, .12, -.26, .27, .46, .3, 0x8f2330, M.FABRIC, { r: .05 }); b.box(-.26, .4, -.34, .26, 1.02, -.2, 0x9c2836, M.FABRIC, { r: .06 }); if (hi) b.box(.27, .3, -.25, .35, .62, .25, 0x1a1214, M.GLOSS, { r: .02, noShade: true }); b.slot(0, .04, 0, 'sit', .03); b.pop(); } } for (const x of [.12, w - .12]) for (const z of [-2, -3.4]) b.box(x - .05, 1.5, z - .1, x + .05, 1.85, z + .1, 0xffd9a0, M.LAMP, { noShade: true }); } },
   parking: { shell: w => ({ floor: [0x6f7276, M.ASPHALT], hall: [0x6f7276, M.ASPHALT], wall: [0xb9bcbe, M.CONCRETE], win: [], lamps: 'tube', ceil: 0x8f9294, ceilMat: M.CONCRETE, open: true, skirt: 0xe0b23a }),
     fill(b, w, hi) { for (let i = 0; i <= 3; i++) b.box(.3 + i * 2.46 - .05, .004, -4.9, .3 + i * 2.46 + .05, .01, -1.3, 0xf2efe4, 0, { noShade: true }); b.box(-.18, 0, -3.2, .18, RH, -2.8, 0xc9cbcc, M.CONCRETE); b.box(-.19, .3, -3.21, .19, .9, -2.79, 0xe0b23a, 0, { noShade: true }); b.box(3.4, 1.5, -RD + .01, 4.6, 2.4, -RD + .04, 0x2a66b0, M.NEON, { noShade: true }); b.box(3.8, 1.65, -RD + .04, 3.92, 2.25, -RD + .05, 0xffffff, M.NEON, { noShade: true }); b.box(3.8, 2.15, -RD + .04, 4.2, 2.25, -RD + .05, 0xffffff, M.NEON, { noShade: true }); b.box(4.12, 1.95, -RD + .04, 4.24, 2.2, -RD + .05, 0xffffff, M.NEON, { noShade: true }); b.box(3.8, 1.9, -RD + .04, 4.2, 2, -RD + .05, 0xffffff, M.NEON, { noShade: true }); if (hi) b.rod(0, 2.5, -4, w, 2.5, -4, .06, 0xb8432f, M.METAL, 8); b.slot(1.4, -1.4, .4, 'stand'); b.slot(5, -1.4, -.4, 'stand'); } },
-  garden: { shell: w => ({ floor: [0xffffff, M.GRASS], hall: [0xcabfa9, M.DECK], wall: [0x4b6b4c, M.LEAF], win: [[.3, 1.2, w - .3, 2.6]], lamps: 'globe', ceil: 0xe9efe6, open: true, noSkirt: true }),
-    fill(b, w, hi) { for (const [x, z, h] of [[1.6, -4.2, 2.4], [4.8, -4.4, 2.5], [8.3, -4.3, 2.3], [12.4, -4.4, 2.55], [15.6, -4.2, 2.35], [18.6, -4.3, 2.5]]) F.tree(b, x, z, h, hi);
+  garden: { shell: w => ({ floor: [0xffffff, M.GRASS], hall: [0xcabfa9, M.DECK], wall: [0x4b6b4c, M.LEAF], win: [[.3, 1.2, w - .3, RH - .12]], lamps: RH > 3 ? 'none' : 'globe', ceil: 0xe9efe6, open: true, noSkirt: true }),
+    fill(b, w, hi) { const up = RH > 3 ? 1.95 : 1; for (const [x, z, h] of [[1.6, -4.2, 2.4], [4.8, -4.4, 2.5], [8.3, -4.3, 2.3], [12.4, -4.4, 2.55], [15.6, -4.2, 2.35], [18.6, -4.3, 2.5]]) F.tree(b, x, z, h * up, hi);
       b.box(6, .001, -3.2, 14, .02, -2.1, 0xcabfa9, M.DECK, { noShade: true }); b.box(9, .001, -5, 11, .02, -1.2, 0xcabfa9, M.DECK, { noShade: true }); b.cyl(10, -2.9, 0, .4, .9, .85, 0xe6e1d6, M.STONE, { seg: hi ? 24 : 12 }); b.cyl(10, -2.9, .38, .41, .76, .76, 0x5cc0d0, M.WATER, { seg: hi ? 24 : 12, noShade: true }); b.cyl(10, -2.9, .4, .95, .08, .05, 0xe6e1d6, M.STONE, { seg: 10 }); b.cyl(10, -2.9, .92, .98, .3, .34, 0xe6e1d6, M.STONE, { seg: 16 });
       for (const [x, z, r] of [[3.2, -3.1, 0], [6.8, -3.7, 0], [13.2, -3.7, 0], [16.9, -3.1, 0]]) { b.push(x, z, r); b.box(-.75, .42, -.2, .75, .47, .24, OAK, M.WOOD, { r: .015 }); b.box(-.75, .6, -.26, .75, .9, -.21, OAK, M.WOOD, { r: .015 }); for (const k of [-.6, .6]) b.box(k - .03, 0, -.24, k + .03, .6, .2, BLACK, M.METAL); b.slot(-.4, .06, 0, 'sit'); b.slot(.4, .06, 0, 'sit'); b.pop(); }
       const R = seeded(5); for (let i = 0; i < (hi ? 120 : 24); i++) { let x = R() * w, z = -1.4 - R() * 3.6; if ((x > 5.8 && x < 14.2 && z > -3.4 && z < -1.9) || (x > 8.7 && x < 11.3)) continue; const c = [0xf2d04a, 0xe46a7a, 0xf3f0ea, 0xa97bd0, 0xe88a3c][i % 5]; b.tri([x - .05, 0, z], [x + .05, 0, z], [x, .2, z], 0x4f8042, M.LEAF); b.sph(x, .2, z, .045, .035, .045, c, M.FABRIC, { seg: 5, noShade: true }); }
@@ -371,9 +371,9 @@ const ROOMS = {
   bare: { shell: w => ({ floor: [0xa9a59d, M.CONCRETE], hall: [0xa9a59d, M.CONCRETE], wall: [0xb5b1a9, M.CONCRETE], win: [], lamps: 'none', ceil: 0x9d9992, ceilMat: M.CONCRETE, open: true, noSkirt: true }), fill() {} },
 };
 
-function roomMesh(type, w, hi, filled) {
-  const R = ROOMS[type], b = new Builder(); shell(b, w, R.shell(w)); if (filled) R.fill(b, w, hi);
-  b.bake(hi ? 14 : 8); return b.finish();
+function roomMesh(type, w, hi, filled, h = 1) { // h: how many floors tall
+  const R = ROOMS[type], b = new Builder(), T = h > 1 && TALL[type]; RH = highOf(h);
+  try { shell(b, w, R.shell(w)); if (filled) { if (!T || !T.own) R.fill(b, w, hi); if (T) T.add(b, w, hi); } b.bake(h > 1 ? (hi ? 10 : 6) : hi ? 14 : 8); } finally { RH = 2.72; } return b.finish();
 }
 
 // ---------- structure and props ----------

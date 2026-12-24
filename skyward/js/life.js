@@ -24,7 +24,7 @@ const VENUE = {
   forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
 const SMALL_FAME = { cafe: 1, shop: 2 };
-const SMALL_MAX = { cafe: 36, shop: 9 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0; // 0: always room for one more
+const SMALL_MAX = { cafe: 36, shop: 9 }, maxOf = t => VENUE[t] ? VENUE[t].max || 0 : SMALL_MAX[t] || 0, seatsIn = u => Math.round(maxOf(u.type) * roomy(u)); // 0: always room for one more
 const LOUD = { arcade: 9, bowling: 13, club: 20, ballroom: 9 }; // what homes and hotel rooms next door, above or below lose
 const wants = t => t || quiet ? DEMAND[t] : DEMAND[0] + .13 * clamp((G.fame - 30) / 70, 0, 1); // the better known the tower, the more people pay the high price
 const isFun = t => !!(VENUE[t] || SMALL_FAME[t]);
@@ -141,7 +141,7 @@ function fedWell(u) { // what fresh food from below adds where people eat
   if (!EATS[u.type]) return 1; if (fedRev === rev) return fedWas; fedRev = rev; const n = objsOf('farm').filter(o => !shut(o)).length; return fedWas = n ? 1 + .2 * Math.min(1, n * 8 / Math.max(1, eateries())) : 1;
 }
 function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.type] ? SHAFTS[o.type].upkeep * o.cars.length : (TYPES[o.type] && TYPES[o.type].upkeep) || 0; return up + (G.pad ? PAD.upkeep : 0); }
-const saved = up => Math.min(up / 2, 8000 * objsOf('power').filter(u => !shut(u)).length);
+const saved = up => Math.min(up / 2, 8000 * objsOf('power').reduce((a, u) => a + (shut(u) ? 0 : roomy(u)), 0));
 const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up)) * HOOK.tax()); };
 
 // ---------- visitors ----------
@@ -159,7 +159,7 @@ function visitors(h, wd) {
   const pk = objsOf('parking').filter(u => !shut(u) && accessible(u)), c = crowd(), we = wd >= 5, w = we ? 1.35 : 1;
   if (h >= 10 && h <= 19) for (const u of objsOf('shop')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.4 * c) * (we ? 1.5 : 1) * enough('shop')), [120, 240], pk);
   if (h >= 8 && h <= 20) for (const u of objsOf('cafe')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.8 * c) * enough('cafe')), [120, 240], pk);
-  for (const u of venues()) { if (shut(u)) continue; const n = guests(u, h, we); if (n) sendVisitors(u, vary(n * c * w * fresh(u) * cozyBelow(u) / count(u.type) ** .5), VENUE[u.type].stay, pk); }
+  for (const u of venues()) { if (shut(u)) continue; const n = guests(u, h, we); if (n) sendVisitors(u, vary(n * roomy(u) * c * w * fresh(u) * cozyBelow(u) / count(u.type) ** .5), VENUE[u.type].stay, pk); }
 }
 function somewhere(h, near) { // an open place, the closer of two picked at random
   const L = [...venues(), ...objsOf('cafe'), ...objsOf('shop')].filter(o => o !== near && !shut(o) && openAt(o.type, h) && o.type !== 'ballroom'); if (!L.length) return null;
@@ -177,14 +177,14 @@ function metroPoint(p, coming) {
 }
 
 // ---------- full houses, and what a price does to them ----------
-const noRoom = (p, u) => !quiet && u.who.length > maxOf(u.type) && !!maxOf(u.type) && !p.vip && !p.gala && p.home !== u.id; // they are counted among those inside already
+const noRoom = (p, u) => !quiet && u.who.length > seatsIn(u) && !!maxOf(u.type) && !p.vip && !p.gala && p.home !== u.id; // they are counted among those inside already
 function noteGuest(p, u) { u.pk = Math.max(u.pk || 0, u.who.length); if (p.kind === 'visitor') u.vn = (u.vn || 0) + 1; }
 function turnAway(p, u) { // no room: on to another place, or home
   u.aw = (u.aw || 0) + 1; if (p.kind === 'visitor') { if (!p.evU) G.visN++; p.evU = u.id; } recordTrip(p); p.n = (p.n || 0) + 1;
   const o = p.kind === 'visitor' && p.n < 3 && Math.random() < .5 ? somewhere(clock(), u) : null; if (o) p.stay = [120, 240]; startTrip(p, o ? o.id : p.kind === 'visitor' ? 0 : p.home); if (p.st === IN && p.at === u.id) setOut(p), p.dead = p.kind === 'visitor';
 }
 function venueDay(u) { // each midnight: what the day was like, and which price would have earned the most
-  const n = u.last || 0, a = u.away = u.aw || 0, max = maxOf(u.type), v = (u.vn || 0) + a; u.peak = u.pk || 0; u.aw = u.vn = u.pk = 0; if (n + a < 4 || shut(u)) { u.sure = 0; return; }
+  const n = u.last || 0, a = u.away = u.aw || 0, max = seatsIn(u), v = (u.vn || 0) + a; u.peak = u.pk || 0; u.aw = u.vn = u.pk = 0; if (n + a < 4 || shut(u)) { u.sure = 0; return; }
   const all = n + a, q = a / all, brim = max ? Math.max(1, max / Math.max(1, u.peak)) : 99; // q: the share that found no room
   const take = t => { // the money at another price, next to n guests at this one: k times as many turn up, and the busier it is already, the fewer of those still fit in
     const k = (all - v + v * wants(t) / wants(u.tier)) / all, R = k > 1 ? a ? 1 + (k - 1) * clamp(.9 - 5.5 * q, .1, 1) : Math.min(k, brim) + .6 * Math.max(0, k - brim) : k * (1 - q * Math.max(0, 1 - 2.1 * (1 - k))) / (1 - q); return PRICE_MULT[t] * R; };
@@ -253,7 +253,7 @@ function ignite(u, from) { // from: the rooms this same fire has already reached
     toast(`Fire on ${flName(u.f)}! ${guards ? 'Security is on the way' : 'There is no security to send'}`, 'warn', { k: 'flame', id: u.id, big: 1 }); HOOK.event({ k: 'fire', id: u.id, guards }); if (G.auto && !guards) callEngine();
   }
 }
-function beside(u) { const s = new Set(); for (const f of [u.f - 1, u.f, u.f + 1]) for (let x = u.x - 1; x <= u.x + u.w; x++) { if (f !== u.f && (x < u.x || x >= u.x + u.w)) continue; const c = cell(f, x); if (c > 0 && c !== u.id && TYPES[G.objs[c].type] && G.objs[c].type !== 'lobby') s.add(c); } return [...s].map(i => G.objs[i]); }
+function beside(u) { const s = new Set(); for (let f = u.f - 1; f <= topOf(u) + 1; f++) for (let x = u.x - 1; x <= u.x + u.w; x++) { if ((f < u.f || f > topOf(u)) && (x < u.x || x >= u.x + u.w)) continue; const c = cell(f, x); if (c > 0 && c !== u.id && TYPES[G.objs[c].type] && G.objs[c].type !== 'lobby') s.add(c); } return [...s].map(i => G.objs[i]); }
 const engineCost = () => 20000 * G.stars;
 function callEngine() {
   if (engine || !burning().length || G.money < engineCost()) return false; engine = true; spend(engineCost()); toast(`Fire crew called: ${fmt(engineCost())}`, 'warn');
@@ -384,7 +384,7 @@ function dig(f, xs) { // the deeper, the better the finds
   if (f >= 0) return; for (const x of xs) { const k = -f * 1000 + x; if (hash(G.seed + k * 7) < .004 - f * .001 && !G.found.includes(k)) { G.found.push(k); if (!G.gift) later(3, payGift); G.gift += 1000 * Math.round(20 + hash(G.seed + k * 13) * 80 * (.6 - f * .12)); } } }
 function payGift() { if (!G.gift) return; const n = G.gift; G.gift = 0; earn(n); const much = !quiet && n > evPay(.1); toast(`The diggers found something old and valuable: ${fmt(n)}`, much ? 'big' : '', { k: 'dig', big: much ? 1 : 0, q: much ? 0 : 1 }); if (much) HOOK.event({ k: 'find' }); }
 
-const trashRoom = () => Math.round((1500 + 1800 * objsOf('recycle').filter(u => !shut(u)).length) * HOOK.bins()); // people whose trash gets taken care of
+const trashRoom = () => Math.round((1500 + 1800 * objsOf('recycle').reduce((a, u) => a + (shut(u) ? 0 : roomy(u)), 0)) * HOOK.bins()); // people whose trash gets taken care of
 
 // ---------- by the hour and by the day ----------
 function lifeHour(h) {

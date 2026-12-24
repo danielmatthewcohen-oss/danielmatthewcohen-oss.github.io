@@ -192,7 +192,7 @@ const THUMB = { lobby: ['prop', 'lounge', 4], elev: ['prop', 'door', 3], express
 function wantThumb(t) { if (t !== 'floor' && !thumbs.has(t) && !thumbQueue.includes(t)) thumbQueue.push(t); }
 function makeThumb() { // one picture at a time, just before a frame is drawn
   const t = thumbQueue.shift(); if (!t) return; const [k, n, w] = THUMB[t] || ['room', t, TYPES[t].w];
-  try { const h = 76; thumbs.set(t, View.thumb(k, n, w, Math.round(Math.min(w, 11) === w ? h / 2.75 * w : h / 2.75 * w), h)); } catch (e) { thumbs.set(t, null); }
+  try { const h = 76, up = k === 'room' ? tallOf(t) : 1; thumbs.set(t, View.thumb(k, n, w, Math.round(h / (highOf(up) + .03) * w), h, up)); } catch (e) { thumbs.set(t, null); }
   for (const el of document.querySelectorAll(`[data-pic="${t}"]`)) fillPic(el);
 }
 function fillPic(el) { // copies the shared picture into a card or panel

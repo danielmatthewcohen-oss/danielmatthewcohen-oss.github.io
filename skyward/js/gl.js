@@ -107,7 +107,7 @@ const View = (() => {
     const g = make(); m = { key, solid: upload(g.solid), glass: g.glass && g.glass.i.length ? upload(g.glass) : null, slots: g.slots, staff: g.staff };
     m.seats = m.slots.filter(s => s.pose !== 'bed'); m.beds = m.slots.filter(s => s.pose === 'bed'); meshes.set(key, m); return m;
   }
-  const roomM = (type, w, hi, filled) => mesh(`r|${type}|${w}|${hi ? 1 : 0}|${filled ? 1 : 0}`, () => roomMesh(type, w, hi, filled));
+  const roomM = (type, w, hi, filled, h = 1) => mesh(`r|${type}|${w}|${hi ? 1 : 0}|${filled ? 1 : 0}|${h}`, () => roomMesh(type, w, hi, filled, h));
   const propM = (name, hi = true) => mesh(`p|${name}|${hi ? 1 : 0}`, () => propMesh(name, hi));
   const matM = (kind, mat) => mesh(`q|${kind}|${mat}`, () => {
     const b = new Builder(); if (kind === 'flat') b.patch([0, 0, 0], [1, 0, 0], [0, 0, -1], 1, 1, [0, 1, 0], 0xffffff, mat); else b.patch([0, 0, 0], [1, 0, 0], [0, 1, 0], 1, 1, [0, 0, 1], 0xffffff, mat); return b.finish();
@@ -133,7 +133,7 @@ const View = (() => {
   }
   class Batch {
     constructor(m, o) {
-      this.m = m; Object.assign(this, { mode: 0, roomW: 3, win: 0, warm: .6, stat: false, cast: false }, o);
+      this.m = m; Object.assign(this, { mode: 0, roomW: 3, roomH: 2.72, win: 0, warm: .6, stat: false, cast: false }, o);
       this.n = 0; this.ib = gl.createBuffer(); this.vs = vao(m.solid, this.ib); this.vg = m.glass ? vao(m.glass, this.ib) : null; this.grow(16); this.dirty = true;
     }
     grow(c) { const old = this.f, b = new ArrayBuffer(c * STRIDE); this.cap = c; this.f = new Float32Array(b); this.u = new Uint32Array(b); if (old) this.u.set(new Uint32Array(old.buffer)); }
@@ -192,13 +192,14 @@ const View = (() => {
     // floor plates; lift shafts and stairwells only get the walkway part
     const HI = highest();
     for (let L = MINF; L <= HI + 1; L++) {
-      const built = x => !!(cell(L, x) || cell(L - 1, x)), solid = x => { const a = cell(L, x), b = cell(L - 1, x); return !(isShaft(a) && a === b) && !isStair(b); }, y = L * 3;
-      for (const [a, b] of runs(L, (f, x) => built(x))) { B(slab, a - .16, y - .28, -1.2, b + .16, y - .012, .1, CONC); B(slab, a - .2, y - .29, .1, b + .2, y - .008, .13, FRAME); }
+      const built = x => !!(cell(L, x) || cell(L - 1, x)), tall = x => { const c = cell(L, x); return c > 0 && c === cell(L - 1, x) && G.objs[c].h > 1; }, solid = x => { const a = cell(L, x), b = cell(L - 1, x); return !(isShaft(a) && a === b) && !isStair(b) && !tall(x); }, y = L * 3;
+      for (const [a, b] of runs(L, (f, x) => tall(x))) { B(prop('pane', st, 't'), a, y - .05, -1.12, b, y - .012, .1, 0xdfeef4); B(metal, a, y - .05, .1, b, y - .004, .125, 0xc3cad1); B(metal, a, y - .04, -1.14, b, y - .01, -1.11, 0xc3cad1); } // people still walk past the upper part of a tall room, on a narrow walkway of glass
+      for (const [a, b] of runs(L, (f, x) => built(x) && !tall(x))) { B(slab, a - .16, y - .28, -1.2, b + .16, y - .012, .1, CONC); B(slab, a - .2, y - .29, .1, b + .2, y - .008, .13, FRAME); }
       for (const [a, b] of runs(L, (f, x) => built(x) && solid(x))) B(slab, a - (built(a - 1) ? 0 : .16), y - .28, -5.38, b + (built(b) ? 0 : .16), y - .012, -1.2, CONC);
     }
     const skin = batch('skin', () => matM('quad', 33), { stat: true, skin: true });
     for (let f = MINF; f <= HI; f++) for (const [a, b] of runs(f, (g, x) => !!cell(g, x))) {
-      const c = f >= 0 ? FRAME : 0x5d6067; B(slab, a - .16, f * 3, -5.38, a, f * 3 + 2.72, .02, c); B(slab, b, f * 3, -5.38, b + .16, f * 3 + 2.72, .02, c);
+      const c = f >= 0 ? FRAME : 0x5d6067; const hi = x => cell(f, x) > 0 && cell(f, x) === cell(f + 1, x) && G.objs[cell(f, x)].h > 1 ? 3 : 2.72; B(slab, a - .16, f * 3, -5.38, a, f * 3 + hi(a), .02, c); B(slab, b, f * 3, -5.38, b + .16, f * 3 + hi(b - 1), .02, c);
       if (f >= 0) B(skin, a, f * 3, .13, b, f * 3 + 3, 1.13, 0xffffff);
     }
     // a slim light under every room in the colour of its kind, so the tower can be read at a glance
@@ -303,7 +304,7 @@ const View = (() => {
     if (p.st === WAIT && s && s.q) { const q = s.q[p.f]; if (!q) return null; const i = q.u.indexOf(p), j = i >= 0 ? i : q.d.indexOf(p) < 0 ? -1 : q.u.length + q.d.indexOf(p); if (j < 0 || j >= 26) return null; const a = queueSpot(s, j); return { x: a.x, y: p.f * 3, z: a.z, dir: 1 }; }
     if (p.st === RIDE && s && s.cars) for (const c of s.cars) { const i = c.pass.indexOf(p); if (i >= 0) { const a = riderSpot(s, i); return { x: a.x, y: mix(c.prev, c.pos, frac) * 3, z: a.z, dir: 1 }; } }
     const o = p.st === IN && G.objs[p.at];
-    if (o && TYPES[o.type]) { const mid = { x: o.x + o.w / 2, y: o.f * 3, z: -2, dir: 1 }; if (cam.z < Q.card) return mid; const m = roomM(o.type, o.w, cam.z >= Q.hi, true), a = seatList(o, m)[p.seat]; return a ? { x: o.x + a.x, y: o.f * 3 + a.y, z: a.z, dir: 1, sit: a.pose !== 'stand' } : mid; }
+    if (o && TYPES[o.type]) { const mid = { x: o.x + o.w / 2, y: o.f * 3, z: -2, dir: 1 }; if (cam.z < Q.card) return mid; const m = roomM(o.type, o.w, cam.z >= Q.hi, true, hOf(o)), a = seatList(o, m)[p.seat]; return a ? { x: o.x + a.x, y: o.f * 3 + a.y, z: a.z, dir: 1, sit: a.pose !== 'stand' } : mid; }
     return null;
   }
 
@@ -344,14 +345,14 @@ const View = (() => {
     for (const o of allObjs()) {
       if (!TYPES[o.type]) continue;
       if (o.type === 'lobby') { let a = -1; for (let x = o.x; x <= o.x + o.w; x++) { const on = x < o.x + o.w && cell(o.f, x) === o.id; if (on && a < 0) a = x; if (!on && a >= 0) { cut(o, 'lobby', o.f, a, x - a, 20); a = -1; } } }
-      else chunkCache.push({ o, type: o.type, f: o.f, x: o.x, w: o.w, v: TYPES[o.type].cat ? o.id % 4 : o.id % 2, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
+      else chunkCache.push({ o, type: o.type, f: o.f, x: o.x, w: o.w, h: hOf(o), v: TYPES[o.type].cat ? o.id % 4 : o.id % 2, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
     }
     for (let f = MINF, n = highest(); f <= n; f++) for (const [a, b] of runs(f, (g, x) => cell(g, x) === -1)) cut(null, 'bare', f, a, b - a, 8);
     return chunkCache;
   }
-  function addCard(c, y, uv, lamp, warm, ov) {
+  function addCard(c, y, uv, lamp, warm, ov, high = 2.72) {
     if ((cards.n + 1) * 16 > cards.f.length) { const f = new Float32Array(cards.f.length * 2); f.set(cards.f); cards.f = f; }
-    const i = cards.n++ * 16, f = cards.f; f[i] = c.x; f[i + 1] = y; f[i + 2] = c.w; f[i + 3] = 2.72; f.set(uv, i + 4); f[i + 8] = lamp; f[i + 9] = warm;
+    const i = cards.n++ * 16, f = cards.f; f[i] = c.x; f[i + 1] = y; f[i + 2] = c.w; f[i + 3] = high; f.set(uv, i + 4); f[i + 8] = lamp; f[i + 9] = warm;
     f[i + 12] = (ov & 255) / 255; f[i + 13] = (ov >> 8 & 255) / 255; f[i + 14] = (ov >> 16 & 255) / 255; f[i + 15] = (ov >>> 24) / 255;
   }
   function gather(dt, frac, opt) {
@@ -362,28 +363,28 @@ const View = (() => {
     pb = batch('people' + pk, () => mesh('person' + pk, () => pk === 'H' ? personMesh(true) : pk === 'L' ? personMesh(false) : personTiny()), { mode: 2, warm: .5, cast: true });
     blobB = batch('blobD', blobM, { blob: true });
     for (const c of chunks()) {
-      const o = c.o, y = c.f * 3; if (o) { const t = lampFor(o, h); o._l = o._l == null || opt.jump ? t : o._l + (t - o._l) * Math.min(1, dt * 3); }
-      if (c.x > x1 || c.x + c.w < x0 || y > y1 || y + 3 < y0) continue;
+      const o = c.o, y = c.f * 3, H = c.h || 1; if (o) { const t = lampFor(o, h); o._l = o._l == null || opt.jump ? t : o._l + (t - o._l) * Math.min(1, dt * 3); }
+      if (c.x > x1 || c.x + c.w < x0 || y > y1 || y + 3 * H < y0) continue;
       const lamp = o ? o._l : 0, tn = (TINTS[c.type] || TINTS.office)[c.v], warm = WARM[c.type] || 0; let ov = 0, dy = 0;
       if (opt.rate) ov = o && o.ev != null && c.type !== 'lobby' && (o.occ || !TYPES[o.type].cat) ? rgba(evalCol(rating(o)), .74) : rgba(0x3a4350, .8);
       if (o && o.broke) ov = rgba(0x0d0b0a, .84); else if (o && o.hurt && !opt.rate) ov = o.how === 'w' ? rgba(0x1f7fa6, .34) : rgba(0x4a4038, card ? .62 : .3); else if (o && o.fire && !opt.rate) ov = rgba(0xff6a1e, .16 + .1 * Math.sin(time * 9 + o.id));
       if (o && highlight === o.id && !ov) ov = rgba(0xffffff, .10 + .06 * Math.sin(time * 4));
       if (o && o._t0) { const a = (now - o._t0) / 420; if (a < 1) { const q = 1 - Math.pow(1 - Math.max(0, a), 3); dy = (1 - q) * 1.6; ov = rgba(blendHex(kindOf(c.type), 0xffffff, .15), (1 - q) * .85); } else o._t0 = 0; }
-      if (card && !dy) { const uv = cardFor(c); if (uv) { if (!ov && c.type !== 'bare' && !opt.rate) ov = rgba(kindOf(c.type), smooth(17, 4, z) * (c.filled ? .62 : .26) * (1 - .65 * env.night)); addCard(c, y, uv, lamp, warm, ov); continue; } }
-      const m = roomM(c.type, c.w, detail, c.filled);
-      batch(m.key, m, { mode: 1, roomW: c.w, win: HAS_WIN(c.type) ? 1 : 0, warm, cast: true, leaf: c.type === 'garden' }).add(c.x, y + dy, 0, 0, 1, 1, 1, c.v * .27 + .06, rgba(tn[0], lamp), rgba(c.type === 'lobby' || c.type === 'bare' ? tn[1] : blendHex(tn[1], kindOf(c.type), .16), 0), ov);
+      if (card && !dy) { const uv = cardFor(c, 0), more = []; for (let r = 1; r < H; r++) { const u = cardFor(c, r); if (u) more.push(u); } if (uv && more.length === H - 1) { if (!ov && c.type !== 'bare' && !opt.rate) ov = rgba(kindOf(c.type), smooth(17, 4, z) * (c.filled ? .62 : .26) * (1 - .65 * env.night)); addCard(c, y, uv, lamp, warm, ov, H > 1 ? 3 : 2.72); more.forEach((u, i) => addCard(c, y + 3 * (i + 1), u, lamp, warm, ov, i === H - 2 ? 2.72 : 3)); continue; } }
+      const m = roomM(c.type, c.w, detail, c.filled, H);
+      batch(m.key, m, { mode: 1, roomW: c.w, roomH: highOf(H), win: HAS_WIN(c.type) ? 1 : 0, warm, cast: true, leaf: c.type === 'garden' }).add(c.x, y + dy, 0, 0, 1, 1, 1, c.v * .27 + .06, rgba(tn[0], lamp), rgba(c.type === 'lobby' || c.type === 'bare' ? tn[1] : blendHex(tn[1], kindOf(c.type), .16), 0), ov);
       if ((!c.filled || c.type === 'bare') && c.w >= 4 && hash(c.f * 7 + c.x) < .8) { prop('works', { mode: 1, cast: true }).add(c.x + c.w * .5, y, -3.4, hash(c.x + c.f) - .5, 1, 1, 1, .2, rgba(0xffffff, 0)); prop('bulb', { mode: 1 }).add(c.x + c.w * .5, y, -2.7, 0, 1, 1, 1, .2, rgba(0xffffff, env.night * .8)); }
       if (c.type === 'parking' && !card) { const n = Math.round((h > 8 && h < 21 ? 2.4 : .8) + hash(o.id + Math.floor(G.tick / TPH / 3)) - .4); for (let i = 0; i < Math.min(3, n); i++) { const k = (i + o.id) % 3, cx = c.x + 1.55 + k * 2.46; prop(k === 1 ? 'suv' : 'sedan', { mode: 1 }, 'g').add(cx, y, -2.95, -Math.PI / 2, 1, 1, 1, .3, rgba([0x9aa2aa, 0x24466e, 0x9c2a2a, 0xe9ecee, 0x3f5a4a][(o.id * 3 + k * 7) % 5], lamp)); blobB.add(cx, y + .012, -2.95, 0, 1.4, 1, 2.6, 1.2); } }
       if (card || !c.filled || !o) continue;
       const list = seatList(o, m), wl = Math.max(lamp, .02);
-      if (o.type === 'aquarium' && z > 12) for (let i = 0; i < 26; i++) { const r = hash(i * 13 + o.id), v = .22 + r * .4, a = time * v * .35 + r * 40, X = Math.sin(a), d = Math.cos(a) > 0 ? 1 : -1, k = i % 9 === 0 ? 2.6 : .8 + r; prop('fish', { mode: 1, roomW: 18 }).add(c.x + 9 + X * 7.9, y + .85 + 1.4 * hash(i * 7 + 3) + .08 * Math.sin(time + i), -4.9 + hash(i * 3 + 1) * 1.1, d > 0 ? 0 : Math.PI, k, k, k, r, rgba([0xff8a3c, 0xffd23f, 0x5fb8ff, 0xff6f91, 0xe9f2ff, 0x6fe0b0][i % 6], .9), rgba(0xffffff, 0)); }
+      if (o.type === 'aquarium' && z > 12) for (let i = 0, up = 3 * (H - 1); i < 26 * H; i++) { const r = hash(i * 13 + o.id), v = .22 + r * .4, a = time * v * .35 + r * 40, X = Math.sin(a), d = Math.cos(a) > 0 ? 1 : -1, k = i % 9 === 0 ? 2.6 : .8 + r; prop('fish', { mode: 1, roomW: 18 }).add(c.x + 9 + X * 7.9, y + .85 + (1.4 + up) * hash(i * 7 + 3) + .08 * Math.sin(time + i), -4.9 + hash(i * 3 + 1) * 1.1, d > 0 ? 0 : Math.PI, k, k, k, r, rgba([0xff8a3c, 0xffd23f, 0x5fb8ff, 0xff6f91, 0xe9f2ff, 0x6fe0b0][i % 6], .9), rgba(0xffffff, 0)); }
       if (list.length) for (const p of o.who) { const s = list[p.seat]; if (s && !p.dead) person(look(p), c.x + s.x, y + dy + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1, s.pose === 'stand'); }
       if (o.fam && o.fam.pet && o.occ && z > 15) pet(o, c.x, y, h, wl);
       if (m.staff.length && lamp > .5) m.staff.forEach((s, i) => person(look(staffer(o, i)), c.x + s.x, y + s.y, s.z, s.ry, POSE[s.pose], 0, wl, 1));
     }
     // stairs, elevators and the people using them
-    for (const o of allObjs()) if (o.fire && o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) for (let i = 0, n = Math.max(2, Math.round(o.w / 1.6)); i < n; i++) { const s = .75 + .35 * hash(i + o.id); prop('blaze', { leaf: true }).add(o.x + (i + .5) * o.w / n, o.f * 3, -1.6 - 1.5 * hash(i * 5 + o.id), 0, s, s, s, hash(i * 3), 0xffffffff); }
-    for (const o of hurtRooms()) if (o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && o.f * 3 + 3 > y0) {
+    for (const o of allObjs()) if (o.fire && o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && topOf(o) * 3 + 3 > y0) for (let i = 0, n = Math.max(2, Math.round(o.w / 1.6)); i < n; i++) { const s = .75 + .35 * hash(i + o.id); prop('blaze', { leaf: true }).add(o.x + (i + .5) * o.w / n, o.f * 3, -1.6 - 1.5 * hash(i * 5 + o.id), 0, s, s, s, hash(i * 3), 0xffffffff); }
+    for (const o of hurtRooms()) if (o.x < x1 && o.x + o.w > x0 && o.f * 3 < y1 && topOf(o) * 3 + 3 > y0) {
       if (o.how === 'w') prop('flood', { mode: 0 }).add(o.x + .02, o.f * 3 + .52 + .03 * Math.sin(time * 1.4 + o.id), -.02, 0, o.w - .04, 1, 1, .5, rgba(0xffffff, 0));
       if (atWork(o) && z > 9) { prop('works', { mode: 1, cast: true }).add(o.x + o.w * .5, o.f * 3, -2.2, .3, 1, 1, 1, .2, rgba(0xffffff, .5)); prop('bulb', { mode: 1 }).add(o.x + o.w * .5, o.f * 3, -1.9, 0, 1, 1, 1, .2, rgba(0xffffff, .9)); }
       if (o.how !== 'w') { prop('tape', { mode: 0 }).add(o.x, o.f * 3, 0, 0, o.w, 1, 1, .5, rgba(0xffffff, 0)); for (let i = 0, n = Math.max(1, Math.round(o.w / 5)); i < n; i++) prop('rubble', { mode: 0 }).add(o.x + (i + .3 + .4 * hash(i + o.id)) * o.w / n, o.f * 3, -1.7 - hash(o.id * 3 + i), hash(o.id + i) * 6, .9, .9, .9, .5, rgba(0xffffff, 0)); }
@@ -563,7 +564,7 @@ const View = (() => {
     const k = kitFor(glass ? b.m.glass : b.m.solid, b.mode, s.o.leaf), q = k.q || P['plain' + b.mode]; if (s.q !== q) { gl.useProgram(q.p); s.q = q; } if (s.told.get(q) !== s.v) { s.told.set(q, s.v); tell(q, s); } return q;
   }
   const change = (s, o) => { Object.assign(s.o, o); s.v++; };
-  function setBatch(q, b) { f1(q, 'uRoomW', b.roomW); f1(q, 'uWin', b.win); f3(q, 'uLampC', lampColor(b.warm)); }
+  function setBatch(q, b) { f1(q, 'uRoomW', b.roomW); f1(q, 'uRoomH', b.roomH); f1(q, 'uWin', b.win); f3(q, 'uLampC', lampColor(b.warm)); }
   function drawB(s, b, glass) {
     const v = glass ? b.vg : b.vs, part = glass ? b.m.glass : b.m.solid; if (!v || !b.n) return;
     setBatch(use(s, b, glass), b); gl.bindVertexArray(v); gl.drawElementsInstanced(gl.TRIANGLES, part.n, gl.UNSIGNED_INT, 0, b.n); stats.tris += part.n / 3 * b.n; stats.calls++;
@@ -596,7 +597,7 @@ const View = (() => {
     for (const good of [true, false]) {
       const items = ghost.list.filter(g => !!g.ok === good).slice(0, 220); if (!items.length) continue;
       const col = good ? [.35, 1, .62] : ghost.del ? [1, .55, .2] : [1, .3, .28], line = rgba(good ? 0x46e08a : ghost.del ? 0xff9a3c : 0xff4a44, 0), t = Math.max(.05, 1.6 / cam.z);
-      const b = T ? batch('ghost|' + ghost.type + (cam.z >= Q.hi), () => roomM(ghost.type, TYPES[ghost.type].w, cam.z >= Q.hi, true), { mode: 1, roomW: TYPES[ghost.type].w, ghost: true }) : prop('cube', { ghost: true }, 'g'), e = prop('glow', { ghost: true }, 'g');
+      const b = T ? batch('ghost|' + ghost.type + (cam.z >= Q.hi), () => roomM(ghost.type, TYPES[ghost.type].w, cam.z >= Q.hi, true, tallOf(ghost.type)), { mode: 1, roomH: highOf(tallOf(ghost.type)), roomW: TYPES[ghost.type].w, ghost: true }) : prop('cube', { ghost: true }, 'g'), e = prop('glow', { ghost: true }, 'g');
       b.n = e.n = 0;
       for (const g of items) { if (T) b.add(g.x, g.f * 3 + .02, .04, 0, 1, 1, 1, .3, rgba(0xffffff, .8)); else b.add(g.x, g.f * 3, -5, 0, g.w, (g.h || 1) * 3 - .28, 5.06, .3, rgba(0xffffff, 0)); frameBox(e, g.x, g.f * 3, g.x + g.w, g.f * 3 + (g.h || 1) * 3 - .25, t, line); }
       b.dirty = e.dirty = true; b.send(); e.send(); change(q, { ghost: [...col, T ? .8 : .28] }); gl.depthMask(T); gl.depthFunc(T ? gl.LEQUAL : gl.ALWAYS); drawB(q, b); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
@@ -605,7 +606,7 @@ const View = (() => {
   }
   function outline(q) { // a glowing frame around the selected room
     const o = G.objs[highlight]; if (!o) return; const b = prop('glow', { ghost: true }, 'h'), sf = SHAFTS[o.type]; b.n = 0;
-    frameBox(b, o.x, (sf ? o.bot : o.f) * 3, o.x + o.w, (sf ? o.top + 1 : o.f + 1) * 3 - .26, Math.max(.045, 2 / cam.z), rgba(0xffd98a, 0)); b.dirty = true; b.send(); drawB(q, b); b.n = 0;
+    frameBox(b, o.x, (sf ? o.bot : o.f) * 3, o.x + o.w, (sf ? o.top + 1 : topOf(o) + 1) * 3 - .26, Math.max(.045, 2 / cam.z), rgba(0xffd98a, 0)); b.dirty = true; b.send(); drawB(q, b); b.n = 0;
   }
 
   // ---------- far-zoom pictures ----------
@@ -617,13 +618,13 @@ const View = (() => {
     cards.vao = gl.createVertexArray(); cards.vb = gl.createBuffer(); gl.bindVertexArray(cards.vao); gl.bindBuffer(gl.ARRAY_BUFFER, cards.vb);
     for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null);
   }
-  function cardFor(c) { // baked on first use, a few per frame
-    const key = `${c.type}|${c.w}|${c.v}|${c.filled ? 1 : 0}`, got = atlas.map.get(key); if (got) return got; if (cardQ <= 0) return null; cardQ--;
+  function cardFor(c, r) { // baked on first use, a few per frame. r: which floor of a tall room, each one has its own picture
+    const H = c.h || 1, high = r < H - 1 ? 3 : 2.72, key = `${c.type}|${c.w}|${c.v}|${c.filled ? 1 : 0}|${H}|${r}`, got = atlas.map.get(key); if (got) return got; if (cardQ <= 0) return null; cardQ--;
     const TH = 80, tw = Math.ceil(c.w * TH / 2.72); if (atlas.x + tw + 4 > atlas.s) { atlas.x = 0; atlas.y += TH + 4; }
     if (atlas.y + TH + 4 > atlas.s) { atlas.map.clear(); atlas.x = atlas.y = 0; return null; }
     const x = atlas.x + 2, y = atlas.y + 2; atlas.x += tw + 4;
-    const m = roomM(c.type, c.w, false, c.filled), tn = (TINTS[c.type] || TINTS.office)[c.v], b = new Batch(m, { mode: 1, roomW: c.w, win: HAS_WIN(c.type) ? 1 : 0, warm: 0 }), sw = Math.min(tmpT.w, tw * 2), sh2 = TH * 2, keep = { ...env };
-    const e = [c.w / 2, 5.2, 46], vp = proj({ x: c.w / 2, y: 1.36, z: 1 }, c.w, 2.72, e);
+    const m = roomM(c.type, c.w, false, c.filled, H), tn = (TINTS[c.type] || TINTS.office)[c.v], b = new Batch(m, { mode: 1, roomW: c.w, roomH: highOf(H), win: HAS_WIN(c.type) ? 1 : 0, warm: 0 }), sw = Math.min(tmpT.w, tw * 2), sh2 = TH * 2, keep = { ...env };
+    const e = [c.w / 2, 5.2, 46], vp = proj({ x: c.w / 2, y: r * 3 + high / 2, z: 1 }, c.w, high, e);
     [atlas.day, atlas.lit].forEach((a, i) => {
       b.n = 0; b.add(0, 0, 0, 0, 1, 1, 1, c.v * .27 + .06, rgba(tn[0], i ? 1 : 0), rgba(tn[1], 0)); b.send();
       Object.assign(env, { sunC: [0, 0, 0], sunG: [0, 0, 0], Z: [.769, .769, .769], H: [.769, .769, .769], exp: 1, night: 0, F: [1, 1, 1] });
@@ -678,14 +679,14 @@ const View = (() => {
     scene(tg, cam, W, H, { shadow, rate: opt.rate }); post(tg, cvs.width, cvs.height, 0);
   }
   // a small product shot of a room or part, for the build menu
-  function thumb(kind, name, w, cw, ch) { // drawn on the screen's own canvas, so never wider than a small phone
+  function thumb(kind, name, w, cw, ch, h = 1) { // drawn on the screen's own canvas, so never wider than a small phone
     const k2 = Math.min(2, cvs.width / cw, cvs.height / ch), W2 = Math.floor(cw * k2), H2 = Math.floor(ch * k2), keep = [...batches.values()].map(b => [b, b.n]), kc = { ...cam }, ke = { ...env }, kh = highlight, kg = ghost; for (const b of batches.values()) b.n = 0; highlight = 0; ghost = null; cards.n = 0;
     setEnv(0, 99, { hour: 10.5, weather: false }); const t = makeTarget(W2, H2, Q.msaa), tn = (TINTS[name] || TINTS.office)[1], used = [];
     const put = (key, m, o, ...a) => { const b = new Batch(m, o); b.add(...a); b.send(); batches.set('thumb' + key, b); used.push('thumb' + key); };
-    put('0', kind === 'room' ? roomM(name, w, true, true) : propM(name), { mode: 1, roomW: kind === 'room' ? w : 3, win: 1, warm: WARM[name] == null ? .5 : WARM[name] }, 0, 0, 0, 0, 1, 1, 1, .33, rgba(tn[0], .9), rgba(tn[1], 0));
+    put('0', kind === 'room' ? roomM(name, w, true, true, h) : propM(name), { mode: 1, roomH: highOf(h), roomW: kind === 'room' ? w : 3, win: 1, warm: WARM[name] == null ? .5 : WARM[name] }, 0, 0, 0, 0, 1, 1, 1, .33, rgba(tn[0], .9), rgba(tn[1], 0));
     if (name === 'helipad') { put('1', propM('heli'), { mode: 1 }, 6.2, 1.2, -2.4, Math.PI, 1, 1, 1, .5, rgba(0x2f9d8f, 0)); put('2', propM('rotor'), { mode: 1 }, 6, 4.38, -2.4, .5, 1, 1, 1, .5, rgba(0xffffff, 0)); }
     if (name === 'door') { put('1', propM('car'), { mode: 1, warm: .7 }, 0, .02, 0, 0, 1, 1, 1, .4, rgba(0xffffff, 1)); put('2', propM('shaftBack'), { mode: 1 }, 0, 0, -5.2, 0, 3, 2.8, 1, .3, rgba(0xffffff, .3)); }
-    Object.assign(cam, { x: w / 2, y: name === 'helipad' ? 2.5 : 1.36, z: cw / w }); scene(t, cam, cw, ch, { noRain: true }); post(t, W2, H2, 0);
+    Object.assign(cam, { x: w / 2, y: name === 'helipad' ? 2.5 : highOf(h) / 2, z: cw / w }); scene(t, cam, cw, ch, { noRain: true }); post(t, W2, H2, 0);
     const out = document.createElement('canvas'); out.width = W2; out.height = H2; out.getContext('2d').drawImage(cvs, 0, cvs.height - H2, W2, H2, 0, 0, W2, H2);
     freeTarget(t); for (const k of used) { const b = batches.get(k); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vs); if (b.vg) gl.deleteVertexArray(b.vg); batches.delete(k); }
     for (const [q, n] of keep) { q.n = n; q.dirty = true; } Object.assign(cam, kc); Object.assign(env, ke); highlight = kh; ghost = kg; return out;

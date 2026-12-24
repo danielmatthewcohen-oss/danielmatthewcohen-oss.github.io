@@ -22,7 +22,7 @@ $('cats').addEventListener('click', endMoment); // hands are busy now
 // ---------- the first tenant ----------
 function firstMoment(o) {
   if (!o || !o.people || slot > 3) return; const names = o.people.slice(0, 4).map(p => p.name.split(' ')[0]), home = isCat(o, 'condo'), who = home ? names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] : nameOf(o);
-  Sound.play('ooh'); if (!BUILDING() && !gesture && !calm()) flyTo(o.x + o.w / 2, o.f * 3 + 1, clamp(cam.z, 26, 40), 1300);
+  Sound.play('ooh'); if (!BUILDING() && !gesture && !calm()) flyTo(o.x + o.w / 2, o.f * 3 + 1.5 * hOf(o) - .5, clamp(cam.z, 26, 40), 1300);
   moment(`<div class="faces">${o.people.slice(0, 5).map(p => avatar(p, 1)).join('')}</div><h3>${esc(who)} moved in</h3><p>Your first tenants, on ${flName(o.f)}. ${home ? 'They paid' : `${esc(o.people.length > 4 ? `${names.slice(0, 3).join(', ')} and ${o.people.length - 3} others` : names.join(', '))} start today, and the first week's rent, ${fmt(priceOf(o))}, is already in the bank`}${home ? ` ${fmt(o.soldFor || priceOf(o))} for the place, and it's theirs now` : ''}.</p><div class="btns"><button class="btn pri" data-go="${o.id}">Say hello</button></div>`, 11, 'low');
 }
 

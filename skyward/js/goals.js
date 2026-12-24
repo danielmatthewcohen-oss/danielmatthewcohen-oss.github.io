@@ -116,7 +116,7 @@ const wish = f => { for (const t of missing()) if (spare() > TYPES[t].cost * 1.2
 function extras() { // hourly: the big rooms on floors that are already there, and a hand for the right candidate
   const h = clock(), full = towerTop() >= Math.min(34, G.top) || h2full(), ra = BLOCKS[0].wings[1][0]; for (const t of full ? missing() : []) {
     const T = TYPES[t]; if (spare() < T.cost + 200000) { if (T.cost > 5e5 && !apNote) saveFor(T.cost + 200000, `${/^[aeiou]/i.test(T.name) ? 'an' : 'a'} ${T.name}`); continue; }
-    let f = t === 'garden' ? gardenSpot() || clearWing(50, 20) : clearWing(KEEP[t][0], T.w, KEEP[t][2]); if (f && checkUnit(t, f, ra).ok) { opening(placeUnit(t, f, ra)); apLog(`Opened ${/^[aeiou]/i.test(T.name) ? 'an' : 'a'} ${T.name} on ${flName(f)}`); break; }
+    let f = t === 'garden' ? gardenSpot() || clearWing(50, 20, undefined, tallOf(t)) : clearWing(KEEP[t][0], T.w, KEEP[t][2], tallOf(t)); if (f && checkUnit(t, f, ra).ok) { opening(placeUnit(t, f, ra)); apLog(`Opened ${/^[aeiou]/i.test(T.name) ? 'an' : 'a'} ${T.name} on ${flName(f)}`); break; }
   }
   const r = G.town && G.town.race; if (r && r.bk < 0 && h > 12 && spare() > backCost() * 5) { const want = [offers().length && canGrow() ? 'builder' : '', 'transit', 'thrift', 'homes', 'night', 'green'], i = r.c.map((c, i) => [want.indexOf(c.p), i]).filter(q => q[0] >= 0).sort((a, b) => a[0] - b[0])[0]; if (i) back(i[1]); }
 }

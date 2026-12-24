@@ -128,7 +128,7 @@ function generator() { // a rented one, up and running in ten minutes
 }
 function lightsOn(ev) { G.dark = G.halt = 0; ease(ev.t0); news('bolt', 'The power is back', ev.paid ? 'The generator did the trick' : 'Elevators are moving again', { q: G.auto }); }
 function flood() {
-  const L = soakable(), f = pick(L).f, hit = L.filter(o => o.f === f || o.f === f - 1).slice(0, 8); for (const u of hit) hurt(u, 'w');
+  const L = soakable(), f = pick(L).f, hit = L.filter(o => o.f <= f && topOf(o) >= f - 1).slice(0, 8); for (const u of hit) hurt(u, 'w');
   news('drop', `Burst pipe on ${flName(f)}`, `${hit.length === 1 ? 'One room is' : hit.length + ' rooms are'} under water. It drains in three days, or you can pump it out`, { bad: 1, id: hit[0].id }); HOOK.event({ k: 'splash' }); return true;
 }
 function storm() {
@@ -136,7 +136,7 @@ function storm() {
   news('storm', snow ? 'A blizzard is here' : 'A thunderstorm is here', `Fewer visitors until about ${clockAt(end)}`, { bad: 1 }); return { end, snow: snow ? 1 : 0 };
 }
 function strike(snow) {
-  if (!evOn('storm')) return; const r = Math.random(), top = breakable().filter(o => o.f === towerTop()); if (!snow) HOOK.event({ k: 'bolt' });
+  if (!evOn('storm')) return; const r = Math.random(), top = breakable().filter(o => topOf(o) === towerTop()); if (!snow) HOOK.event({ k: 'bolt' });
   if (!snow && r < .35 && top.length) { ignite(pick(top)); return; }
   if (r < .7 && !running('power')) { const t0 = G.tick, n = randInt(120, 240); G.dark = G.halt = G.tick + n; HOOK.event({ k: 'dark' }); later(n, () => ease(t0)); news('bolt', snow ? 'Ice brought down a power line' : 'Lightning knocked out the power', `It will be back in about ${Math.round(n / 30) * 5} minutes`, { bad: 1 }); return; }
   if (!snow) news('storm', 'Lightning struck the roof', 'The lightning rod did its job', { q: 1 });

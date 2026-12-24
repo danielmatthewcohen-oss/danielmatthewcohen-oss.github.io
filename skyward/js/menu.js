@@ -29,6 +29,7 @@ const HOW = [
   ['ticket', 'Bring in the city', 'Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.'],
   ['shield', 'Hire staff', 'Cleaners, guards, a clinic and recycling keep a big tower running.'],
   ['dig', 'Go underground', 'Fifteen levels are waiting: labs, capsule hotels, a jazz cellar, an ice rink, and a crystal cavern at the bottom. Loud places draw more guests down there.'],
+  ['flask', 'Invent upgrades', 'Scientists in a Research Lab work out better versions of everything: quieter offices, bigger elevator cars, shows that stay fresh. You choose what comes next on the Research page, and fit it to the rooms you have.'],
   ['star', 'Aim for something', 'Stars unlock new rooms. The fourth and fifth hang on one night with a VIP. After five stars come titles. Permits for more floors, up to 250, and the lots next door are for sale from three stars.'],
   ['vote', 'Join the city', 'A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.'],
   ['cheers', 'Expect surprises', 'Offers, storms and fires come by now and then. Choose how often in the menu, or turn them off.'],

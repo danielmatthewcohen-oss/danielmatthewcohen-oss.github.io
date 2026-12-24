@@ -68,8 +68,8 @@ const TYPES = {
   clinic:  { name: 'Clinic', icon: '🩺', w: 10, cost: 220000, star: 3, upkeep: 900, col: '#93a4b8', desc: 'Looks after tenants who feel unwell. Without one, they get unhappy.' },
   dock:    { name: 'Loading Dock', icon: '📦', w: 14, cost: 110000, star: 2, upkeep: 400, maxF: -1, col: '#93a4b8', desc: 'Basement only. Keeps 10 shops, restaurants or venues well stocked, and they earn a quarter more.' },
   farm:    { name: 'Underground Farm', icon: '🌱', w: 10, cost: 150000, star: 2, upkeep: 500, maxF: -2, col: '#93a4b8', desc: 'Floor B2 or deeper. Greens and mushrooms under pink light. Fresh food for 8 cafés, restaurants and food halls, and each of them earns 20% more.' },
-  power:   { name: 'Geothermal Plant', icon: '🌋', w: 14, h: 2, cost: 350000, star: 3, maxF: -6, col: '#93a4b8', desc: 'Floor B6 or deeper. Heat from the rock runs the tower and cuts daily upkeep in half, by up to $8,000 a day for each plant.' },
-  recycle: { name: 'Recycling Center', icon: '♻️', maxF: -1, w: 14, h: 2, cost: 200000, star: 3, upkeep: 600, col: '#93a4b8', desc: 'Basement only. Each one handles 1,800 people a day. Trash that piles up bothers everyone.' },
+  power:   { name: 'Geothermal Plant', icon: '🌋', w: 14, h: 2, cost: 350000, star: 3, maxF: -6, col: '#93a4b8', desc: 'Floor B6 or deeper. Heat from the rock runs the tower and cuts daily upkeep in half, by up to $11,600 a day for each plant.' },
+  recycle: { name: 'Recycling Center', icon: '♻️', maxF: -1, w: 14, h: 2, cost: 200000, star: 3, upkeep: 600, col: '#93a4b8', desc: 'Basement only. Each one handles 2,600 people a day. Trash that piles up bothers everyone.' },
   metro:   { name: 'Subway Station', icon: '🚇', maxF: -2, w: 20, h: 2, cost: 900000, star: 4, upkeep: 2000, col: '#93a4b8', desc: 'Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city.' },
   garden:  { name: 'Sky Garden', icon: '🌳', w: 20, h: 2, cost: 2000000, star: 4, price: 30, upkeep: 5000, col: '#4f9e58', desc: 'Floor 50 or higher. A landmark for 5★. Paid per visitor.' },
 };

@@ -1291,7 +1291,8 @@ function apBelow() { // one more useful thing underground, as deep as the plan l
   if (dugAt !== srev && spare() > 200000) { dugAt = srev; const cut = allObjs().find(o => o.f < 0 && TYPES[o.type] && o.type !== 'power' && o.type !== 'dock' && !route(0, o.f)); if (cut) linkDown(cut.f); }
   if (!quiet && G.stars >= 3 && count('parking') >= 2) { const q = nextRelic(); if (q && afford(q.cost * 1.2 + 90000, `digging out ${RELICS[q.k].it}`) && digOut(q.r)) { linkDown(q.f); return apLog(`Dug out ${RELICS[q.k].it} on ${flName(q.f)}. ${RELICS[q.k].gives} from now on`); } }
   if (!deep || (rooted() && !h2full())) return;
-  for (const [t, fs] of belowWants(deep)) if (dearBelow(t) ? purse(t) >= TYPES[t].cost * 1.1 + 30000 : spotBelow(t, fs) && afford(TYPES[t].cost * (TYPES[t].cat ? 2 : 1.3) + 90000, downThere(t))) { const u = digFor(t, fs); if (u) { paidJar(t); return tellOpened(u); } }
+  const W = belowWants(deep), first = turn ? W.findIndex(([t]) => downThere(t) === turn.what) : -1; if (first > 0) W.unshift(...W.splice(first, 1)); // what the card named comes before the rest
+  for (const [t, fs] of W) if (dearBelow(t) ? purse(t) >= TYPES[t].cost * 1.1 + 30000 : spotBelow(t, fs) && afford(TYPES[t].cost * (TYPES[t].cat ? 2 : 1.3) + 90000, downThere(t))) { const u = digFor(t, fs); if (u) { paidJar(t); return tellOpened(u); } }
 }
 let shareAt = -1, shareIs = 0; const DIG_SHARE = [0, .05, .15, .3, .45, .6]; // how much floor below ground for each one above, by stars: homes have to pay for the first of it
 function belowShare() { if (shareAt !== srev) { shareAt = srev; let a = 0, b = 1; for (const o of allObjs()) if (TYPES[o.type] && o.type !== 'lobby') o.f < 0 ? a += o.w * hOf(o) : b += o.w * hOf(o); shareIs = a / b; } return shareIs; }

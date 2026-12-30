@@ -946,11 +946,11 @@ function undoLast() {
   if (r.ids.some(id => G.objs[id].occ && TYPES[G.objs[id].type])) { undoStack.pop(); toast('Too late to undo: someone has already moved in', 'bad'); return false; }
   const mine = new Set(r.cells.map(([f, x]) => f * 1000 + x)); // (x stays well inside a thousand)
   const own = new Set(r.ids), newer = c => c > 0 && G.objs[c] && !own.has(c) && !isLobby(c); // built here since, by hand or by autopilot
-  for (const [f, x, old] of r.cells) if (old === 0) { const dep = f >= 0 ? f + 1 : f - 1; if ((cell(dep, x) && !mine.has(dep * 1000 + x)) || newer(cell(f, x))) { toast('Something is built on top of that now', 'bad'); return false; } }
+  for (const [f, x, old] of r.cells) if (old === 0) { const dep = f >= 0 ? f + 1 : f - 1; if ((cell(dep, x) && !mine.has(dep * 1000 + x)) || newer(cell(f, x))) { undoStack.pop(); toast('Too late to undo: something is built on top of it now', 'bad'); return false; } }
   undoStack.pop();
   for (const id of r.ids) demolish(id);
   for (let i = r.cells.length - 1; i >= 0; i--) { const [f, x, old] = r.cells[i]; if (newer(cell(f, x)) && cell(f, x) !== old) continue; setCell(f, x, old > 0 && !G.objs[old] ? -1 : old); }
-  G.money += r.cost; G.ledger.exp -= r.cost; if (r.goal && G.goal === r.goal) G.goal.c = Math.max(0, G.goal.c - r.n);
+  G.money += r.cost; G.ledger.exp = Math.max(0, G.ledger.exp - r.cost); if (r.goal && G.goal === r.goal) G.goal.c = Math.max(0, G.goal.c - r.n);
   invalidate(); updatePop();
   return true;
 }

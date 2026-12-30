@@ -146,7 +146,7 @@ function newGame() {
   G = { v: 1, defTier: {}, money: 2000000, tick: 7 * TPH, stars: 1, nextId: 1, won: false, pop: 0,
     objs: {}, grid: [], ledger: { inc: 0, exp: 0, days: [] }, log: [], hist: [], ...freshLife() };
   for (let i = 0; i < NF; i++) G.grid.push(new Int32Array(X1 - X0));
-  people = []; active = new Set(); movers = []; heap = []; undoStack = []; signed = []; freshNotes(); invalidate();
+  people = []; active = new Set(); movers = []; heap = []; undoStack = []; signed = []; vip = null; engine = false; freshNotes(); invalidate(); // (whoever was on the way, was on the way to another tower)
   // a free starter lobby
   const L = addObj({ type: 'lobby', f: 0, x: 50, w: 20 });
   for (let i = 0; i < L.w; i++) setCell(0, L.x + i, L.id);

@@ -166,6 +166,9 @@ vm.runInThisContext(['sim', 'life', 'events', 'family', 'city', 'goals', 'scenar
   // undo: a step that can't be taken back any more makes way for the ones before it
   { lot(4, 4, -1); recorded(() => placeUnit('shop', 2, 90)); recorded(() => placeRange('floor', 5, 20, 40)); placeRange('floor', 6, 20, 40); const n = undoStack.length; is('not from under something', !undoLast() && cell(5, 20) === -1 && undoStack.length === n - 1); G.ledger.exp = 0; is('the one before it still works', undoLast() && !objsOf('shop').length); is('and a new day does not start with less than nothing spent', G.ledger.exp === 0, G.ledger.exp); }
 
+  // a new tower starts without the last one's fire crew and VIP
+  { lot(4, 6, -1); const u = placeUnit('cafe', 2, 12); ignite(u); is('the crew is on its way', callEngine() && engine); vip = makePerson('guest', u.id, 'Old VIP'); newGame(); is('but not to the next tower', !engine && !vip, [engine, vip]); }
+
   // the first tenant, and the first goal with them
   { newGame(); G.calm = true; let who = null; const was = HOOK.first; HOOK.first = u => { is('only once', !who); who = u; }; placeShaft('elev', 60, 0, 3); placeRange('floor', 1, 50, 69); placeRange('floor', 2, 50, 69); for (const f of [1, 2]) for (const x of [50, 54]) placeUnit('startup', f, x); let h = 0; while (!who && h++ < 72) run(TPH); is('someone moves in', who && who.occ && G.began > 0); for (let k = 0; k < 14 && !G.goal; k++) run(TPH); is('and brings a goal', !!G.goal && G.goal.pay >= 30000 && ['people', 'build'].includes(G.goal.k), G.goal); { let gap = 0, most = 0; for (let k = 0; k < 48; k++) { run(TPH); gap = G.goal ? 0 : gap + 1; most = Math.max(most, gap); } is('and there is always one, at night too', most <= 1, most); } is('their name is in the news', G.log.some(l => l.k === 'office' && l.id && /signed/.test(l.text)), G.log.slice(0, 3)); HOOK.first = was; is('and the clock runs at the normal speed', START_SPEED === 2); }
 

@@ -58,7 +58,9 @@ const freshLife = () => ({ fame: 0, fl: 0, vis: 0, visN: 0, trash: 0, grace: 0, 
   // the last earthquake, for as long as there is something left to repair, how many there were, and whether the frame has dampers
   quake: null, quakes: 0, damp: 0,
   // what the scientists in the labs have worked out
-  lab: freshLab() });
+  lab: freshLab(),
+  // what autopilot is saving up for
+  jar: null });
 let vip = null; // whoever is visiting right now
 function cleanLife(o) { // from a save
   const b = freshLife(); if (!o || typeof o !== 'object') return b;
@@ -72,6 +74,7 @@ function cleanLife(o) { // from a save
   if (L && typeof L === 'object' && L.n && VIP_JOBS.includes(L.j) && Array.isArray(L.m) && L.m.length === 5) b.vipLast = { n: S(L.n, 60), j: L.j, d: N(L.d), for: VIP_PASS[L.for] ? +L.for : 0, m: L.m.map(v => clamp(N(v), 0, 20)), s: clamp(N(L.s), 0, 100), ok: L.ok ? 1 : 0 };
   { const Q = o.quake; if (Q && typeof Q === 'object' && N(Q.n) > 0) b.quake = { m: clamp(+Q.m || 5, 1, 9), d: N(Q.d), n: N(Q.n), lost: N(Q.lost) }; b.quakes = Math.max(0, N(o.quakes)); b.damp = o.damp ? 1 : 0; }
   if (o.pad && Number.isFinite(+o.pad.x)) b.pad = { x: clamp(N(o.pad.x), b.lotL, b.lotR - 12) }; if (b.rave && !b.raves) b.raves = 1;
+  { const J = o.jar; if (J && typeof J === 'object' && J.what && N(J.cost) > 0) b.jar = { k: S(J.k, 14), what: S(J.what, 80), cost: N(J.cost), n: clamp(N(J.n), 0, N(J.cost)), full: N(J.full) }; }
   b.lab = cleanLab(o.lab); for (const k of ['goal', 'cups', 'town', 'sc', 'cast']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
 }
 const reach = () => Math.round(G.pop + G.vis); // everyone who lives, works or stays here, plus a normal day's visitors
@@ -476,6 +479,6 @@ function fitLine(k, most = G.money) { // as many as the money goes for, the ones
 }
 function apLab() { // autopilot, once a day: the budget, and fitting what was invented
   const R = G.lab; if (!R.mf && labsOn().length) R.fund = spare() > 12e6 ? 2 : spare() > 2.5e6 ? 1 : 0;
-  let left = Math.max(0, (spare() - nestEgg()) * .3); if (left < 5000) return;
+  let left = Math.max(0, spare() * .3); if (left < 5000) return;
   for (const k of Object.keys(LINES).filter(k => lineLv(k)).sort((a, b) => LINES[b].w - LINES[a].w)) { const { n, c } = fitLine(k, left); left -= c; if (n > 2) { apLog(`Fitted ${LINES[k].steps[lineLv(k) - 1].toLowerCase()} in ${n} ${k === 'lift' ? 'elevators' : 'rooms'}`); break; } }
 }

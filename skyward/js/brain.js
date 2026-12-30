@@ -36,20 +36,20 @@ HOOK.toast = (text, kind, o) => { // its everyday news goes on the card instead 
 };
 const KIND_WORD = { office: 'offices', condo: 'homes', hotel: 'hotel rooms', fun: 'places to go out' };
 let nextUp = '', nextAt = 0;
-const saving = n => `Saving for ${n.what}: ${fmt(Math.max(0, Math.min(n.cost, spare())))} of ${fmt(n.cost)}.`;
 const NOTE = {
-  save: saving, empty: n => `Waiting for the empty rooms to fill. Then ${n}.`, dust: n => `Enough makeovers for today. Next up: ${n}.`, watch: n => `Watching how the new places do. Next up: ${n}.`,
+  empty: n => `Waiting for the empty rooms to fill. Then ${n}.`, dust: n => `Enough makeovers for today. Next up: ${n}.`, watch: n => `Watching how the new places do. Next up: ${n}.`,
   done: () => 'We own the whole block and every floor is built. I keep swapping the weakest rooms for better ones.',
 };
 let buildNext = null, buildAt = -1e9;
-function nextBuild() { // what goes up next, whatever the hour: a floor, a big room, a permit or a lot. null once the whole block is built
-  if (performance.now() - buildAt < 1500) return buildNext; buildAt = performance.now(); const egg = nestEgg(), o = canGrow() && offers()[0];
-  return buildNext = liftFund || (apNote && apNote.k === 'save' ? apNote : egg && spare() < egg ? { cost: egg, what: [count('metro') ? '' : 'the subway', count('garden') || towerTop() < 50 ? '' : 'the Sky Garden'].filter(Boolean).join(' and ') } : towerTop() < G.top ? { what: `a floor of ${KIND_WORD[floorKind()]}` } : o ? { cost: o.cost, what: o.name } : { what: 'better rooms on the oldest floors', small: 1 });
+function nextBuild() { // what goes up next, whatever the hour: a floor, a big room, a permit or a lot. small once the whole block is built
+  if (performance.now() - buildAt < 1500) return buildNext; buildAt = performance.now(); const o = canGrow() && offers()[0];
+  return buildNext = apNote && apNote.k === 'save' ? { what: apNote.what } : towerTop() < G.top ? { what: `a floor of ${KIND_WORD[floorKind()]}` } : G.jar ? { what: G.jar.what } : o ? { what: o.name } : { what: 'better rooms on the oldest floors', small: 1 };
 }
+const jarText = () => `Saving for ${G.jar.what}: ${fmt(G.jar.n)} of ${fmt(G.jar.cost)}.`; // real money, set aside: nothing else is paid from it
 function thought() {
   if (performance.now() - deedAt < 4200 && deed) return deed; const h = (G.tick % TPD) / TPH; if (!speed) return 'Paused.';
-  const n = nextBuild(); if (h >= 22 || h < 6) return `The builders are home for the night. ${h >= 22 ? 'Tomorrow' : 'This morning'}: ${n.what}.`;
-  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(); nextUp = n.cost ? saving(n) : apNote ? (apNote.k === 'done' && !n.small ? NOTE.watch(n.what) : NOTE[apNote.k](apNote.k === 'save' ? apNote : n.what)) : !k ? NOTE.empty(n.what) : G.money < plan().res * 1000 ? `Saving up. A floor of ${KIND_WORD[k]} is next.` : `Planning the next floor: ${KIND_WORD[k]}.`; }
+  const n = nextBuild(); if (h >= 22 || h < 6) return G.jar ? `The builders are home for the night. ${fmt(G.jar.n)} of ${fmt(G.jar.cost)} is saved for ${G.jar.what}.` : `The builders are home for the night. ${h >= 22 ? 'Tomorrow' : 'This morning'}: ${n.what}.`;
+  if (performance.now() - nextAt > 1500) { nextAt = performance.now(); const k = nextKind(), short = apNote && apNote.k === 'save'; nextUp = G.jar ? `${jarText()}${short && apNote.what !== G.jar.what ? ` Meanwhile, ${apNote.what} is next.` : ''}` : short ? `Next: ${apNote.what}, once there is ${fmt(G.money - spare() + apNote.cost)} in the bank.` : apNote ? (apNote.k === 'done' && !n.small ? NOTE.watch(n.what) : NOTE[apNote.k](n.what)) : !k ? NOTE.empty(n.what) : `Planning the next floor: ${KIND_WORD[k]}.`; }
   return nextUp;
 }
 
@@ -85,7 +85,7 @@ BODY.plan = () => {
   const p = G.pilot, free = !STRATS[prefs.strat], order = SIDS.slice().sort((a, b) => book.s[b].m - book.s[a].m), mine = Object.keys(G.hold || {}).filter(t => TYPES[t] && G.hold[t]).length;
   return `<div class="pilot"><div>${icon('auto')}<span><b>${G.auto && p ? planName(p.s) : 'Autopilot is off'}</b><small>${G.auto && p ? (p.whole && p.n < HORIZON ? `Day ${p.n} of ${HORIZON}. This tower will get a score.` : STRATS[p.s].desc) : 'Turn it on and it builds, prices and runs the tower for you.'}</small></span></div><button class="btn ${G.auto ? '' : 'pri'}" data-pilot="flip">${G.auto ? 'Turn off' : 'Turn on'}</button></div>
     ${G.auto ? `<p class="sub">${mine ? `You set the prices of ${plural(mine, 'kind')} of rooms, and it leaves those alone.` : 'It also sets the prices. Pick one yourself and it leaves that one alone.'}</p><button class="link" data-tab="prices">Prices</button>` : ''}
-    <h4>Strategy</h4><div class="plans"><button data-plan="" class="${free ? 'on' : ''}">${icon('auto')}<span><b>Let it decide</b><small>Mostly uses what works best. About one tower in four tries another.</small></span></button>${order.map(s => {
+    ${G.auto && G.jar ? `<h4>Savings jar</h4><div class="job now">${icon('coins')}<span><b>${esc(G.jar.what.replace(/^(a|an|the) /, '').replace(/^./, c => c.toUpperCase()))}</b><small>${fmt(G.jar.n)} of ${fmt(G.jar.cost)}. Part of all income goes in, and nothing else is paid from it.</small><span class="track"><i style="width:${Math.round(100 * G.jar.n / G.jar.cost)}%"></i></span></span></div>` : ''}<h4>Strategy</h4><div class="plans"><button data-plan="" class="${free ? 'on' : ''}">${icon('auto')}<span><b>Let it decide</b><small>Mostly uses what works best. About one tower in four tries another.</small></span></button>${order.map(s => {
       const q = book.s[s], t = bestDay(q); return `<button data-plan="${s}" class="${prefs.strat === s ? 'on' : ''}">${icon(STRATS[s].icon)}<span><b>${planName(s)}${p && G.auto && p.s === s ? '<u>in use</u>' : ''}</b><small>${STRATS[s].desc}</small>${q.n ? `<span class="score"><span class="track"><i style="width:${clamp(q.m, 2, 100)}%"></i></span><b>${Math.round(q.m)}</b></span><small>${t ? t + ', ' : ''}${plural(q.runs + q.live, 'tower')} tried</small>` : '<small>Not tried yet</small>'}</span></button>`;
     }).join('')}</div><h4>Settings</h4>${swRow('think', 'Show what it is thinking', 'The small card at the top left.')}`;
 };

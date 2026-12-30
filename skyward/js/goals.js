@@ -114,17 +114,20 @@ function missing() { // the big rooms this tower should have by now
   const out = [], T = G.stars >= 5 ? nextTitle().req : []; if (G.stars >= 3 && schoolKids() > 14 && count('school') < Math.min(4, Math.ceil(schoolKids() / SEATS))) out.push('school');
   if (G.stars >= 5) { if (!count('arena')) out.push('arena'); if (!count('forum') && (G.rank >= 2 || count('arena'))) out.push('forum'); if (T.some(r => r[3] === 'garden' && count('garden') < r[2]) && count('garden')) out.push('garden'); } return out;
 }
-const wish = f => { for (const t of missing()) if (spare() > TYPES[t].cost * 1.2 && (t === 'garden' ? f >= 50 : f >= KEEP[t][0] && f <= KEEP[t][2])) return t; return ''; };
+const wish = f => { for (const t of missing()) if (purse(t) > TYPES[t].cost * 1.2 && (t === 'garden' ? f >= 50 : f >= KEEP[t][0] && f <= KEEP[t][2])) return t; return ''; };
 function extras() { // hourly: the big rooms on floors that are already there, and a hand for the right candidate
   const h = clock(), full = towerTop() >= Math.min(34, G.top) || h2full(), ra = BLOCKS[0].wings[1][0]; for (const t of full ? missing() : []) {
-    const T = TYPES[t]; if (spare() < T.cost + 200000) { if (T.cost > 5e5 && !apNote) saveFor(T.cost + 200000, `${/^[aeiou]/i.test(T.name) ? 'an' : 'a'} ${T.name}`); continue; }
-    let f = t === 'garden' ? gardenSpot() || clearWing(50, 20, undefined, tallOf(t)) : clearWing(KEEP[t][0], T.w, KEEP[t][2], tallOf(t)); if (f && checkUnit(t, f, ra).ok) { opening(placeUnit(t, f, ra)); apLog(`Opened ${/^[aeiou]/i.test(T.name) ? 'an' : 'a'} ${T.name} on ${flName(f)}`); break; }
+    const T = TYPES[t]; if (purse(t) < T.cost + 200000) { if (T.cost < 5e5) saveFor(T.cost + 200000, `${anA(T.name)} ${T.name}`); continue; } // the dear ones come out of the savings jar
+    let f = t === 'garden' ? gardenSpot() || clearWing(50, 20, undefined, tallOf(t)) : clearWing(KEEP[t][0], T.w, KEEP[t][2], tallOf(t)); if (f && checkUnit(t, f, ra).ok) { opening(placeUnit(t, f, ra)); paidJar(t); apLog(`Opened ${anA(T.name)} ${T.name} on ${flName(f)}`); break; }
   }
   const r = G.town && G.town.race; if (r && r.bk < 0 && h > 12 && spare() > backCost() * 5) { const want = [offers().length && canGrow() ? 'builder' : '', 'transit', 'thrift', 'homes', 'night', 'green'], i = r.c.map((c, i) => [want.indexOf(c.p), i]).filter(q => q[0] >= 0).sort((a, b) => a[0] - b[0])[0]; if (i) back(i[1]); }
 }
-function expand() { // everything the city allows is built: the next permit or lot, and until then only small makeovers
-  if (!canGrow()) return false; const o = offers()[0]; if (!o) return false; if (o.cost > spare()) { saveFor(o.cost, o.name); return o.cost * .07; }
-  buyRoom(o.k); apLog(`Bought ${o.name} for ${fmt(o.cost)}`); return true;
+const big = () => { // what the savings jar is for: a landmark, or more room once the city's limit is reached
+  const full = towerTop() >= Math.min(34, G.top) || h2full(), L = full ? missing().filter(t => TYPES[t].cost > 5e5).map(t => ({ k: t, cost: TYPES[t].cost + 200000, what: `${anA(TYPES[t].name)} ${TYPES[t].name}`, s: .5 })) : [], o = canGrow() && h2full() && offers()[0]; if (o) L.push({ k: 'permit', cost: o.cost, what: o.name, s: .65 }); return L;
+};
+function expand() { // everything the city allows is built: the next permit or lot
+  const o = canGrow() && offers()[0]; if (!o || purse('permit') < o.cost) return false;
+  if (!buyRoom(o.k)) return false; paidJar('permit'); apLog(`Bought ${o.name} for ${fmt(o.cost)}`); return true;
 }
 const aim = () => { const r = nextTitle().req.find(q => q[0] === 'People'); return r ? r[2] : 0; };
 
@@ -137,5 +140,5 @@ const cleanCups = L => Array.isArray(L) ? L.filter(c => c && typeof c.k === 'str
   HOOK.daily = (d, wd) => { dayWas(d, wd); if (quiet) return; const L = G.ledger.days[0]; if (L) { G.made += L.inc; if (G.goal && G.goal.k === 'money') G.goal.c += L.inc; } if (d && d % 14 === 0 && G.stars >= 2) giveAwards(d); };
   HOOK.pull = () => pullWas() * (quiet ? 1 : 1 + .04 * Math.min(6, G.rank));
   HOOK.clean = (k, o) => k === 'goal' ? cleanGoal(o) : k === 'cups' ? cleanCups(o) : k === 'town' ? cleanTown(o) : k === 'sc' && HOOK.cleanSc ? HOOK.cleanSc(o) : null;
-  Object.assign(HOOK, { cup, wish, extras, expand, aim });
+  Object.assign(HOOK, { cup, wish, extras, expand, big, aim });
 }

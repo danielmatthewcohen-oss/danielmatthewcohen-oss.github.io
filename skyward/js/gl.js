@@ -288,7 +288,14 @@ const View = (() => {
     if (blob && pose !== 4) blobB.add(x, y + .012, z, 0, .34, 1, .24, .95);
   }
   const staffer = (o, i) => { o._st = o._st || []; return o._st[i] || (o._st[i] = { name: 'staff' + o.id + '.' + i, kind: o.type === 'arena' && i < 8 ? 'player' : 'worker', side: i % 2 }); };
-  function queueSpot(s, i) { const r = i % 2, c = Math.floor(i / 2); return { x: s.x - .35 - c * .62 - r * .26, z: r ? -.86 : -.34, ry: 1.15 + .3 * hash(i + s.id) }; }
+  const lines = new Map(); let linesFor = -1; // where people wait for an elevator: on whichever side has floor under it, and in front of the doors when neither has enough
+  function lineSpots(s, f) {
+    if (linesFor !== srev) { linesFor = srev; lines.clear(); } const key = s.id * 1000 + f; let L = lines.get(key); if (L) return L;
+    const floor = (x, d) => { let n = 0; while (n < 9 && x >= X0 && x < X1 && cell(f, x)) { n++; x += d; } return n; }, a = floor(s.x - 1, -1), b = floor(s.x + 3, 1);
+    const side = (n, d) => { const out = []; for (let c = 0; c < 13 && .9 + c * .62 <= n; c++) for (let r = 0; r < 2; r++) out.push({ x: (d < 0 ? s.x : s.x + 3) + d * (.35 + c * .62 + r * .26), z: r ? -.86 : -.34, ry: -d * (1.15 + .3 * hash(out.length + s.id)) }); return out; };
+    L = a >= Math.min(b, 8) ? side(a, -1).concat(side(b, 1)) : side(b, 1).concat(side(a, -1)); for (let i = 0; i < 10; i++) L.push({ x: s.x + .5 + (i % 5) * .5, z: i < 5 ? -.34 : -.86, ry: Math.PI + .5 * hash(i + s.id) - .25 });
+    lines.set(key, L); return L;
+  }
   const asleepHour = () => env.hour > 22.5 || env.hour < 6.6;
   const seatList = (o, m) => (isCat(o, 'condo') || isCat(o, 'hotel')) && asleepHour() && m.beds.length ? m.beds.concat(m.seats) : m.seats;
   const lifted = () => cam.z < Q.card ? 1.1 : 0; // far out, rooms are flat pictures at the front: the elevator has to be in front of those
@@ -301,7 +308,7 @@ const View = (() => {
       const leg = p.legs[p.li], o = G.objs[p.tid]; if (!leg || !o) return null;
       const n = p.climb || 4, t = clamp((n - p.timer + frac) / n, 0, 1), up = leg.to > leg.from, u = up ? t : 1 - t; return { x: o.x + .3 + u * 2.4, y: Math.min(leg.from, leg.to) * 3 + u * 2.9, z: -2.5 - .4 * k.lane, dir: up ? 1 : -1 };
     }
-    if (p.st === WAIT && s && s.q) { const q = s.q[p.f]; if (!q) return null; const i = q.u.indexOf(p), j = i >= 0 ? i : q.d.indexOf(p) < 0 ? -1 : q.u.length + q.d.indexOf(p); if (j < 0 || j >= 26) return null; const a = queueSpot(s, j); return { x: a.x, y: p.f * 3, z: a.z, dir: 1 }; }
+    if (p.st === WAIT && s && s.q) { const q = s.q[p.f]; if (!q) return null; const i = q.u.indexOf(p), j = i >= 0 ? i : q.d.indexOf(p) < 0 ? -1 : q.u.length + q.d.indexOf(p); const a = j < 26 && lineSpots(s, p.f)[j]; if (!a) return null; return { x: a.x, y: p.f * 3, z: a.z, dir: 1 }; }
     if (p.st === RIDE && s && s.cars) for (const c of s.cars) { const i = c.pass.indexOf(p); if (i >= 0) { const a = riderSpot(s, i); return { x: a.x, y: mix(c.prev, c.pos, frac) * 3, z: a.z, dir: 1 }; } }
     const o = p.st === IN && G.objs[p.at];
     if (o && TYPES[o.type]) { const mid = { x: o.x + o.w / 2, y: o.f * 3, z: -2, dir: 1 }; if (cam.z < Q.card) return mid; const m = roomM(o.type, o.w, cam.z >= Q.hi, true, hOf(o)), a = seatList(o, m)[p.seat]; return a ? { x: o.x + a.x, y: o.f * 3 + a.y, z: a.z, dir: 1, sit: a.pose !== 'stand' } : mid; }
@@ -410,9 +417,9 @@ const View = (() => {
         if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, lit(.8)), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl);
       }
       for (const k in s.q) {
-        const y = +k * 3; if (y > y1 || y + 3 < y0) continue; let i = 0;
+        const y = +k * 3; if (y > y1 || y + 3 < y0) continue; const spots = lineSpots(s, +k); let i = 0;
         for (const list of [s.q[k].u, s.q[k].d]) for (const p of list) {
-          if (i >= 26) break; const pos = queueSpot(s, i++), k2 = look(p), wt = G.tick - p.qT; person(k2, pos.x, y, pos.z, pos.ry, k2.seed < .45 ? 5 : 0, 0, .9, 1);
+          const pos = i < 26 && spots[i++]; if (!pos) break; const k2 = look(p), wt = G.tick - p.qT; person(k2, pos.x, y, pos.z, pos.ry, k2.seed < .45 ? 5 : 0, 0, .9, 1);
           if (wt > 60) { const a = .11 + .02 * Math.sin(time * 6 + i); dot.add(pos.x, y + 1.98 * k2.s, pos.z, 0, a, a, a, .5, rgba(wt > 120 ? 0xff3b30 : 0xffb020, 0)); }
         }
       }

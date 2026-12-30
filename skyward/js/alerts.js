@@ -55,7 +55,7 @@ function drawAlert() {
 $('alert').addEventListener('click', e => {
   const q = e.target.closest('[data-al]'); if (!q) return; Sound.play('tap'); const k = q.dataset.al, F = burning()[0], ev = G.ev;
   if (k === 'see' && F) selectObj(F.id, true); if (k === 'crew') callEngine();
-  if (k === 'yes' || k === 'no') { mull = null; lead = ''; byHand = 1; } if (k === 'yes' && answer(true)) Sound.play('coin'); if (k === 'no') answer(false); byHand = 0; if (k === 'gen') generator(); if (k === 'mend' && repairAll()) { Sound.play('build'); bulletinEnd = 0; } if (k === 'later') { letGo = 'hurt'; bulletinEnd = 0; }
+  if (k === 'yes' || k === 'no') { mull = null; castHand(1); try { if (answer(k === 'yes') && k === 'yes') Sound.play('coin'); } finally { castHand(0); } } if (k === 'gen') generator(); if (k === 'mend' && repairAll()) { Sound.play('build'); bulletinEnd = 0; } if (k === 'later') { letGo = 'hurt'; bulletinEnd = 0; }
   if (k === 'hurt') { const L = unpaid(), i = L.findIndex(u => u.id === selected); if (L.length) selectObj(L[(i + 1) % L.length].id, true); }
   if (k === 'ok') { if (evOn('blackout')) letGo = ev.k + ev.t0; }
   if (k !== 'see' && k !== 'hurt') save(); updateHud(); drawAlert();

@@ -202,6 +202,7 @@ function cleanCast(o) {
     scorer: () => { const c = G.cast && G.cast.L.find(c => c.k === 'kid' && c.h && c.end === 'g'), u = c && homeRoom(c); return u ? `${c.n} from ${flName(u.f)}` : ''; },
   });
 }
-return { cast, taleOf, TALES, card: castCard, list: castList, hour: castHour, spotFor };
+const hand = on => { byHand = on ? 1 : 0; if (on) lead = ''; }; // the next answer comes from the player, not from autopilot
+return { cast, taleOf, TALES, card: castCard, list: castList, hour: castHour, spotFor, hand };
 })();
-const castCard = castBox.card, castList = castBox.list; // what the pages use
+const castCard = castBox.card, castList = castBox.list, castHand = castBox.hand; // what the pages use

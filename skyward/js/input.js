@@ -44,7 +44,7 @@ const cv = $('cv'), pointers = new Map(); let gesture = null, lastTap = { t: 0, 
 function toCell(sx, sy) { const w = View.toWorld(sx, sy); return { cx: Math.floor(w.x), f: Math.floor(w.y / 3), wx: w.x }; }
 const mid = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 cv.addEventListener('pointerdown', e => {
-  Sound.start(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  Sound.start(); if (e.isPrimary) { pointers.clear(); gesture = null; } try { cv.setPointerCapture(e.pointerId); } catch (_) {} // the first finger down: one that never said it was lifted (the app went to the background) no longer counts
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); stopCam();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   const pan = () => { gesture = { type: 'pan', x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, trail: [[e.timeStamp, e.clientX, e.clientY]] }; };

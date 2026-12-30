@@ -67,7 +67,6 @@ H shows the whole tower, T sits back and lets the camera tour it, F finds a pers
 - **Research:** scientists in Research Labs invent upgrades, three steps for each of ten kinds of room, elevators included. You choose what comes next and set the budget on the Research page. New rooms come with every upgrade, older ones have to be fitted. The city has scientists for one lab at two stars and one more with each star. When everything is invented, the labs sell patents.
 - **Staff:** Housekeeping cleans hotel rooms, Security catches thieves and puts out fires, the Clinic looks after the sick, and Recycling keeps the trash down. A room left dirty for days gets pests.
 - **Basement:** fifteen levels in three layers: the Concourse (B1 to B4) for going out, food and parking, the Works (B5 to B9) for recycling, power, docks, farms and the subway, and the Deep (B10 to B15) for labs, capsule hotels, the cavern and the vault. A room in its own layer does a quarter better. The Underground Farm adds 20% to what ten cafés, restaurants and food halls earn, Loading Docks up to 25% to sales, a Geothermal Plant (B6 or lower) cuts running costs, and the Vault (B10 or lower) earns from every headquarters, executive suite, penthouse and hotel suite upstairs.
-- **Buried finds:** six old things lie in the rock around every tower, in different places each time. Digging one out makes it an exhibit, and each helps for as long as it is open: more visitors, better restaurants, happier families or hotel guests, busier pools and rinks, or faster labs.
 - **Light show:** from four stars, lamps on every floor turn the front of the tower into one picture from 8 to 11 PM. Nine pictures, eight colors and your own words, on the City page. Up to 20% more visitors come out for it. It celebrates stars, titles, cups, VIPs and Lantern Night by itself.
 - **Families:** homes fill with families, couples, flatmates and pets. Children go to the School (3★), grow up, and may buy a studio of their own. A year lasts 28 days, and a household that outgrows its home moves to a bigger one. The Family Home (3★) has room for five.
 - **The city:** the home team plays a season every 28 days, with home games in your Sports Arena (5★). Elections come every eight weeks, with debates in your Civic Forum (5★), and every mayor changes the rules a little. Teams, people and policies are made up.
@@ -116,7 +115,6 @@ No build step. Plain scripts in `js/`, loaded in this order and sharing one scop
 | `aims.js` | The goal card, the Goals, Trophies and City pages, and the scenario screens |
 | `rates.js` | The ratings card on the left and the Ratings page |
 | `vips.js` | The VIPs page and the verdict card |
-| `buried.js` | What lies in the rock: how the finds and the exhibits look, and digging them out |
 | `lights.js` | The light show: the pictures, what is on tonight, and its page |
 | `guide.js` | What everything is: the guide in the menu |
 | `alerts.js` | The card at the top for offers, damage and news, and the Alerts and Surprises settings |

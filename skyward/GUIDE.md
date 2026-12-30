@@ -35,7 +35,7 @@ This is the guide from the game, where it also has pictures and a search box: op
 - **Keep people happy**: After three bad days in a row, tenants move out. Tap a room to see what bothers them and what would help. The heart button colors every room.
 - **Bring in the city**: Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.
 - **Hire staff**: Cleaners, guards, a clinic and recycling keep a big tower running.
-- **Go underground**: Fifteen levels in three layers: places to go out near the street, machines below them, and labs, a vault and a cavern at the bottom. Rooms do best in their own layer. Old things are buried in the rock, so dig them out.
+- **Go underground**: Fifteen levels in three layers: places to go out near the street, machines below them, and labs, a vault and a cavern at the bottom. Rooms do best in their own layer.
 - **Invent upgrades**: Scientists in a Research Lab work out better versions of everything: quieter offices, bigger elevator cars, shows that stay fresh. You choose what comes next on the Research page, and fit it to the rooms you have.
 - **Aim for something**: Stars unlock new rooms. The fourth and fifth hang on one night with a VIP. After five stars come titles. Permits for more floors, up to 250, and the lots next door are for sale from three stars.
 - **Join the city**: A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.
@@ -152,14 +152,6 @@ Rooms that only fit below the street, down to floor B15. There are three layers,
 - **Capsule Hotel** (2 stars): Basement only. 6 guests a night in snug pods. Nobody comes for the view, but keep loud places away. *$34k · 6 tiles wide · $3,400, $2,600 or $1,800 a night · upkeep $200 a day.*
 - **Vault** (4 stars): Floor B10 or deeper, one per tower. Every Monday each headquarters, executive suite, penthouse and hotel suite upstairs pays $900 to keep its valuables here. *$450k · 14 tiles wide · upkeep $500 a day.*
 - **Crystal Cavern** (4 stars): Floor B9 or deeper. A real cave full of crystals, open to everyone. Nothing else you can build does as much for your fame. *$1.50M · 20 tiles wide, three floors tall · $65, $50 or $35 a visit · 91 guests at a time · upkeep $2,500 a day.*
-- **Exhibit** (2 stars): Six old things lie buried around your tower, and you can see them in the rock. Dig one out and show it: people come to look, and each one changes the tower for good. *$250k · 14 tiles wide, two floors tall · $46, $35 or $25 a visit · 49 guests at a time · upkeep $700 a day.*
-- **Buried things**: Six old things lie in the rock around every tower, some under the land next door. Tap one to dig it out and put it on show. It costs a few hundred thousand, and helps for as long as it is open.
-- **The Lost Tram**: 10% more visitors.
-- **The Forgotten Cellar**: Restaurants and jazz cellars earn 10% more.
-- **The Giant**: Families are happier.
-- **The Sunken Boat**: Pools and ice rinks are 15% busier.
-- **The Hot Spring**: Hotel guests are happier.
-- **The Fallen Star**: Labs work 15% faster.
 
 <a id="g-travel"></a>
 

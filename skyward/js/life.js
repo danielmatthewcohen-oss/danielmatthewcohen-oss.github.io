@@ -20,7 +20,6 @@ const VENUE = {
   jazz:        { on: [18, 25], stay: [280, 520], fame: 6, max: 34 },
   rink:        { on: [10, 22], stay: [240, 420], fame: 9, max: 56 },
   cavern:      { on: [9, 20], stay: [260, 460], fame: 18, max: 48 },
-  relic:       { on: [10, 20], stay: [240, 430], fame: 7, max: 34 },
   arena:       { on: [10, 22], stay: [700, 900], fame: 14 },
   forum:       { on: [10, 21], stay: [500, 760], fame: 8 },
 };
@@ -60,8 +59,6 @@ const freshLife = () => ({ fame: 0, fl: 0, vis: 0, visN: 0, trash: 0, grace: 0, 
   quake: null, quakes: 0, damp: 0,
   // what the scientists in the labs have worked out
   lab: freshLab(),
-  // what lies buried around the tower: [kind, floor, column, the exhibit once it is dug out]
-  relics: null,
   // the lamps on the front: which picture, its two colors, the words, since when
   beam: null,
   // what autopilot is saving up for
@@ -79,9 +76,8 @@ function cleanLife(o) { // from a save
   if (L && typeof L === 'object' && L.n && VIP_JOBS.includes(L.j) && Array.isArray(L.m) && L.m.length === 5) b.vipLast = { n: S(L.n, 60), j: L.j, d: N(L.d), for: VIP_PASS[L.for] ? +L.for : 0, m: L.m.map(v => clamp(N(v), 0, 20)), s: clamp(N(L.s), 0, 100), ok: L.ok ? 1 : 0 };
   { const Q = o.quake; if (Q && typeof Q === 'object' && N(Q.n) > 0) b.quake = { m: clamp(+Q.m || 5, 1, 9), d: N(Q.d), n: N(Q.n), lost: N(Q.lost) }; b.quakes = Math.max(0, N(o.quakes)); b.damp = o.damp ? 1 : 0; }
   if (o.pad && Number.isFinite(+o.pad.x)) b.pad = { x: clamp(N(o.pad.x), b.lotL, b.lotR - 12) }; if (b.rave && !b.raves) b.raves = 1;
-  { const J = o.jar; if (J && typeof J === 'object' && J.what && N(J.cost) > 0) b.jar = { k: S(J.k, 14), what: S(J.what, 80), cost: N(J.cost), n: clamp(N(J.n), 0, N(J.cost)), full: N(J.full) }; }
+  { const J = o.jar; if (J && typeof J === 'object' && J.what && !/^digging out/.test(J.what) && N(J.cost) > 0) b.jar = { k: S(J.k, 14), what: S(J.what, 80), cost: N(J.cost), n: clamp(N(J.n), 0, N(J.cost)), full: N(J.full) }; }
   { const L = o.beam; if (L && typeof L === 'object') { b.beam = newBeam(Object.hasOwn(BEAMS, S(L.k, 12)) ? L.k : undefined); for (const k of ['a', 'b']) if (Object.hasOwn(BEAM_COLS, S(L[k], 12))) b.beam[k] = L[k]; b.beam.w = S(L.w, 14); b.beam.d = Math.max(0, N(L.d)); for (const k of ['own', 'off', 're']) b.beam[k] = L[k] ? 1 : 0; } }
-  if (Array.isArray(o.relics)) { const seen = new Set(); b.relics = o.relics.filter(r => r && Object.hasOwn(RELICS, String(r.k)) && !seen.has(r.k) && seen.add(r.k)).map(r => ({ k: r.k, f: clamp(N(r.f), MINF, -3), x: clamp(N(r.x), X0, X1 - 14), id: Math.max(0, N(r.id)) })); }
   b.lab = cleanLab(o.lab); for (const k of ['goal', 'cups', 'town', 'sc', 'cast']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
 }
 const reach = () => Math.round(G.pop + G.vis); // everyone who lives, works or stays here, plus a normal day's visitors
@@ -112,7 +108,7 @@ function checkFame() {
   else if (l < G.fl && G.fame < FAME_WORD[G.fl][0] - 3) { const was = FAME_PERK[G.fl]; G.fl--; toast(`Your fame slipped to ${Math.round(G.fame)}`, 'warn', { k: 'spark', more: `Lost for now: ${was.charAt(0).toLowerCase() + was.slice(1)}`, page: 'fame' }); }
 }
 function crowd() { // how many people are up for a visit; 1 is an ordinary mid-size tower
-  const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (1 + .33 * Math.max(0, ...objsOf('metro').map(m => shut(m) ? 0 : suits(m)))) * (relicOn('tram') ? 1.1 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * beamPull() * HOOK.pull();
+  const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (1 + .33 * Math.max(0, ...objsOf('metro').map(m => shut(m) ? 0 : suits(m)))) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * beamPull() * HOOK.pull();
 }
 HOOK.tonight = () => 0; // how many a game, a talk or an open day brings in this hour
 function guests(u, h, we) { // people turning up in this hour, before crowds and prices
@@ -132,7 +128,6 @@ function guests(u, h, we) { // people turning up in this hour, before crowds and
     case 'jazz': return h >= 18 && h <= 23 ? 9 : 0;
     case 'rink': return h >= 10 && h <= 20 ? (h >= 15 ? 13 : 8) : 0;
     case 'cavern': return h >= 9 && h <= 18 ? 15 : 0;
-    case 'relic': return h >= 10 && h <= 18 ? 9 : 0;
     case 'arena': case 'forum': return HOOK.tonight(u, h);
   }
   return 0;
@@ -159,42 +154,6 @@ function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.ty
 const saved = up => Math.min(up / 2, 8000 * objsOf('power').reduce((a, u) => a + (shut(u) ? 0 : roomy(u) * perk(u, 'cap') * suits(u)), 0));
 const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up)) * HOOK.tax()); };
 
-// ---------- buried things ----------
-// Six old things lie in the rock around the tower. Each can be dug out and shown, and changes the tower for good. Two are on land that has to be bought first.
-const RELICS = {
-  tram:   { name: 'The Lost Tram', was: 'An old tram', it: 'the old tram', gives: '10% more visitors' },
-  wine:   { name: 'The Forgotten Cellar', was: 'A walled-up wine cellar', it: 'the wine cellar', gives: 'Restaurants and jazz cellars earn 10% more' },
-  bones:  { name: 'The Giant', was: 'A giant skeleton', it: 'the giant skeleton', gives: 'Families are happier' },
-  boat:   { name: 'The Sunken Boat', was: 'A sunken boat', it: 'the sunken boat', gives: 'Pools and ice rinks are 15% busier' },
-  spring: { name: 'The Hot Spring', was: 'A hot spring', it: 'the hot spring', gives: 'Hotel guests are happier' },
-  star:   { name: 'The Fallen Star', was: 'A meteorite', it: 'the meteorite', gives: 'Labs work 15% faster' },
-};
-const RW = 14, relics = () => quiet ? [] : G.relics || (G.relics = layRelics());
-function layRelics() { // the same tower always has them in the same places. In a tower from before, wherever nothing was built yet
-  const s = (G.seed || 1) * 31, two = (a, b, n) => hash(s + n) < .5 ? [a, b] : [b, a], [m1, m2] = two('bones', 'boat', 1), [d1, d2] = two('spring', 'star', 2), [w, e] = two('tram', 'wine', 3), out = [];
-  const free = (f, x) => { for (let r = 0; r < 2; r++) for (let i = 0; i < RW; i++) if (!roomFits(cell(f + r, x + i), f + r, x + i)) return false; return !out.some(o => Math.abs(o.x - x) < RW + 2 && Math.abs(o.f - f) < 3); };
-  [[m1, 0, [-8, -9, -10, -11]], [w, 1, [-4, -5, -6, -7]], [e, 2, [-5, -4, -6, -7]], [d1, 0, [-13, -14, -12, -15]], [d2, 3, [-10, -12, -13, -14]], [m2, 4, [-7, -8, -9, -10]]].forEach(([k, b, F], n) => {
-    for (const j of [b, 0, 1, 2, 3, 4]) { const B = BLOCKS[j], X = []; for (let x = B.L + 1; x + RW <= B.R; x++) if (j || x + RW <= 61 || x >= 67) X.push(x); const at = Math.floor(hash(s + n * 17 + 5) * X.length); for (const f of j === b ? F : [...F, -11, -12, -13, -14, -15]) for (let i = 0; i < X.length; i++) { const x = X[(at + i * 5) % X.length]; if (free(f, x)) { out.push({ k, f, x, id: 0 }); return; } } } });
-  return out;
-}
-const shown = r => { const u = r.id && G.objs[r.id]; return u && u.type === 'relic' ? u : null; }; // the exhibit it stands in, once it is dug out
-const buriedAt = (f, x, w, h) => f >= -2 || quiet ? null : relics().find(r => !shown(r) && f <= r.f + 1 && f + h > r.f && x < r.x + RW && x + w > r.x) || null; // what is in the way of a room here
-const relicOf = u => u.type === 'relic' && relics().find(r => r.id === u.id) || null, relicOn = k => { if (quiet || !G.relics) return false; const r = G.relics.find(q => q.k === k), u = r && shown(r); return !!u && !shut(u); };
-const relicMood = u => isCat(u, 'hotel') ? relicOn('spring') ? 4 : 0 : u.fam && relicOn('bones') ? 5 : 0, cellar = u => (u.type === 'restaurant' || u.type === 'jazz') && relicOn('wine') ? 1.1 : 1;
-function digPlan(r) { // what it takes to get to one: rows of floor from the street down, as wide as the way to the nearest elevator
-  if (r.x < G.lotL || r.x + RW > G.lotR) return { ok: false, why: 'It lies under the lot next door. Buy that first' }; if (G.stars < TYPES.relic.star) return { ok: false, why: `Needs ${TYPES.relic.star} stars` };
-  for (let i = 0; i < RW; i++) if (!cell(0, r.x + i)) return { ok: false, why: 'It needs a ground floor above it. Widen the lobby to here' };
-  const S = shafts().filter(s => s.bot <= 0 && s.top >= 0).sort((a, b) => Math.abs(a.x - r.x - 6) - Math.abs(b.x - r.x - 6))[0], a = S ? Math.min(r.x, S.x) : r.x, b = S ? Math.max(r.x + RW - 1, S.x + 2) : r.x + RW - 1, rows = []; let n = 0, up = new Set();
-  for (let g = -1; g >= r.f; g--) { const now = new Set(), X = []; for (let x = a; x <= b; x++) { const c = cell(g, x); if (c) now.add(x); else if (g === -1 ? cell(0, x) : up.has(x)) { now.add(x); X.push(x); } } n += X.length; rows.push([g, X]); up = now; }
-  const cost = TYPES.relic.cost + n * SLAB_COST; return { ok: G.money >= cost, why: G.money >= cost ? '' : 'Not enough money', cost, rows };
-}
-function digOut(r) { // dig down to it, and open it to the public
-  const P = !shown(r) && digPlan(r); if (!P || !P.ok) { if (P) toast(P.why, 'bad'); return null; } for (const [g, X] of P.rows) if (X.length) { spend(X.length * SLAB_COST); for (const x of X) setCell(g, x, -1); dig(g, X); } invalidate();
-  const u = placeUnit('relic', r.f, r.x); if (u) HOOK.event({ k: 'relic', r, id: u.id }); return u;
-}
-function nextRelic() { // for autopilot: one at three stars, another at four, the rest after that. The cheapest first
-  const L = relics(), open = L.filter(shown).length; if (open >= (G.stars >= 5 ? 6 : G.stars - 2)) return null; return L.filter(r => !shown(r)).map(r => ({ r, p: digPlan(r) })).filter(q => q.p.cost).sort((a, b) => a.p.cost - b.p.cost).map(q => ({ r: q.r, k: q.r.k, f: q.r.f, cost: q.p.cost }))[0] || null;
-}
 const FINE = { hq: 1, exec: 1, penthouse: 1, suite: 1 }, valuables = () => Math.min(100, allObjs().filter(o => FINE[o.type] && o.occ).length), VAULT_FEE = 900; // who has something to lock away
 
 // ---------- visitors ----------
@@ -212,7 +171,7 @@ function visitors(h, wd) {
   const pk = objsOf('parking').filter(u => !shut(u) && accessible(u)), c = crowd(), we = wd >= 5, w = we ? 1.35 : 1;
   if (h >= 10 && h <= 19) for (const u of objsOf('shop')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.4 * c) * (we ? 1.5 : 1) * enough('shop') * suits(u)), [120, 240], pk);
   if (h >= 8 && h <= 20) for (const u of objsOf('cafe')) if (!shut(u)) sendVisitors(u, vary(Math.min(9, 3.8 * c) * enough('cafe') * suits(u)), [120, 240], pk);
-  for (const u of venues()) { if (shut(u)) continue; const n = guests(u, h, we); if (n) sendVisitors(u, vary(n * roomy(u) * perk(u, 'draw') * c * w * fresh(u) * suits(u) * ((u.type === 'spa' || u.type === 'rink') && relicOn('boat') ? 1.15 : 1) / count(u.type) ** .5), VENUE[u.type].stay, pk); }
+  for (const u of venues()) { if (shut(u)) continue; const n = guests(u, h, we); if (n) sendVisitors(u, vary(n * roomy(u) * perk(u, 'draw') * c * w * fresh(u) * suits(u) / count(u.type) ** .5), VENUE[u.type].stay, pk); }
 }
 function somewhere(h, near) { // an open place, the closer of two picked at random
   const L = [...venues(), ...objsOf('cafe'), ...objsOf('shop')].filter(o => o !== near && !shut(o) && openAt(o.type, h) && o.type !== 'ballroom'); if (!L.length) return null;
@@ -502,7 +461,7 @@ const LINES = { // on: the kinds of room, or a whole category. does: one step, i
   screen: { name: 'Cinemas and theaters', icon: 'mask', on: ['cinema', 'theatre'], does: '6% more guests, and shows stay fresh longer', draw: .06, w: 1.1, steps: ['Sound from everywhere', 'Reclining seats', 'Laser light'] },
   night:  { name: 'Nightlife', icon: 'music', on: ['club', 'jazz', 'ballroom'], does: 'A quarter less noise, and 6% more from every guest', pay: .06, w: 1, steps: ['Floating floors', 'Double doors', 'Silent walls'] },
   play:   { name: 'Games and sports', icon: 'ball', on: ['arcade', 'bowling', 'rink', 'arena'], does: '10% more guests, and room for them', draw: .1, seats: .1, w: 1.1, steps: ['Quicker turnstiles', 'Team play', 'Instant replays'] },
-  wonder: { name: 'Sights', icon: 'spark', on: ['aquarium', 'garden', 'spa', 'observatory', 'cavern', 'relic', 'forum'], does: '10% more guests, and 8% more fame', draw: .1, fame: .08, w: 1.2, steps: ['Audio guides', 'Evening lights', 'Tours behind the scenes'] },
+  wonder: { name: 'Sights', icon: 'spark', on: ['aquarium', 'garden', 'spa', 'observatory', 'cavern', 'forum'], does: '10% more guests, and 8% more fame', draw: .1, fame: .08, w: 1.2, steps: ['Audio guides', 'Evening lights', 'Tours behind the scenes'] },
   lift:   { name: 'Elevators', icon: 'lift', does: 'Every car takes 12% more people', w: 2.2, steps: ['Wider doors', 'Slim motors', 'Cars that share the calls'] },
   green:  { name: 'Machinery', icon: 'recycle', on: ['recycle', 'power', 'farm', 'dock'], does: 'Recycling, power, farms and docks do 15% more', cap: .15, w: .8, steps: ['Smart sorting', 'Heat pumps', 'Robot carts'] },
 };
@@ -518,7 +477,7 @@ const lineLv = k => G.lab.lv[k] || 0, lvFor = t => LINE_OF[t] ? lineLv(LINE_OF[t
 const perk = (u, what) => { const L = u.up && LINES[LINE_OF[u.type]]; return L && L[what] ? 1 + L[what] * u.up : 1; }, liftMood = u => { const L = u.up && LINES[LINE_OF[u.type]]; return L && L.mood ? L.mood * u.up : 0; };
 const labsOn = () => objsOf('lab').filter(u => u.occ && !shut(u) && accessible(u));
 const labMax = () => G.stars < 2 ? 0 : G.stars - 1 + (G.rank >= 2 ? 1 : 0) + (G.rank >= 4 ? 1 : 0), labsBusy = () => Math.min(labMax(), labsOn().length); // there are only so many scientists: labs past that only pay rent
-const labRate = (f = G.lab.fund) => labsOn().map(u => (.5 + rating(u) / 200) * suits(u)).sort((a, b) => b - a).slice(0, labMax()).reduce((a, b) => a + b, 0) * 10 * FUND_X[f] * (relicOn('star') ? 1.15 : 1); // points a day
+const labRate = (f = G.lab.fund) => labsOn().map(u => (.5 + rating(u) / 200) * suits(u)).sort((a, b) => b - a).slice(0, labMax()).reduce((a, b) => a + b, 0) * 10 * FUND_X[f]; // points a day
 const canStudy = k => k === 'patent' ? true : Object.hasOwn(LINES, k) && lineLv(k) < 3 && G.stars >= STEP_STAR[lineLv(k)], needOf = k => k === 'patent' ? PATENT : NEED[Math.min(2, lineLv(k))], patentPay = () => 45000 * G.stars;
 const inLine = k => k === 'lift' ? shafts() : allObjs().filter(o => LINE_OF[o.type] === k), stepCost = u => SHAFTS[u.type] ? Math.round(SHAFTS[u.type].car * .15 * u.cars.length / 100) * 100 : Math.max(500, Math.round(TYPES[u.type].cost * .05 / 100) * 100);
 const fitCost = u => Math.max(0, lvFor(u.type) - upOf(u)) * stepCost(u), toFit = k => inLine(k).filter(u => fitCost(u) > 0 && !(TYPES[u.type] && shut(u)));

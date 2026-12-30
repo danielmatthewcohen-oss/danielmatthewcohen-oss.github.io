@@ -113,7 +113,6 @@ function tapLook(sx, sy, t) {
     if (cam.z < 30) flyTo(w.x, w.y, clamp(cam.z * 2.6, 22, 58), 480); else { const v = homeView(); flyTo(v.x, v.y, v.z); } return; }
   if (padAt(sx, sy)) { Sound.play('tap'); return showReports('vip'); } const p = personAt(sx, sy); if (p) { Sound.play('tap'); return selectPerson(p); }
   const c = toCell(sx, sy), top = frontId(c.f, c.cx), back = cell(c.f, c.cx), id = top !== back && isRoom(back) && selected === top ? back : top; if (c.f >= 0 && c.f < 3 && lotsForSale().some(q => Math.abs(c.wx - q.x) < 6)) { Sound.play('tap'); return showReports('goals'); }
-  { const r = findAt(c.f, c.cx); if (r) return askFind(r); }
   if (id > 0) { Sound.play('tap'); selectObj(id, cam.z < 9); } else closePanel(); // from far away a tap also takes you there
 }
 
@@ -158,8 +157,7 @@ function drawSpots() {
 }
 function updateGhost(s, c) {
   let list, text, ok = false; const T = TYPES[tool], n1 = (r, more = '') => (ok = r.ok, r.ok ? fmt(r.cost) + more : r.why);
-  if (tool === 'relic') { const r = nearFind(c.wx, c.f), p = r && digPlan(r); if (!r) { text = 'Everything has been dug out'; list = []; return; } ok = p.ok; text = p.ok ? `${RELICS[r.k].was} · ${fmt(p.cost)}` : p.why; list = [{ x: r.x, f: r.f, w: RW, h: 2, ok }]; }
-  else if (T && tool !== 'lobby') { const p = planAt(s, c); ok = p.ok; list = p.list; text = p.ok ? (p.n > 1 ? `${p.n} rooms · ` : '') + fmt(p.cost) : p.why; list = list.map(g => ({ ...g, w: T.w, h: tallOf(tool) })); }
+  if (T && tool !== 'lobby') { const p = planAt(s, c); ok = p.ok; list = p.list; text = p.ok ? (p.n > 1 ? `${p.n} rooms · ` : '') + fmt(p.cost) : p.why; list = list.map(g => ({ ...g, w: T.w, h: tallOf(tool) })); }
   else if (tool === 'floor' || tool === 'lobby') { const r = checkRange(tool, s.f, s.cx, c.cx); text = n1(r); list = [{ x: Math.max(G.lotL, Math.min(s.cx, c.cx)), f: s.f, w: Math.abs(c.cx - s.cx) + 1, ok: r.ok }]; }
   else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), r = checkShaft(tool, x, s.f, c.f), h = Math.abs(c.f - s.f) + 1; text = n1(r, ` · ${h} floors`); list = [{ x, f: Math.min(s.f, c.f), w: 3, h, ok: r.ok }]; }
   else if (tool === 'stairs' || tool === 'escal') { const x = slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), r = checkStairs(c.f, x, tool); text = n1(r); list = [{ x, f: c.f, w: 3, h: 2, ok: r.ok }]; }
@@ -182,8 +180,7 @@ function commitBuild(s, c) {
       const id = frontId(s.f, s.cx), one = s.f === c.f && s.cx === c.cx; if (G.pad && s.f === c.f && s.f > padFloor() && s.f <= padFloor() + 2 && s.cx >= G.pad.x && s.cx < G.pad.x + PAD.w) return ask('Remove the helipad?', 'VIPs will arrive by taxi, and the charter flights stop.', 'Remove it', () => { removePad(); save(); updateHud(); }); if (id > 0 && one) return askRemove(G.objs[id]); demolishSlabs(s.f, s.cx, c.cx); return;
     }
     recorded(() => {
-      if (tool === 'relic') { const r = nearFind(c.wx, c.f); if (r) digOut(r); }
-      else if (T && tool !== 'lobby') { const p = planAt(s, c); if (p.ok) placeFill(tool, p); else toast(p.why, 'bad'); }
+      if (T && tool !== 'lobby') { const p = planAt(s, c); if (p.ok) placeFill(tool, p); else toast(p.why, 'bad'); }
       else if (tool === 'floor' || tool === 'lobby') placeRange(tool, s.f, s.cx, c.cx);
       else if (SHAFTS[tool]) { const x = slideTo(shaftX(s), v => checkShaft(tool, v, s.f, c.f)), ok = checkShaft(tool, x, s.f, c.f).ok; placeShaft(tool, x, s.f, c.f); if (ok) for (let f = Math.min(s.f, c.f); f <= Math.max(s.f, c.f); f++) joinUp(f, x, 3); }
       else if (tool === 'helipad') { if (placePad(padX(c))) { View.chopper(0); buildTray(); } } else if (tool === 'stairs' || tool === 'escal') placeStairs(c.f, slideTo(shaftX(c), v => checkStairs(c.f, v, tool)), tool);
@@ -224,7 +221,6 @@ function drawOverlay(dt) {
     if (f0 < -1 && cam.z >= 3.5) LAYER.forEach(([name, a, b], i) => { const p = v.project(0, (a + 1) * 3).y, q = v.project(0, b * 3).y, X = x < 70 ? x + 46 : x - 34, on = SUITS[tool] === i; oc.strokeStyle = on ? '#ffd27a' : 'rgba(255,255,255,.35)'; oc.lineWidth = on ? 4 : 2; oc.beginPath(); oc.moveTo(X, p + 4); oc.lineTo(X, q - 4); oc.stroke(); oc.save(); oc.translate(X - 11, (p + q) / 2); oc.rotate(-Math.PI / 2); oc.font = `700 ${on ? 13 : 12}px ${FONT}`; oc.lineWidth = 3; oc.strokeStyle = 'rgba(10,14,22,.65)'; if (q - p > 56) { oc.strokeText(name, 0, 0); oc.fillStyle = on ? '#ffd27a' : 'rgba(255,255,255,.75)'; oc.fillText(name, 0, 0); } oc.restore(); }); // the three layers below the street
   }
   if (BUILDING() && tool !== 'look') drawSpots();
-  drawFinds();
   if (!rateView && prefs.names && cam.z >= 20) for (const o of allObjs()) {
     if (!TYPES[o.type] || o.type === 'lobby' || !seen(o)) continue; const c = catOf(o.type), biz = o.biz && (c !== 'office' || (o.occ && cam.z >= 32)), empty = (c === 'office' || c === 'condo') && !o.occ && cam.z >= 26; if (!biz && !empty) continue;
     const p = v.project(o.x + o.w / 2, o.f * 3 + 2.52, -.05); if (biz) pill(p.x, p.y, o.biz, { size: clamp(cam.z * .3, 10, 15), bg: c === 'office' ? 'rgba(14,19,29,.6)' : 'rgba(74,38,10,.86)', fg: c === 'office' ? '#e6edf8' : '#ffe2a8' }); else pill(p.x, p.y, c === 'office' ? 'For lease' : 'For sale', { size: clamp(cam.z * .28, 10, 14), bg: 'rgba(255,255,255,.88)', fg: '#1c2432' });

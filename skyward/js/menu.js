@@ -28,7 +28,7 @@ const HOW = [
   ['heat', 'Keep people happy', 'After three bad days in a row, tenants move out. Tap a room to see what bothers them and what would help. The heart button colors every room.'],
   ['ticket', 'Bring in the city', 'Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.'],
   ['shield', 'Hire staff', 'Cleaners, guards, a clinic and recycling keep a big tower running.'],
-  ['dig', 'Go underground', 'Fifteen levels in three layers: places to go out near the street, machines below them, and labs, a vault and a cavern at the bottom. Rooms do best in their own layer. Old things are buried in the rock, so dig them out.'],
+  ['dig', 'Go underground', 'Fifteen levels in three layers: places to go out near the street, machines below them, and labs, a vault and a cavern at the bottom. Rooms do best in their own layer.'],
   ['flask', 'Invent upgrades', 'Scientists in a Research Lab work out better versions of everything: quieter offices, bigger elevator cars, shows that stay fresh. You choose what comes next on the Research page, and fit it to the rooms you have.'],
   ['star', 'Aim for something', 'Stars unlock new rooms. The fourth and fifth hang on one night with a VIP. After five stars come titles. Permits for more floors, up to 250, and the lots next door are for sale from three stars.'],
   ['vote', 'Join the city', 'A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.'],
@@ -75,7 +75,7 @@ const fileBase = () => (G.name || 'skyward').toLowerCase().replace(/[^a-z0-9]+/g
 function exportTower() { shareFile(new Blob([JSON.stringify(snapshot())], { type: 'application/json' }), `${fileBase()}-day-${Math.floor(G.tick / TPD) + 1}.json`, 'Skyward tower'); }
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, num0 = v => Number.isFinite(+v) ? +v : 0;
 function cleanSave(d) { // a file can hold anything, so check it before letting it in
-  if (!d || d.v !== 1 || !Array.isArray(d.objs) || !Array.isArray(d.slabs) || d.objs.length > 24000 || !Number.isFinite(d.money) || !isInt(d.tick, 0, 1e9) || !isInt(d.stars, 1, 5)) return null;
+  if (!d || d.v !== 1 || !Array.isArray(d.objs) || !Array.isArray(d.slabs) || d.objs.length > 24000 || !Number.isFinite(d.money) || !isInt(d.tick, 0, 1e9) || !isInt(d.stars, 1, 5)) return null; noExhibits(d);
   const used = new Set(); let max = 0;
   for (const o of d.objs) {
     if (o && o.type === 'data') { o.type = 'lab'; o.occ = false; }

@@ -72,7 +72,6 @@ const TYPES = {
   recycle: { name: 'Recycling Center', icon: '♻️', maxF: -1, w: 14, h: 2, cost: 200000, star: 3, upkeep: 600, col: '#93a4b8', desc: 'Basement only. Each one handles 2,600 people a day. Trash that piles up bothers everyone.' },
   metro:   { name: 'Subway Station', icon: '🚇', maxF: -2, w: 20, h: 2, cost: 900000, star: 4, upkeep: 2000, col: '#93a4b8', desc: 'Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city.' },
   vault:   { late: 1, name: 'Vault', icon: '🔐', w: 14, cost: 450000, star: 4, upkeep: 500, maxF: -10, col: '#93a4b8', desc: 'Floor B10 or deeper, one per tower. Every Monday each headquarters, executive suite, penthouse and hotel suite upstairs pays $900 to keep its valuables here.' },
-  relic:   { late: 1, name: 'Exhibit', icon: '🦴', w: 14, h: 2, cost: 250000, star: 2, price: 35, upkeep: 700, maxF: -3, col: '#f0c419', desc: 'Six old things lie buried around your tower, and you can see them in the rock. Dig one out and show it: people come to look, and each one changes the tower for good.' },
   garden:  { name: 'Sky Garden', icon: '🌳', w: 20, h: 2, cost: 2000000, star: 4, price: 30, upkeep: 5000, col: '#4f9e58', desc: 'Floor 50 or higher. A landmark for 5★. Paid per visitor.' },
 };
 const SHAFTS = {
@@ -105,7 +104,7 @@ const defTier = t => (G.defTier && G.defTier[t]) || 0;
 const held = t => !!(G.hold && G.hold[t]); // the player has set this price: autopilot leaves it alone
 function holdPrice(t, on = true) { if (!priced(t)) return false; if (on) G.hold[t] = 1; else delete G.hold[t]; return true; }
 const LEAVE = [50, 42, 30], leaveLine = u => quiet || !isCat(u, 'office') ? 35 : LEAVE[u.tier || 0] - (TYPES[u.type].picky || 0); // three days below this and they move out: high rent has to be earned. People who own their home put up with more
-function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u) - (TYPES[u.type].picky || 0) - (G.trash || 0) - (u.pests ? 30 : 0) + spaLift(u) + liftMood(u) + (u.fam ? HOOK.famLift(u) : 0) + relicMood(u), 0, 100); }
+function rating(u) { return clamp(u.ev + RATE_ADJ[u.tier || 0] - noisePenalty(u) - (TYPES[u.type].picky || 0) - (G.trash || 0) - (u.pests ? 30 : 0) + spaLift(u) + liftMood(u) + (u.fam ? HOOK.famLift(u) : 0), 0, 100); }
 // [label, have, need, tool that helps, 'vip' when only a VIP can give it]
 const STAR_REQS = {
   2: [['People', () => reach(), 300, 'office']],
@@ -408,7 +407,7 @@ function arrive(p) {
     const T = TYPES[u.type];
     if (isCrew(p) || p.kind === 'thief') { crewArrive(p, u); return; }
     if (noRoom(p, u)) { turnAway(p, u); return; } if (!quiet && isFun(u.type)) noteGuest(p, u);
-    if (T.price && p.home !== u.id) { earn(isFun(u.type) ? Math.round(priceOf(u) * stocked() * fedWell(u) * cellar(u) * perk(u, 'pay') * (fameHas(3) ? 1.1 : 1)) : priceOf(u), u, Math.random() < 0.3); if (isFun(u.type)) u.seen = (u.seen || 0) + 1; }
+    if (T.price && p.home !== u.id) { earn(isFun(u.type) ? Math.round(priceOf(u) * stocked() * fedWell(u) * perk(u, 'pay') * (fameHas(3) ? 1.1 : 1)) : priceOf(u), u, Math.random() < 0.3); if (isFun(u.type)) u.seen = (u.seen || 0) + 1; }
     if (isCat(u, 'hotel') && p.home === u.id && !u.paid) { u.paid = true; earn(Math.round(priceOf(u) * perk(u, 'pay') * (fameHas(2) ? 1.1 : 1)), u, true); }
     if (p.vip) vipSeen(p, u);
     else if (p.kind === 'visitor') { if (!p.evU) G.visN++; p.evU = u.id; const V = VENUE[u.type], s = V ? V.stay : p.stay, t = G.tick + (p.gala ? randInt(...p.stay) : randInt(s[0], s[1])); sched(t, p, nextStop(p, u, t)); }
@@ -759,7 +758,6 @@ function checkUnit(type, f, x) {
   if (type === 'metro' && count('metro')) return { ok: false, why: 'One Subway Station is enough' };
   if (type === 'vault' && count('vault')) return { ok: false, why: 'One Vault is enough' };
   if (type === 'lab' && count('lab') >= labMax()) return { ok: false, why: `There is work for ${labMax() === 1 ? 'one lab' : labMax() + ' labs'} now. ${G.stars < 5 ? 'The next star' : G.rank < 4 ? 'A new title' : 'No more'} ${G.stars < 5 || G.rank < 4 ? 'brings another' : 'are needed'}` };
-  { const r = f < 0 && buriedAt(f, x, w, T.h || 1); if (type === 'relic' ? !r || r.f !== f || r.x !== x : r) return { ok: false, why: r ? `${RELICS[r.k].was} is buried here. Only an Exhibit fits` : 'An Exhibit goes where something is buried in the rock' }; }
   if (['office', 'condo', 'hotel'].includes(catOf(type)) && f < 1 && !T.maxF) return { ok: false, why: 'Build this on floor 1 or higher' };
   if (T.minF && f < T.minF) return { ok: false, why: `${T.name} needs floor ${T.minF}+` };
   if (type === 'garden' && f < 50) return { ok: false, why: 'Sky Garden needs floor 50+' };
@@ -779,7 +777,7 @@ function checkUnit(type, f, x) {
 function placeUnit(type, f, x) {
   const r = checkUnit(type, f, x); if (!r.ok) { toast(r.why, 'bad'); return null; }
   const h = tallOf(type); spend(r.cost); if (f < 0) for (let g = f + h - 1; g >= f; g--) dig(g, [...Array(TYPES[type].w).keys()].map(i => x + i).filter(q => !cell(g, q)));
-  const u = addObj({ type, f, x, w: TYPES[type].w, tier: defTier(type), ...(h > 1 ? { h } : {}) }); if (type === 'relic') { const q = relics().find(q => q.f === f && q.x === x); if (q) q.id = u.id; }
+  const u = addObj({ type, f, x, w: TYPES[type].w, tier: defTier(type), ...(h > 1 ? { h } : {}) });
   for (let g = f; g < f + h; g++) for (let i = 0; i < u.w; i++) setCell(g, x + i, u.id);
   staffUp(u); G.ledger.n = (G.ledger.n || 0) + 1; if (G.goal && G.goal.k === 'build') { G.goal.c++; if (rec) { rec.goal = G.goal; rec.n = (rec.n || 0) + 1; } }
   invalidate(); updatePop(); checkStars();
@@ -1235,7 +1233,7 @@ const forMetro = (t, f, h) => f <= -5 && f + h - 1 >= -6 && t !== 'metro' && !co
 function spotBelow(t, floors) { // where one would fit under the tower, earth that still has to be dug included: [block, floor, column], or null. Nothing is built yet
   const M = BLOCKS[0], w = TYPES[t].w, h = tallOf(t), fs = (floors || [0, 1, 2, 3, 4, 5, 6, 7].slice(0, h > 1 ? 8 : 6).map(i => Math.min(TYPES[t].maxF || -1, -h) - i)).filter(f => f >= MINF && f + h <= 0);
   const k = srev + '|' + G.stars; if (k !== spotsRev) { spotsRev = k; spots.clear(); } const key = t + fs; let S = spots.get(key); if (S !== undefined) return S; S = null;
-  const wide = (G.stars >= 5 || rooted()) && t !== 'metro', at = (f, x) => { for (let i = 0; i < w; i++) { if (!cell(0, x + i)) return false; for (let r = 0; r < h; r++) if (!roomFits(cell(f + r, x + i), f + r, x + i)) return false; } return !buriedAt(f, x, w, h) && restful(t, f, x); };
+  const wide = (G.stars >= 5 || rooted()) && t !== 'metro', at = (f, x) => { for (let i = 0; i < w; i++) { if (!cell(0, x + i)) return false; for (let r = 0; r < h; r++) if (!roomFits(cell(f + r, x + i), f + r, x + i)) return false; } return restful(t, f, x); };
   for (const B of wide ? blocks() : [M]) { if (B !== M && blockTop(B) < (rooted() ? 0 : 1)) continue; // under the main tower first, then under the ones next to it
     const xs = []; for (let x = B.L; x + w - 1 <= B.R; x++) if (B !== M || x + w <= 61 || x >= 67) xs.push(x); xs.sort((a, b) => Math.abs(a + w / 2 - 62) - Math.abs(b + w / 2 - 62)); // close to the elevators
     for (const f of fs) { if (forMetro(t, f, h)) continue; const x = xs.find(x => at(f, x)); if (x != null) { S = [B, f, x]; break; } } if (S) break; }
@@ -1289,7 +1287,6 @@ const downThere = t => aRoom(t) + (/underground/i.test(TYPES[t].name) ? '' : ' u
 function apBelow() { // one more useful thing underground, as deep as the plan likes to go
   const deep = h2full() || G.stars >= 5 ? -MINF : Math.min(-MINF, Math.round(plan().deep)); if (G.stars < 2) return; // with nowhere left to go up, every plan goes down
   if (dugAt !== srev && spare() > 200000) { dugAt = srev; const cut = allObjs().find(o => o.f < 0 && TYPES[o.type] && o.type !== 'power' && o.type !== 'dock' && !route(0, o.f)); if (cut) linkDown(cut.f); }
-  if (!quiet && G.stars >= 3 && count('parking') >= 2) { const q = nextRelic(); if (q && afford(q.cost * 1.2 + 90000, `digging out ${RELICS[q.k].it}`) && digOut(q.r)) { linkDown(q.f); return apLog(`Dug out ${RELICS[q.k].it} on ${flName(q.f)}. ${RELICS[q.k].gives} from now on`); } }
   if (!deep || (rooted() && !h2full())) return;
   const W = belowWants(deep), first = turn ? W.findIndex(([t]) => downThere(t) === turn.what) : -1; if (first > 0) W.unshift(...W.splice(first, 1)); // what the card named comes before the rest
   for (const [t, fs] of W) if (dearBelow(t) ? purse(t) >= TYPES[t].cost * 1.1 + 30000 : spotBelow(t, fs) && afford(TYPES[t].cost * (TYPES[t].cat ? 2 : 1.3) + 90000, downThere(t))) { const u = digFor(t, fs); if (u) { paidJar(t); return tellOpened(u); } }
@@ -1349,7 +1346,7 @@ function clearWing(minF, w, maxF = towerTop(), h = 1) { // the east wing with th
 function clearBelow(t) { // no space left underground for something the tower must have: the cheapest rooms make way
   const M = BLOCKS[0], w = TYPES[t].w, h = tallOf(t); let best = null, bc = Infinity;
   for (let f = Math.min(TYPES[t].maxF, -h); f >= MINF; f--) for (let x = M.L; x + w <= 61; x++) {
-    if (forMetro(t, f, h) || buriedAt(f, x, w, h)) continue; const ids = new Set(); let c = 0; for (let r = h - 1; r >= 0 && c < Infinity; r--) for (let i = 0; i < w && c < Infinity; i++) { const k = cell(f + r, x + i), o = k > 0 && G.objs[k]; if ((!k && r === h - 1) || (o && (!TYPES[o.type] || o.mine || HOOK.dear(o) || o.type === 'recycle' || o.type === 'parking' || o.type === 'metro' || o.type === 'power' || o.type === 'relic' || o.type === 'vault' || o.type === 'cavern')) || (k > 0 && !o)) c = Infinity; else if (o && !ids.has(k)) { ids.add(k); c += TYPES[o.type].cost; } }
+    if (forMetro(t, f, h)) continue; const ids = new Set(); let c = 0; for (let r = h - 1; r >= 0 && c < Infinity; r--) for (let i = 0; i < w && c < Infinity; i++) { const k = cell(f + r, x + i), o = k > 0 && G.objs[k]; if ((!k && r === h - 1) || (o && (!TYPES[o.type] || o.mine || HOOK.dear(o) || o.type === 'recycle' || o.type === 'parking' || o.type === 'metro' || o.type === 'power' || o.type === 'vault' || o.type === 'cavern')) || (k > 0 && !o)) c = Infinity; else if (o && !ids.has(k)) { ids.add(k); c += TYPES[o.type].cost; } }
     if (c < bc) { bc = c; best = { f, x, ids }; }
   }
   if (!best) return null; for (const id of best.ids) demolish(id); const u = opening(placeUnit(t, best.f, best.x)); if (u) linkDown(best.f); return u;
@@ -1503,8 +1500,12 @@ function save() {
   catch (e) { console.warn('save failed', e); return false; }
 }
 function peek(i) { try { return JSON.parse(localStorage.getItem(SAVE_KEYS[i]) || 'null'); } catch (e) { return null; } }
+function noExhibits(d) { // version 22 had things buried in the rock. Where one was on show there is empty floor now, and the money is back
+  const L = d.objs.filter(o => o && o.type === 'relic'); if (!L.length) return; d.objs = d.objs.filter(o => !L.includes(o)); d.money += 250000 * L.length;
+  for (const o of L) for (let g = 0; g < (o.h === 2 ? 2 : 1); g++) d.slabs.push([o.f + g, o.x, o.w]);
+}
 function load(d = peek(slot)) {
-  if (!d || d.v !== 1 || !Array.isArray(d.objs)) return false;
+  if (!d || d.v !== 1 || !Array.isArray(d.objs)) return false; noExhibits(d);
   G = { v: 1, auto: !!d.auto, pilot: d.pilot || null, defTier: d.defTier || {}, money: d.money, tick: d.tick, stars: d.stars, nextId: d.nextId, won: d.won, pop: 0, objs: {}, grid: [], ledger: d.ledger, log: d.log || [], hist: d.hist || [], name: d.name || '', ...cleanLife(d.life) };
   vip = null; engine = false; signed = []; freshNotes(); if (G.stars >= 4) G.vipOk = Math.max(G.vipOk, G.stars); /* towers that had their stars before VIPs gave them */ if (!G.began && d.objs.some(o => o.occ && TYPES[o.type] && (isCat(o, 'office') || isCat(o, 'condo')))) G.began = 1; if (!(d.life && d.life.hold)) for (const t in G.defTier) if (priced(t)) G.hold[t] = 1; // a price chosen for a whole kind of room before this was kept track of
   for (let i = 0; i < NF; i++) G.grid.push(new Int32Array(X1 - X0));

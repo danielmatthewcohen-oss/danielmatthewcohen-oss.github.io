@@ -31,15 +31,15 @@ const TINTS = {
   family: [[0xd08a5a, 0xf1e8d8], [0x5f8f9c, 0xeaf0ec], [0x86a062, 0xf3ecdc], [0xb0749a, 0xf1e6ea]],
 };
 // one signature colour for each kind of room, the same in the tower, the menus and the floor map (checked for colour blindness)
-const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, arena: 0xf8db38, forum: 0xf8db38, school: 0xaab9c3, dock: 0xaab9c3, farm: 0xaab9c3, jazz: 0xf8db38, rink: 0xf8db38, cavern: 0xf8db38, relic: 0xf8db38, vault: 0xaab9c3, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
+const KIND = { office: 0x2468e4, condo: 0xf9923c, hotel: 0xe258c0, cafe: 0xe72f31, restaurant: 0xe72f31, foodhall: 0xe72f31, shop: 0x099a75, cinema: 0xf8db38, arcade: 0xf8db38, bowling: 0xf8db38, club: 0xf8db38, ballroom: 0xf8db38, theatre: 0xf8db38, aquarium: 0xf8db38, observatory: 0xf8db38, spa: 0xf8db38, arena: 0xf8db38, forum: 0xf8db38, school: 0xaab9c3, dock: 0xaab9c3, farm: 0xaab9c3, jazz: 0xf8db38, rink: 0xf8db38, cavern: 0xf8db38, vault: 0xaab9c3, power: 0xaab9c3, parking: 0xaab9c3, clean: 0xaab9c3, guard: 0xaab9c3, clinic: 0xaab9c3, recycle: 0xaab9c3, metro: 0xaab9c3, garden: 0x4f9e3f, lobby: 0xd9ccb2, elev: 0xf4f6fa, express: 0xffd27a, service: 0x9fe0c0, stairs: 0xc3cad6, escal: 0xc3cad6 };
 const kindOf = t => KIND[catOf(t)] || 0x8a94a2, kindCss = t => '#' + kindOf(t).toString(16).padStart(6, '0');
 const blendHex = (a, b, k) => [16, 8, 0].reduce((q, i) => q | Math.round(mix(a >> i & 255, b >> i & 255, k)) << i, 0);
 TINTS.twin = TINTS.hotel; TINTS.cafe = TINTS.studio;
 TINTS.restaurant = [[0x7c2f2f, 0x5b3a33], [0x2f4a4a, 0x2f4644], [0x4a3a5e, 0x43384f], [0x6a4a2a, 0x57452f]];
 TINTS.arcade = [[0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff], [0x6f5fd0, 0xffffff], [0x3f7ad0, 0xffffff]]; TINTS.bowling = TINTS.arcade;
 TINTS.ballroom = [[0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee], [0xd8c9ae, 0xf3e6cd], [0xb9c9d8, 0xe6e9ee]];
-const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, farm: .1, lab: .05, pods: .8, jazz: .95, rink: .05, cavern: .2, relic: .6, vault: .7, power: .8, family: .9, school: .3, arena: .15, forum: .6 };
-const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'farm', 'lab', 'pods', 'jazz', 'rink', 'cavern', 'relic', 'vault', 'power', 'arena', 'forum']), HAS_WIN = t => !NO_WIN.has(t);
+const WARM = { office: .12, startup: .45, exec: .55, hq: .05, studio: .9, condo: .85, loft: .95, penthouse: .9, hotel: .9, twin: .9, suite: .95, cafe: .95, shop: .35, cinema: .8, parking: 0, garden: .8, lobby: .75, bare: .7, restaurant: .95, arcade: .3, bowling: .5, club: .6, ballroom: .9, theatre: .8, aquarium: .1, observatory: .1, clean: .1, guard: .1, clinic: .05, recycle: .1, metro: .25, foodhall: .7, spa: .3, dock: .1, farm: .1, lab: .05, pods: .8, jazz: .95, rink: .05, cavern: .2, vault: .7, power: .8, family: .9, school: .3, arena: .15, forum: .6 };
+const NO_WIN = new Set(['shop', 'cafe', 'cinema', 'parking', 'bare', 'arcade', 'bowling', 'club', 'theatre', 'aquarium', 'observatory', 'guard', 'recycle', 'metro', 'foodhall', 'spa', 'dock', 'farm', 'lab', 'pods', 'jazz', 'rink', 'cavern', 'vault', 'power', 'arena', 'forum']), HAS_WIN = t => !NO_WIN.has(t);
 const lampColor = w => mix3([1, .95, .88], [1, .80, .56], w);
 
 const View = (() => {
@@ -231,7 +231,6 @@ const View = (() => {
     for (let f = MINF; f < 0; f++) for (const [a, b] of runs(f, (g, x) => !cell(g, x))) B(soil, a - (a > G.lotL ? .001 : 460), f * 3, 0, b + (b < G.lotR ? .001 : 460), f * 3 + 3.001, 1, 0xffffff);
     for (let f = MINF; f < 0; f++) { if (cell(f, G.lotL)) B(soil, G.lotL - 460, f * 3, 0, G.lotL, f * 3 + 3.001, 1, 0xffffff); if (cell(f, G.lotR - 1)) B(soil, G.lotR, f * 3, 0, G.lotR + 460, f * 3 + 3.001, 1, 0xffffff); }
     B(soil, -460, -160, 0, COLS + 460, MINF * 3, 1, 0xffffff);
-    for (const r of relics()) if (!shown(r)) { const mid = cell(r.f, r.x + 7); if (!isRoom(mid)) prop('buried_' + r.k, st).add(r.x, r.f * 3 + .1, mid ? -3.6 : .02, 0, 1, 1, 1, .4, rgba(0xffffff, 0), rgba(0xffffff, 0)); } // what lies in the rock, until somebody digs it out
     const gr = batch('ground', () => matM('flat', 30), st); gr.add(-700, -.03, 0, 0, 1520, 1, 31, .5); gr.add(-2200, -.8, -128, 0, 4600, 1, 1500, .5);
     batch('river', () => matM('flat', 32), st).add(-1500, -1.7, -31, 0, 3200, 1, 100, .5); B(slab, -700, -1.8, -31.3, 820, .02, -31, 0x9a968e);
     for (let x = -300; x < 420; x += 2) B(metal, x, 0, -30.7, x + .05, 1, -30.65, 0x3c4248);
@@ -312,7 +311,7 @@ const View = (() => {
     if (p.st === WAIT && s && s.q) { const q = s.q[p.f]; if (!q) return null; const i = q.u.indexOf(p), j = i >= 0 ? i : q.d.indexOf(p) < 0 ? -1 : q.u.length + q.d.indexOf(p); const a = j < 26 && lineSpots(s, p.f)[j]; if (!a) return null; return { x: a.x, y: p.f * 3, z: a.z, dir: 1 }; }
     if (p.st === RIDE && s && s.cars) for (const c of s.cars) { const i = c.pass.indexOf(p); if (i >= 0) { const a = riderSpot(s, i); return { x: a.x, y: mix(c.prev, c.pos, frac) * 3, z: a.z, dir: 1 }; } }
     const o = p.st === IN && G.objs[p.at];
-    if (o && TYPES[o.type]) { const mid = { x: o.x + o.w / 2, y: o.f * 3, z: -2, dir: 1 }; if (cam.z < Q.card) return mid; const m = roomM(artOf(o), o.w, cam.z >= Q.hi, true, hOf(o)), a = seatList(o, m)[p.seat]; return a ? { x: o.x + a.x, y: o.f * 3 + a.y, z: a.z, dir: 1, sit: a.pose !== 'stand' } : mid; }
+    if (o && TYPES[o.type]) { const mid = { x: o.x + o.w / 2, y: o.f * 3, z: -2, dir: 1 }; if (cam.z < Q.card) return mid; const m = roomM(o.type, o.w, cam.z >= Q.hi, true, hOf(o)), a = seatList(o, m)[p.seat]; return a ? { x: o.x + a.x, y: o.f * 3 + a.y, z: a.z, dir: 1, sit: a.pose !== 'stand' } : mid; }
     return null;
   }
 
@@ -337,7 +336,7 @@ const View = (() => {
     if (o.type === 'club') return openAt('club', h) ? .6 : .04;
     if (o.type === 'ballroom') return n > 4 ? 1 : h > 10 && h < 23 ? .55 : .06;
     if (o.type === 'restaurant') return h > 11 && h < 23.5 ? .9 : .07;
-    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa' || o.type === 'jazz' || o.type === 'rink' || o.type === 'cavern' || o.type === 'relic' || o.type === 'arena' || o.type === 'forum') return openAt(o.type, h) || n ? 1 : .08;
+    if (o.type === 'arcade' || o.type === 'bowling' || o.type === 'aquarium' || o.type === 'observatory' || o.type === 'foodhall' || o.type === 'spa' || o.type === 'jazz' || o.type === 'rink' || o.type === 'cavern' || o.type === 'arena' || o.type === 'forum') return openAt(o.type, h) || n ? 1 : .08;
     if (o.type === 'school') return h > 7 && h < 17.5 ? 1 : .08;
     if (o.type === 'clinic') return h > 7 && h < 21 ? 1 : .3;
     if (o.type === 'cafe') return h > 6.5 && h < 22 ? 1 : .1;
@@ -347,14 +346,13 @@ const View = (() => {
   }
   const evalCol = r => r >= 70 ? 0x3f8cff : r >= 40 ? 0xffc531 : 0xff4646;
   let vis = null, chunkCache = [], chunkRev = -1;
-  const artOf = o => o.type === 'relic' ? 'relic_' + relicKind(o) : o.type; // every find has an exhibit of its own
   function chunks() { // rooms, plus lobbies and bare floor cut into pieces
     if (chunkRev === rev) return chunkCache; chunkRev = rev; chunkCache = [];
     const cut = (o, type, f, x, w, max) => { const n = Math.ceil(w / max); for (let i = 0; i < n; i++) { const a = Math.floor(i * w / n), b = Math.floor((i + 1) * w / n); chunkCache.push({ o, type, art: type, f, x: x + a, w: b - a, v: 0, filled: true }); } };
     for (const o of allObjs()) {
       if (!TYPES[o.type]) continue;
       if (o.type === 'lobby') { let a = -1; for (let x = o.x; x <= o.x + o.w; x++) { const on = x < o.x + o.w && cell(o.f, x) === o.id; if (on && a < 0) a = x; if (!on && a >= 0) { cut(o, 'lobby', o.f, a, x - a, 20); a = -1; } } }
-      else chunkCache.push({ o, type: o.type, art: artOf(o), f: o.f, x: o.x, w: o.w, h: hOf(o), v: TYPES[o.type].cat ? o.id % 4 : o.id % 2, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
+      else chunkCache.push({ o, type: o.type, art: o.type, f: o.f, x: o.x, w: o.w, h: hOf(o), v: TYPES[o.type].cat ? o.id % 4 : o.id % 2, filled: !(TYPES[o.type].cat === 'office' || TYPES[o.type].cat === 'condo') || o.occ });
     }
     for (let f = MINF, n = highest(); f <= n; f++) for (const [a, b] of runs(f, (g, x) => cell(g, x) === -1)) cut(null, 'bare', f, a, b - a, 8);
     return chunkCache;

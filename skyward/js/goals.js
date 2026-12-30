@@ -106,7 +106,7 @@ function giveAwards(d) { // every 14 days: twice a year
   news('trophy', won.length ? `Award: ${won.map(([k]) => AWARDS[k].name).join(' and ')}` : `An award nobody wants: ${SHAMES[bad[0]].name}`, won.length ? `${AWARDS[won[0][0]].why}. ${fmt(n)} in prizes${bad ? `. Less proud of this one: ${SHAMES[bad[0]].name}` : ''}` : SHAMES[bad[0]].why, won.length ? { good: 1, big: 1 } : { bad: 1 });
 }
 const cup = (k, x) => { G.cups.push({ d: today() + 1, k, ...(x ? { x } : {}) }); if (G.cups.length > 300) G.cups.shift(); };
-const cupInfo = c => c.k === 'cup' ? { icon: 'trophy', name: 'The City Cup', why: `Won by the ${c.x || 'home team'}` } : c.k === 'summit' ? { icon: 'globe', name: 'The Skyward Accord', why: 'Signed on our balcony' } : c.k === 'medal' ? { icon: 'medal', name: c.x || 'Scenario', why: 'Scenario finished' } : c.k === 'finds' ? { icon: 'dig', name: 'Nothing Left to Find', why: 'Everything buried around the tower is on show' } : AWARDS[c.k] || { icon: 'trophy', name: 'Award', why: '' };
+const cupInfo = c => c.k === 'cup' ? { icon: 'trophy', name: 'The City Cup', why: `Won by the ${c.x || 'home team'}` } : c.k === 'summit' ? { icon: 'globe', name: 'The Skyward Accord', why: 'Signed on our balcony' } : c.k === 'medal' ? { icon: 'medal', name: c.x || 'Scenario', why: 'Scenario finished' } : AWARDS[c.k] || { icon: 'trophy', name: 'Award', why: '' };
 
 // ---------- what autopilot does about it ----------
 const KEEP = { arena: [2, 20, 24], forum: [2, 18, 30], school: [1, 14, 34] }; // big rooms go low, where people can reach them: lowest floor, width, highest floor
@@ -134,7 +134,7 @@ const aim = () => { const r = nextTitle().req.find(q => q[0] === 'People'); retu
 
 // ---------- by the hour and by the day ----------
 const cleanGoal = o => { if (!o || !Object.hasOwn(JOBS, o.k)) return null; const g = { k: o.k }; for (const k of ['n', 'end', 'pay', 'c', 'day', 'from']) g[k] = Number.isFinite(+o[k]) ? +o[k] : 0; return g.n > 0 ? g : null; };
-const cleanCups = L => Array.isArray(L) ? L.filter(c => c && typeof c.k === 'string').slice(-300).map(c => ({ d: +c.d || 0, k: c.k.slice(0, 12), ...(c.x ? { x: String(c.x).slice(0, 60) } : {}) })) : [];
+const cleanCups = L => Array.isArray(L) ? L.filter(c => c && typeof c.k === 'string' && c.k !== 'finds').slice(-300).map(c => ({ d: +c.d || 0, k: c.k.slice(0, 12), ...(c.x ? { x: String(c.x).slice(0, 60) } : {}) })) : [];
 {
   const { surprise: hourWas, daily: dayWas, pull: pullWas } = HOOK;
   HOOK.surprise = h => { hourWas(h); if (quiet) return; if (G.stars >= 2 || G.began || today() >= 3) checkJob(h); checkTitle(); };

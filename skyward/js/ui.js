@@ -170,7 +170,7 @@ const CATS = [
   { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'shop'] },
   { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'aquarium', 'garden', 'observatory', 'forum', 'arena'] },
   { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'clinic', 'school', 'helipad'] },
-  { id: 'below', name: 'Underground', icon: 'dig', tools: ['parking', 'foodhall', 'jazz', 'spa', 'rink', 'dock', 'farm', 'recycle', 'power', 'metro', 'lab', 'pods', 'vault', 'cavern', 'relic'] }, null,
+  { id: 'below', name: 'Underground', icon: 'dig', tools: ['parking', 'foodhall', 'jazz', 'spa', 'rink', 'dock', 'farm', 'recycle', 'power', 'metro', 'lab', 'pods', 'vault', 'cavern'] }, null,
   { id: 'demolish', name: 'Remove', icon: 'del' },
 ];
 const EXTRA = {

@@ -169,7 +169,7 @@ const CATS = [
   { id: 'food', name: 'Food & shops', icon: 'cup', tools: ['cafe', 'restaurant', 'shop'] },
   { id: 'fun', name: 'Going out', icon: 'ticket', tools: ['arcade', 'bowling', 'cinema', 'theatre', 'club', 'ballroom', 'aquarium', 'garden', 'observatory', 'forum', 'arena'] },
   { id: 'staff', name: 'Services', icon: 'shield', tools: ['clean', 'guard', 'clinic', 'school', 'helipad'] },
-  { id: 'below', name: 'Underground', icon: 'dig', tools: ['parking', 'foodhall', 'jazz', 'pods', 'lab', 'farm', 'dock', 'recycle', 'spa', 'rink', 'metro', 'power', 'cavern'] }, null,
+  { id: 'below', name: 'Underground', icon: 'dig', tools: ['parking', 'foodhall', 'jazz', 'spa', 'rink', 'dock', 'farm', 'recycle', 'power', 'metro', 'lab', 'pods', 'vault', 'cavern', 'relic'] }, null,
   { id: 'demolish', name: 'Remove', icon: 'del' },
 ];
 const EXTRA = {
@@ -215,7 +215,7 @@ function buildTray() {
   T.innerHTML = `<div class="cards">` + c.tools.map(t => {
     const I = toolInfo(t), lock = G.stars < I.star;
     return `<button style="--k:${kindCss(t === 'floor' ? 'lobby' : t)}" class="card${read === t ? ' on' : ''}${lock ? ' lock' : ''}" data-t="${t}" aria-pressed="${read === t}"><span class="pic" data-pic="${t}" style="display:grid">${icon(t === 'floor' ? 'floors' : 'home')}</span>${lock ? `<span class="lk">${icon('lock')}${I.star} stars</span>` : ''}<span class="tx"><b>${I.name}</b><span class="cost">${costText(t)}</span></span></button>`;
-  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${facts ? info.desc.replace(/^\d+ \w+\. /, '') : info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${read === 'helipad' && !shut2 ? '<span class="hint">Tap a roof.</span>' : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Find a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
+  }).join('') + `</div>` + (info ? `<div class="about"><p>${shut2 ? `<b class="lk2">Unlocks at ${info.star} stars.</b> ` : ''}${facts ? info.desc.replace(/^\d+ \w+\. /, '') : info.desc}${facts ? `<span class="facts">${esc(facts)}.</span>` : ''}${SUITS[read] != null ? `<span class="facts">A quarter better in ${layerName(SUITS[read])}.</span>` : ''}${read === 'helipad' && !shut2 ? '<span class="hint">Tap a roof.</span>' : ''}${room && !shut2 ? `<span class="hint">${spot ? 'Tap a glowing spot, or drag to fill a block.' : 'Drag to fill a block.'}</span>` : ''}</p>${shut2 ? '' : `<div class="act">${spot ? `<button class="btn" data-spot>${icon('pin')}Find a spot</button>` : ''}${priced(read) ? `<div class="pr"><small>Price ${unitWord(read)}</small><div class="seg" role="group" aria-label="Starting price">${priceSeg(read, defTier(read), 'data-d')}</div></div>` : ''}</div>`}</div>` : '');
   T.classList.remove('hidden'); T.dataset.c = openCat;
   T.querySelectorAll('[data-pic]').forEach(el => { if (el.dataset.pic !== 'floor') fillPic(el); });
   const cards = T.querySelector('.cards'), on = cards.querySelector('.on'); cards.scrollLeft = sx || (on ? on.offsetLeft - 60 : 0); document.documentElement.style.setProperty('--tray', T.offsetHeight + 'px');

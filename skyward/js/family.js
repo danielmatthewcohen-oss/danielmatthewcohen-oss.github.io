@@ -36,7 +36,7 @@ const cleanFam = (F, names) => { // from a file
 const famName = u => !u.fam || !u.fam.m.length ? '' : u.fam.m.length === 1 ? u.names[0] : u.fam.n ? `The ${u.fam.n} family` : 'Flatmates';
 
 // ---------- their days ----------
-const DAY_OUT = ['garden', 'aquarium', 'cinema', 'arcade', 'bowling', 'foodhall', 'restaurant', 'arena', 'theatre', 'shop', 'cafe', 'spa', 'rink', 'cavern'];
+const DAY_OUT = ['garden', 'aquarium', 'cinema', 'arcade', 'bowling', 'foodhall', 'restaurant', 'arena', 'theatre', 'shop', 'cafe', 'spa', 'rink', 'cavern', 'relic'];
 function dayOut(u, d, d0, wd) { // one plan for the whole household, so they really do go together
   if (u.trip && u.trip.d === d) return u.trip; const o = u.trip = { d, t: 0 }, F = u.fam; if (wd < 5 || F.m.length < 2 || !F.n || Math.random() > .5) return o;
   const h = rand(10.5, 16), L = DAY_OUT.filter(t => openAt(t, h) && openAt(t, h + 1)).flatMap(t => objsOf(t)).filter(v => !shut(v)); if (!L.length) return o;

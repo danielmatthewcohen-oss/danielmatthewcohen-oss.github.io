@@ -309,7 +309,7 @@ How often they come is up to you: Menu, Surprises. Disasters can be turned off o
 - **Straight up**: One tall tower, as fast as the money allows.
 - **Grand hotel**: Homes to begin with, then floor after floor of guests.
 - **Showtime**: Arcades, clubs, theaters. The whole city comes to you.
-- **Deep roots**: Digs all fifteen levels early and fills them: a rink, clubs, a cinema and most other places to go out near the street, machines below them, and a cavern at the bottom.
+- **Deep roots**: Digs deep early and fills what it digs: a rink, clubs, a cinema and most other places to go out near the street, machines below them, and a cavern at the bottom.
 - **Full house**: Small rooms at low prices, so nothing stays empty.
 
 <a id="g-scen"></a>

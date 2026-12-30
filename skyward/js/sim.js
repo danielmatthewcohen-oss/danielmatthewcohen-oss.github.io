@@ -1295,7 +1295,10 @@ function apBelow() { // one more useful thing underground, as deep as the plan l
 }
 let shareAt = -1, shareIs = 0; const DIG_SHARE = [0, .05, .15, .3, .45, .6]; // how much floor below ground for each one above, by stars: homes have to pay for the first of it
 function belowShare() { if (shareAt !== srev) { shareAt = srev; let a = 0, b = 1; for (const o of allObjs()) if (TYPES[o.type] && o.type !== 'lobby') o.f < 0 ? a += o.w * hOf(o) : b += o.w * hOf(o); shareIs = a / b; } return shareIs; }
-const nextDig = () => belowWants(rooted() || G.stars >= 5 ? -MINF : Math.round(plan().deep)).filter(([t, fs]) => !TYPES[t].cat && (rooted() || dearBelow(t)) && spotBelow(t, fs) && spare() < TYPES[t].cost * 1.1 + 30000 && !(jarOff.get(t) > today())).sort((a, b) => TYPES[a[0]].cost - TYPES[b[0]].cost)[0];
+function nextDig() { // what the jar is for, for as long as it is wanted, or else the cheapest thing there is no money for yet
+  const L = belowWants(rooted() || G.stars >= 5 ? -MINF : Math.round(plan().deep)).filter(([t, fs]) => !TYPES[t].cat && (rooted() || dearBelow(t)) && spotBelow(t, fs) && !(jarOff.get(t) > today()));
+  return (G.jar && L.find(([t]) => t === G.jar.k)) || L.filter(([t]) => spare() < TYPES[t].cost * 1.1 + 30000).sort((a, b) => TYPES[a[0]].cost - TYPES[b[0]].cost)[0];
+}
 function digTurn() { // Deep roots: is it the basement's turn? true when something was built, undefined when the tower may rise
   if (climbing() || towerTop() < 4 || belowShare() > DIG_SHARE[G.stars]) return undefined;
   const L = belowWants(-MINF), big = L.filter(([t]) => !TYPES[t].cat), small = L.filter(([t]) => TYPES[t].cat), room = spare();

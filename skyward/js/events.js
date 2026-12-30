@@ -61,7 +61,7 @@ function answer(yes) { // to a banquet, a film crew, a festival or a candidate
   if (!yes) { G.ev = null; if (EVENTS[ev.k].no) EVENTS[ev.k].no(ev); else if (G.auto) news(EVENTS[ev.k].icon, `${EVENTS[ev.k].name} turned down`, 'Autopilot is saving its money'); HOOK.event({ k: 'evEnd', ev }); return true; }
   ev.ask = 0; EVENTS[ev.k].yes(ev); later(ev.end - G.tick, evCheck); return true;
 }
-function setOften(n) { G.often = n; G.nextEv = G.nextOf = 0; if (!n) endTrouble(true); }
+function setOften(n) { if (!n && G.ev && G.ev.k === 'loan' && G.ev.ask) G.loanAt = G.stars - 1; G.often = n; G.nextEv = G.nextOf = 0; if (!n) endTrouble(true); }
 function endTrouble(all) { // turning surprises off also ends whatever is going on
   for (const u of burning()) putOut(u); if (G.ev && (all || EVENTS[G.ev.k].bad)) { const ev = G.ev; if (ev.hall && G.objs[ev.hall]) G.objs[ev.hall].book = ''; G.ev = null; HOOK.event({ k: 'evEnd', ev }); } if (G.halt > G.tick) ease(0); G.dark = G.halt = 0;
 }

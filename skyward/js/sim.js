@@ -598,7 +598,7 @@ function newDay() {
   for (const o of allObjs()) {
     if ((!isCat(o, 'office') && !isCat(o, 'condo')) || !o.occ) continue;
     const score = rating(o); if (!quiet && (wd === 0 || wd === 6) && isCat(o, 'office')) continue; // yesterday they were closed
-    if (score < 35) { o.strikes++; if (o.strikes >= 3 && !HOOK.dear(o)) vacate(o, 'the commute got to be too much'); }
+    if (score < leaveLine(o)) { o.strikes++; if (o.strikes >= 3 && !HOOK.dear(o)) vacate(o, 'the commute got to be too much'); }
     else o.strikes = 0;
   }
   if (G.auto) { apPrices(); HOOK.pilotDay(d); }

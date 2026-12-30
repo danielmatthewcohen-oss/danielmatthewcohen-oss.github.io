@@ -35,7 +35,7 @@ This is the guide from the game, where it also has pictures and a search box: op
 - **Keep people happy**: After three bad days in a row, tenants move out. Tap a room to see what bothers them and what would help. The heart button colors every room.
 - **Bring in the city**: Places to go make the tower famous, and variety counts most. Fame brings visitors, and every new level of it pays a bonus. Tap Fame on the left to see how to get more.
 - **Hire staff**: Cleaners, guards, a clinic and recycling keep a big tower running.
-- **Go underground**: Fifteen levels are waiting: labs, capsule hotels, a jazz cellar, an ice rink, and a crystal cavern at the bottom. Loud places draw more guests down there.
+- **Go underground**: Fifteen levels in three layers: places to go out near the street, machines below them, and labs, a vault and a cavern at the bottom. Rooms do best in their own layer. Old things are buried in the rock, so dig them out.
 - **Invent upgrades**: Scientists in a Research Lab work out better versions of everything: quieter offices, bigger elevator cars, shows that stay fresh. You choose what comes next on the Research page, and fit it to the rooms you have.
 - **Aim for something**: Stars unlock new rooms. The fourth and fifth hang on one night with a VIP. After five stars come titles. Permits for more floors, up to 250, and the lots next door are for sale from three stars.
 - **Join the city**: A home team, a mayor, families and regulars all have their own stories. Find them on the City and People pages.
@@ -108,11 +108,11 @@ Paid per customer. The more of the same kind there are, the fewer customers each
 
 Places that bring in the city and make the tower famous. One of each kind counts for more than many of the same.
 
-- **Arcade** (1 star): Games and noise from 11 AM to 10 PM. Busiest on weekends, and 20% busier in a basement. *$80k · 8 tiles wide · $26, $20 or $14 a visit · 13 guests at a time · upkeep $500 a day.*
-- **Bowling Alley** (2 stars): Lanes open noon to 11 PM. Homes and hotel rooms nearby will hear it. In a basement nobody does, and 20% more people come. *$190k · 14 tiles wide · $39, $30 or $21 a visit · 20 guests at a time · upkeep $900 a day.*
+- **Arcade** (1 star): Games and noise from 11 AM to 10 PM. Busiest on weekends. *$80k · 8 tiles wide · $26, $20 or $14 a visit · 13 guests at a time · upkeep $500 a day.*
+- **Bowling Alley** (2 stars): Lanes open noon to 11 PM. Homes and hotel rooms nearby will hear it. In a basement nobody does. *$190k · 14 tiles wide · $39, $30 or $21 a visit · 20 guests at a time · upkeep $900 a day.*
 - **Cinema** (3 stars): Shows at 2, 5 and 8 PM. Crowds thin out as a film gets old, so change it now and then. *$600k · 16 tiles wide, two floors tall · $33, $25 or $18 a visit · 104 guests at a time · upkeep $1,500 a day.*
 - **Theater** (3 stars): Live show every evening, and afternoons on weekends. A new show brings people back. *$460k · 18 tiles wide, two floors tall · $104, $80 or $56 a visit · 110 guests at a time · upkeep $2,500 a day.*
-- **Nightclub** (3 stars): Opens at 9 PM and runs late. Very loud, so a basement suits it: 20% more guests. Book new DJs to keep it full. *$240k · 12 tiles wide · $59, $45 or $31 a visit · 58 guests at a time · upkeep $1,800 a day.*
+- **Nightclub** (3 stars): Opens at 9 PM and runs late. Very loud, so a basement suits it. Book new DJs to keep it full. *$240k · 12 tiles wide · $59, $45 or $31 a visit · 58 guests at a time · upkeep $1,800 a day.*
 - **Ballroom** (3 stars): Weddings and parties, one or two a day. A famous tower gets booked more often. *$300k · 16 tiles wide, two floors tall · $111, $85 or $59 a visit · 104 guests at a time · upkeep $1,200 a day.*
 - **Aquarium** (4 stars): A calm giant of a tank, open 10 AM to 6 PM. People cross the city for it. *$800k · 18 tiles wide, two floors tall · $52, $40 or $28 a visit · 44 guests at a time · upkeep $3,000 a day.*
 - **Sky Garden** (4 stars): Floor 50 or higher. A landmark for 5★. Paid per visitor. *$2.00M · 20 tiles wide, two floors tall · $39, $30 or $21 a visit · 42 guests at a time · upkeep $5,000 a day.*
@@ -136,21 +136,30 @@ They earn nothing, and a big tower falls apart without them.
 
 ## Underground
 
-Rooms that only fit below the street, down to floor B15. Digging sometimes turns something up.
+Rooms that only fit below the street, down to floor B15. There are three layers, and a room on the levels made for it does a quarter better: going out in the Concourse (B1 to B4), machines in the Works (B5 to B9), science and sleep in the Deep (B10 to B15).
 
 - **Parking** (3 stars): Basement only. Some visitors drive in and pay to park. *$30k · 8 tiles wide · $13, $10 or $7 a visit.*
 - **Food Hall** (2 stars): Basement only. Stalls and long tables from 8 AM to 9 PM. Nearly twice as busy once there is a subway station. *$220k · 16 tiles wide · $29, $22 or $15 a visit · 105 guests at a time · upkeep $900 a day.*
 - **Jazz Cellar** (2 stars): Basement only. Live music and old wine from 6 PM to 1 AM, and soft enough to sleep next to. *$160k · 10 tiles wide · $72, $55 or $39 a visit · 34 guests at a time · upkeep $1,000 a day.*
-- **Capsule Hotel** (2 stars): Basement only. 6 guests a night in snug pods. Nobody comes for the view, but keep loud places away. *$34k · 6 tiles wide · $3,400, $2,600 or $1,800 a night · upkeep $200 a day.*
-- **Research Lab** (2 stars): Floor B2 or deeper. 8 scientists invent upgrades for every kind of room, and you choose what comes next. They pay rent every Monday, like any office. *$100k · 10 tiles wide · $18k, $14k or $9,800 a week.*
-- **Underground Farm** (2 stars): Floor B2 or deeper. Greens and mushrooms under pink light. Fresh food for 8 cafés, restaurants and food halls, and each of them earns 20% more. *$150k · 10 tiles wide · upkeep $500 a day.*
-- **Loading Dock** (2 stars): Basement only. Keeps 10 shops, restaurants or venues well stocked, and they earn a quarter more. *$110k · 14 tiles wide · upkeep $400 a day.*
-- **Recycling Center** (3 stars): Basement only. Each one handles 2,600 people a day. Trash that piles up bothers everyone. *$200k · 14 tiles wide, two floors tall · upkeep $600 a day.*
 - **Pool & Spa** (3 stars): Basement only. A swim or a sauna from 7 AM to 10 PM. Every hotel guest in the tower is happier for it. *$380k · 16 tiles wide, two floors tall · $59, $45 or $31 a visit · 45 guests at a time · upkeep $1,800 a day.*
 - **Ice Rink** (3 stars): Floor B2 or deeper, where it stays cold by itself. Skating from 10 AM to 10 PM. Families love it. *$420k · 18 tiles wide, two floors tall · $39, $30 or $21 a visit · 81 guests at a time · upkeep $1,700 a day.*
-- **Subway Station** (4 stars): Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city. *$900k · 20 tiles wide, two floors tall · upkeep $2,000 a day.*
+- **Loading Dock** (2 stars): Basement only. Keeps 20 shops, restaurants or venues well stocked, and they earn a quarter more. *$110k · 14 tiles wide · upkeep $400 a day.*
+- **Underground Farm** (2 stars): Floor B2 or deeper. Greens and mushrooms under pink light. Fresh food for 10 cafés, restaurants and food halls, and each of them earns 20% more. *$150k · 10 tiles wide · upkeep $500 a day.*
+- **Recycling Center** (3 stars): Basement only. Each one handles 2,600 people a day. Trash that piles up bothers everyone. *$200k · 14 tiles wide, two floors tall · upkeep $600 a day.*
 - **Geothermal Plant** (3 stars): Floor B6 or deeper. Heat from the rock runs the tower and cuts daily upkeep in half, by up to $11,600 a day for each plant. *$350k · 14 tiles wide, two floors tall.*
+- **Subway Station** (4 stars): Floor B2 or deeper, one per tower. Brings in a third more visitors, straight from the city. *$900k · 20 tiles wide, two floors tall · upkeep $2,000 a day.*
+- **Research Lab** (2 stars): Floor B2 or deeper. 8 scientists invent upgrades for every kind of room, and you choose what comes next. There is work for one lab at 2 stars, and for one more with every star. *$100k · 10 tiles wide · $18k, $14k or $9,800 a week.*
+- **Capsule Hotel** (2 stars): Basement only. 6 guests a night in snug pods. Nobody comes for the view, but keep loud places away. *$34k · 6 tiles wide · $3,400, $2,600 or $1,800 a night · upkeep $200 a day.*
+- **Vault** (4 stars): Floor B10 or deeper, one per tower. Every Monday each headquarters, executive suite, penthouse and hotel suite upstairs pays $900 to keep its valuables here. *$450k · 14 tiles wide · upkeep $500 a day.*
 - **Crystal Cavern** (4 stars): Floor B9 or deeper. A real cave full of crystals, open to everyone. Nothing else you can build does as much for your fame. *$1.50M · 20 tiles wide, three floors tall · $65, $50 or $35 a visit · 91 guests at a time · upkeep $2,500 a day.*
+- **Exhibit** (2 stars): Six old things lie buried around your tower, and you can see them in the rock. Dig one out and show it: people come to look, and each one changes the tower for good. *$250k · 14 tiles wide, two floors tall · $46, $35 or $25 a visit · 49 guests at a time · upkeep $700 a day.*
+- **Buried things**: Six old things lie in the rock around every tower, some under the land next door. Tap one to dig it out and put it on show. It costs a few hundred thousand, and helps for as long as it is open.
+- **The Lost Tram**: 10% more visitors.
+- **The Forgotten Cellar**: Restaurants and jazz cellars earn 10% more.
+- **The Giant**: Families are happier.
+- **The Sunken Boat**: Pools and ice rinks are 15% busier.
+- **The Hot Spring**: Hotel guests are happier.
+- **The Fallen Star**: Labs work 15% faster.
 
 <a id="g-travel"></a>
 
@@ -179,7 +188,7 @@ What everything stands on.
 
 Scientists in a Research Lab invent upgrades, three steps for each kind of room. Choose what comes next on the Research page.
 
-- **How it works**: Every lab with tenants and an elevator adds to the work, and happy scientists work faster. More labs help, each one a little less than the last. The first step in a line takes 2 stars, the second 3 and the third 4.
+- **How it works**: Every lab with tenants and an elevator adds to the work, and happy scientists work faster. The city has scientists for one lab at two stars, and one more with each star and with two of the titles. Labs beyond that only pay rent. The first step in a line takes 2 stars, the second 3 and the third 4.
 - **Fitting**: Whatever you build after an invention comes with it. Rooms and elevators that were there before have to be fitted, for about a twentieth of their price a step. A small light on the edge of the floor shows each upgrade a room has.
 - **Budget**: The basic budget is free. For $3,000 a day for each lab the work goes half as fast again, and for $9,000 twice as fast.
 - **Offices**: 6% more rent, and happier people, with every step. *Quiet air · Desks that stand up · Daylight lamps.*
@@ -189,7 +198,7 @@ Scientists in a Research Lab invent upgrades, three steps for each kind of room.
 - **Cinemas and theaters**: 6% more guests, and shows stay fresh longer, with every step. *Sound from everywhere · Reclining seats · Laser light.*
 - **Nightlife**: A quarter less noise, and 6% more from every guest, with every step. *Floating floors · Double doors · Silent walls.*
 - **Games and sports**: 10% more guests, and room for them, with every step. *Quicker turnstiles · Team play · Instant replays.*
-- **Sights**: 8% more fame, and 6% more guests, with every step. *Audio guides · Evening lights · Tours behind the scenes.*
+- **Sights**: 10% more guests, and 8% more fame, with every step. *Audio guides · Evening lights · Tours behind the scenes.*
 - **Elevators**: Every car takes 12% more people, with every step. *Wider doors · Slim motors · Cars that share the calls.*
 - **Machinery**: Recycling, power, farms and docks do 15% more, with every step. *Smart sorting · Heat pumps · Robot carts.*
 - **Patents**: When there is nothing left to invent, the labs sell what they know.
@@ -277,6 +286,7 @@ How often they come is up to you: Menu, Surprises. Disasters can be turned off o
 
 ## The city
 
+- **The light show**: From 4 stars, lamps on every floor can turn the front of the tower into one picture. It costs $600k, plays from 8 to 11 PM, and up to 20% more visitors come out to see it. After about a week people have seen a picture, so change it now and then. Choose it on the City page, under Light show.
 - **The home team**: Plays a season every 28 days. With a Sports Arena the home games are in your tower, and a cup means a parade.
 - **Elections**: Every eight weeks. You can back a candidate, and each mayor changes the rules until the next one:
 - **Build higher**: Permits and land cost a quarter less.
@@ -299,7 +309,7 @@ How often they come is up to you: Menu, Surprises. Disasters can be turned off o
 - **Straight up**: One tall tower, as fast as the money allows.
 - **Grand hotel**: Homes to begin with, then floor after floor of guests.
 - **Showtime**: Arcades, clubs, theaters. The whole city comes to you.
-- **Deep roots**: Digs all fifteen levels early and fills them: labs, capsule hotels, a rink, a cinema and most other places to go out.
+- **Deep roots**: Digs all fifteen levels early and fills them: a rink, clubs, a cinema and most other places to go out near the street, machines below them, and a cavern at the bottom.
 - **Full house**: Small rooms at low prices, so nothing stays empty.
 
 <a id="g-scen"></a>

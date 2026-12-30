@@ -230,7 +230,11 @@ function chooseCat(id) {
   if (openCat !== 'look') showGround();
 }
 function showGround() { // the tray would cover the street, or the basement for rooms that belong there: lift the view so there is something to build on
-  const low = TYPES[tool] && TYPES[tool].maxF ? TYPES[tool].maxF - 1 : 0, lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + (cam.y - low * 3) * cam.z; if (g > lim && (low || g < innerHeight + 60)) { const z = Math.max(cam.z, (innerHeight - lim) / (low * 3 + 156)); flyTo(cam.x, low * 3 + (lim - innerHeight / 2) / z, z, 380); } // the ground is 160 deep, so from far away come a little closer
+  if (TYPES[tool] && TYPES[tool].maxF) { // down to the layer this room is made for, between the top bar and the tray
+    const L = SUITS[tool] != null ? LAYER[SUITS[tool]] : ['', -2, -13], hi = L[1] * 3 + 6, lo = L[2] * 3 - 1, a = $('hud').getBoundingClientRect().bottom + 8, b = innerHeight - $('dock').offsetHeight - 16, at = y => innerHeight / 2 + (cam.y - y) * cam.z; if (b - a < 120 || (cam.z >= 5 && at(hi) > a - 6 && at(lo) < b + 6)) return;
+    const z = clamp((b - a) / (hi - lo), 5, 18); return flyTo(clamp(cam.x, G.lotL + 20, G.lotR - 20), (hi + lo) / 2 + ((a + b) / 2 - innerHeight / 2) / z, z, 450);
+  }
+  const low = 0, lim = innerHeight - $('dock').offsetHeight - 24, g = innerHeight / 2 + (cam.y - low * 3) * cam.z; if (g > lim && (low || g < innerHeight + 60)) { const z = Math.max(cam.z, (innerHeight - lim) / (low * 3 + 156)); flyTo(cam.x, low * 3 + (lim - innerHeight / 2) / z, z, 380); } // the ground is 160 deep, so from far away come a little closer
 }
 function chooseTool(t) {
   const I = toolInfo(t); if (G.stars < I.star) { reading = t; return buildTray(); }

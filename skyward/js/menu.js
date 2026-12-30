@@ -87,7 +87,7 @@ function cleanSave(d) { // a file can hold anything, so check it before letting 
     if (Array.isArray(o.names)) o.names = o.names.slice(0, 20).map(n => String(n).slice(0, 60)); else delete o.names; tidyUp(o); if (o.biz) o.biz = String(o.biz).slice(0, 60);
   }
   if (d.slabs.some(s => !Array.isArray(s) || !isInt(s[0], MINF, MAXF) || !isInt(s[1], X0, X1 - 1) || !isInt(s[2], 1, X1 - s[1]))) return null;
-  const L = d.ledger || {}, list = v => Array.isArray(v) ? v.filter(Boolean) : [], dt = {}; d.ledger = { inc: num0(L.inc), exp: num0(L.exp), days: list(L.days).slice(0, 14).map(r => ({ day: num0(r.day), inc: num0(r.inc), exp: num0(r.exp) })) };
+  const L = d.ledger || {}, list = v => Array.isArray(v) ? v.filter(Boolean) : [], dt = {}; d.ledger = { inc: num0(L.inc), exp: num0(L.exp), gift: num0(L.gift), n: num0(L.n), days: list(L.days).slice(0, 14).map(r => ({ day: num0(r.day), inc: num0(r.inc), exp: num0(r.exp), gift: num0(r.gift), n: num0(r.n) })) };
   d.log = list(d.log).slice(0, 120).map(l => { const r = { d: num0(l.d), text: String(l.text).slice(0, 300) }; if (typeof l.k === 'string') r.k = l.k.slice(0, 16); if (isInt(l.id, 1, 1e7)) r.id = l.id; if (l.big) r.big = 1; return r; }); d.hist = list(d.hist).filter(Array.isArray).slice(-240).map(r => Array.from({ length: clamp(r.length, 6, 8) }, (_, i) => num0(r[i])));
   for (const t in TYPES) if (d.defTier && isInt(d.defTier[t], 0, 2)) dt[t] = d.defTier[t]; d.defTier = dt; d.nextId = Math.max(num0(d.nextId), max + 1); d.name = String(d.name || '').slice(0, 28); d.speed = isInt(d.speed, 0, 4) ? d.speed : 1; return d;
 }

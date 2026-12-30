@@ -12,9 +12,9 @@ function flyTo(x, y, z = cam.z, ms = 650) {
   if (calm() || ms <= 0) { Object.assign(cam, to); return; } flight = { a: { ...cam }, b: to, t: 0, ms };
 }
 function homeView() { // the whole tower, or a cosy view of a small one
-  let top = 0, lo = 60, hi = 60; for (const o of allObjs()) { top = Math.max(top, o.top != null ? o.top : topOf(o)); lo = Math.min(lo, o.x); hi = Math.max(hi, o.x + o.w); }
-  const h = Math.max(18, (top + 1) * 3), usable = Math.max(200, innerHeight - 230), z = clamp(Math.min(usable / (h + 9), innerWidth * .8 / Math.max(34, hi - lo)), minZoom(), 26);
-  return { x: (lo + hi) / 2, y: h / 2 + 1 - 8 / z, z };
+  let top = 0, low = 0, lo = 60, hi = 60; for (const o of allObjs()) { top = Math.max(top, o.top != null ? o.top : topOf(o)); low = Math.min(low, o.bot != null ? o.bot : o.f); lo = Math.min(lo, o.x); hi = Math.max(hi, o.x + o.w); }
+  const h = Math.max(18, (top + 1) * 3), usable = Math.max(200, innerHeight - 230), deep = -low * 3, z = clamp(Math.min(usable / (h + deep + 9), innerWidth * .8 / Math.max(34, hi - lo)), minZoom(), 26);
+  return { x: (lo + hi) / 2, y: (h - deep) / 2 + 1 - 8 / z, z };
 }
 function zoomAt(f, sx, sy) { flight = null; const z = clamp((zoomTo ? zoomTo.z : cam.z) * f, minZoom(), MAXZ); zoomTo = { z, sx, sy }; }
 function applyZoom(z, sx, sy) { const a = View.toWorld(sx, sy); cam.z = clamp(z, minZoom(), MAXZ); const b = View.toWorld(sx, sy); cam.x += a.x - b.x; cam.y += a.y - b.y; }

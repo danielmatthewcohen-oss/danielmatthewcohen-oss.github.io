@@ -280,6 +280,7 @@ function pickTransport(p, leg) {
 // ---------- names ----------
 const BIZ = {
   office: { a: ['Bright', 'North', 'Copper', 'Blue Heron', 'Paper Kite', 'Slate', 'Juniper', 'Tidewater', 'Third Rail', 'Open Field', 'Quiet Fox', 'Lantern', 'Granite', 'Hazel', 'Sundial', 'Westerly', 'Kestrel', 'Marigold', 'Longview', 'Cobalt', 'Fernhill', 'Harbor', 'Signal', 'Tandem', 'Oak & Iron', 'Lowercase', 'Parallel', 'Driftwood', 'Meridian Park', 'Silver Birch'], b: ['Labs', 'Studio', 'Partners', 'Analytics', 'Legal', 'Capital', 'Robotics', 'Architects', 'Media', 'Health', 'Energy', 'Logistics', 'Design', 'Software', 'Research', 'Insurance', 'Biotech', 'Consulting', 'Travel', 'Foods'] },
+  lab: { a: ['Halden', 'Curie Row', 'North Star', 'Blackwood', 'Aster', 'Bellwether', 'Quill', 'Orchard Lane'], b: ['Laboratory', 'Institute', 'Research'] },
   cafe: { a: ['Second Pour', 'The Early Bird', 'Saffron & Rye', 'Tin Kettle', 'Plum Street', 'Little Harbor', 'Morning Table', 'The Copper Spoon', 'Fig & Barley', 'Corner Window', 'Salt Bakery', 'Green Apron'], b: ['Café', 'Kitchen', 'Coffee', 'Eatery'] },
   shop: { a: ['Loom & Thread', 'Field Notes Goods', 'Velvet Room', 'Ottoline', 'Pine & Co.', 'Marlowe Lane', 'Sable', 'The Hat Box', 'Lark', 'Indigo Row', 'Weekend Supply', 'Maison Petal', 'Bluebird Books', 'Form & Vessel'], b: [''] },
   restaurant: { a: ['The Long Table', 'Ember & Ash', 'Olive & Thyme', 'Casa Luna', 'The Brass Fork', 'Jade Garden', 'Little Lisbon', 'Smoke & Salt', 'Paper Crane', 'Nonna Pia'], b: [''] },
@@ -292,7 +293,7 @@ const BIZ = {
   cinema: { a: ['The Aurora', 'Lumen', 'The Starling', 'Paradise Row', 'The Velvet'], b: ['Cinema', 'Picture House'] },
 };
 function bizName(o) {
-  const B = BIZ[catOf(o.type)]; if (!B) return '';
+  const B = BIZ[o.type] || BIZ[catOf(o.type)]; if (!B) return '';
   const h = hash(o.id * 7 + 3 + (o.nth || 0) * 131);
   const a = B.a[Math.floor(h * B.a.length)], b = B.b[Math.floor(hash(o.id * 13 + 5 + (o.nth || 0) * 17) * B.b.length)];
   return (a + ' ' + b).trim();
@@ -1004,9 +1005,9 @@ const inJar = k => G.jar && (!k || G.jar.k === k) ? G.jar.n : 0; // what is put 
 const spare = () => G.money - plan().res * 1000 - inJar(), purse = k => spare() + inJar(k); // money for everyday building, and for the big thing the jar is for
 // One thing at a time: what the card says comes next gets its turn. Until then nothing else of any size is bought, unless there is money for both.
 const wished = new Map(); let turn = null; // everything autopilot wanted and could not pay for this hour; what goes first, since when
-function afford(n, what) { if (spare() <= n) return saveFor(n, what); if (!turn || turn.what === what || n < turn.cost * .15 || spare() - n >= turn.cost) return true; wished.set(what, n); return false; }
+function afford(n, what) { if (spare() <= n) return saveFor(n, what); if (!turn || turn.what === what || spare() - n >= turn.cost) return true; if (turn.side + n < turn.cost * .1) { turn.side += n; return true; } wished.set(what, n); return false; } // small things may take a tenth of it, all together
 function takeTurns() { // at the end of the hour: stay with the same thing while it is still wanted, for three days at most
-  const c = turn && today() - turn.day < 3 ? wished.get(turn.what) : 0; if (c) turn.cost = Math.round(c); else turn = apNote && apNote.k === 'save' ? { what: apNote.what, cost: apNote.cost, day: today() } : null;
+  const c = turn && today() - turn.day < 3 ? wished.get(turn.what) : 0; if (c) turn.cost = Math.round(c); else turn = apNote && apNote.k === 'save' ? { what: apNote.what, cost: apNote.cost, day: today(), side: 0 } : null;
   if (turn && (!apNote || apNote.k === 'save')) apNote = { k: 'save', cost: turn.cost, what: turn.what };
 }
 function apLog(msg) { toast('Autopilot: ' + msg.charAt(0).toLowerCase() + msg.slice(1), 'auto'); }
@@ -1284,13 +1285,13 @@ function apRepairs() { // the elevators first, then what people live and work in
 }
 function padSpot() { for (const full of [1, 0]) for (const B of blocks()) for (const x of [B.L + 2, B.R - 13, B.L, B.R - 11]) { const r = checkPad(x); if (r.ok && (!full || r.n >= PAD.w)) return x; } return null; }
 let dugAt = -1;
-const aRoom = t => t === 'parking' ? 'a parking garage' : `${anA(TYPES[t].name)} ${TYPES[t].name.toLowerCase()}`, tellOpened = u => apLog(`Opened ${aRoom(u.type)} on ${flName(u.f)}`), dearBelow = t => TYPES[t].cost >= 6e5; // the dear ones come out of the savings jar
+const downThere = t => aRoom(t) + (/underground/i.test(TYPES[t].name) ? '' : ' underground'), aRoom = t => t === 'parking' ? 'a parking garage' : `${anA(TYPES[t].name)} ${TYPES[t].name.toLowerCase()}`, tellOpened = u => apLog(`Opened ${aRoom(u.type)} on ${flName(u.f)}`), dearBelow = t => TYPES[t].cost >= 6e5; // the dear ones come out of the savings jar
 function apBelow() { // one more useful thing underground, as deep as the plan likes to go
   const deep = h2full() || G.stars >= 5 ? -MINF : Math.min(-MINF, Math.round(plan().deep)); if (G.stars < 2) return; // with nowhere left to go up, every plan goes down
   if (dugAt !== srev && spare() > 200000) { dugAt = srev; const cut = allObjs().find(o => o.f < 0 && TYPES[o.type] && o.type !== 'power' && o.type !== 'dock' && !route(0, o.f)); if (cut) linkDown(cut.f); }
   if (!quiet && G.stars >= 3 && count('parking') >= 2) { const q = nextRelic(); if (q && afford(q.cost * 1.2 + 90000, `digging out ${RELICS[q.k].it}`) && digOut(q.r)) { linkDown(q.f); return apLog(`Dug out ${RELICS[q.k].it} on ${flName(q.f)}. ${RELICS[q.k].gives} from now on`); } }
   if (!deep || (rooted() && !h2full())) return;
-  for (const [t, fs] of belowWants(deep)) if (dearBelow(t) ? purse(t) >= TYPES[t].cost * 1.1 + 30000 : spotBelow(t, fs) && afford(TYPES[t].cost * (TYPES[t].cat ? 2 : 1.3) + 90000, `${aRoom(t)} underground`)) { const u = digFor(t, fs); if (u) { paidJar(t); return tellOpened(u); } }
+  for (const [t, fs] of belowWants(deep)) if (dearBelow(t) ? purse(t) >= TYPES[t].cost * 1.1 + 30000 : spotBelow(t, fs) && afford(TYPES[t].cost * (TYPES[t].cat ? 2 : 1.3) + 90000, downThere(t))) { const u = digFor(t, fs); if (u) { paidJar(t); return tellOpened(u); } }
 }
 let shareAt = -1, shareIs = 0; const DIG_SHARE = [0, .05, .15, .3, .45, .6]; // how much floor below ground for each one above, by stars: homes have to pay for the first of it
 function belowShare() { if (shareAt !== srev) { shareAt = srev; let a = 0, b = 1; for (const o of allObjs()) if (TYPES[o.type] && o.type !== 'lobby') o.f < 0 ? a += o.w * hOf(o) : b += o.w * hOf(o); shareIs = a / b; } return shareIs; }
@@ -1320,7 +1321,7 @@ function bigPlan() { // what the next star asks for first, or an elevator people
   const st = G.stars, L = []; if (liftFund) return { k: 'lift', cost: liftFund.cost, what: liftFund.what, s: 1 };
   if (st === 4 && reach() >= plan().save * STAR_REQS[5][0][2]) { if (!count('metro')) L.push({ k: 'metro', cost: TYPES.metro.cost + 200000, what: 'the subway station', s: .8 }); if (!G.pad) L.push({ k: 'pad', cost: PAD.cost + 100000, what: 'a helipad on the roof', s: .8 }); if (!count('garden') && towerTop() >= 50) L.push({ k: 'garden', cost: TYPES.garden.cost + 200000, what: 'the Sky Garden', s: .8 }); }
   if (st >= 5 && !count('observatory') && towerTop() >= 68) L.push({ k: 'observatory', cost: TYPES.observatory.cost + 300000, what: 'the observatory', s: .5 });
-  if (st >= 3) { const n = nextDig(); if (n) L.push({ k: n[0], cost: TYPES[n[0]].cost * 1.1 + 30000, what: `${aRoom(n[0])} underground`, s: .4 }); }
+  if (st >= 3) { const n = nextDig(); if (n) L.push({ k: n[0], cost: TYPES[n[0]].cost * 1.1 + 30000, what: downThere(n[0]), s: .4 }); }
   if (!quiet) L.push(...HOOK.big()); const M = L.filter(p => !(jarOff.get(p.k) > today())), now = G.jar && M.find(p => p.k === G.jar.k); return now && (M[0].s < .8 || now.s >= .8) ? now : M[0] || null; // it sticks to its choice, unless a star is at stake
 }
 function jarHour() { // each hour that autopilot works

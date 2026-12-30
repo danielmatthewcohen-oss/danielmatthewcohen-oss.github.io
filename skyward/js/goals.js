@@ -116,6 +116,7 @@ function missing() { // the big rooms this tower should have by now
 }
 const wish = f => { for (const t of missing()) if (purse(t) > TYPES[t].cost * 1.2 && (t === 'garden' ? f >= 50 : f >= KEEP[t][0] && f <= KEEP[t][2])) return t; return ''; };
 function extras() { // hourly: the big rooms on floors that are already there, and a hand for the right candidate
+  apBeam();
   const h = clock(), full = towerTop() >= Math.min(34, G.top) || h2full(), ra = BLOCKS[0].wings[1][0]; for (const t of full ? missing() : []) {
     const T = TYPES[t]; if (purse(t) < T.cost + 200000) { if (T.cost < 5e5) saveFor(T.cost + 200000, `${anA(T.name)} ${T.name}`); continue; } // the dear ones come out of the savings jar
     let f = t === 'garden' ? gardenSpot() || clearWing(50, 20, undefined, tallOf(t)) : clearWing(KEEP[t][0], T.w, KEEP[t][2], tallOf(t)); if (f && checkUnit(t, f, ra).ok) { opening(placeUnit(t, f, ra)); paidJar(t); apLog(`Opened ${anA(T.name)} ${T.name} on ${flName(f)}`); break; }
@@ -123,7 +124,7 @@ function extras() { // hourly: the big rooms on floors that are already there, a
   const r = G.town && G.town.race; if (r && r.bk < 0 && h > 12 && spare() > backCost() * 5) { const want = [offers().length && canGrow() ? 'builder' : '', 'transit', 'thrift', 'homes', 'night', 'green'], i = r.c.map((c, i) => [want.indexOf(c.p), i]).filter(q => q[0] >= 0).sort((a, b) => a[0] - b[0])[0]; if (i) back(i[1]); }
 }
 const big = () => { // what the savings jar is for: a landmark, or more room once the city's limit is reached
-  const full = towerTop() >= Math.min(34, G.top) || h2full(), L = full ? missing().filter(t => TYPES[t].cost > 5e5).map(t => ({ k: t, cost: TYPES[t].cost + 200000, what: `${anA(TYPES[t].name)} ${TYPES[t].name}`, s: .5 })) : [], o = canGrow() && h2full() && offers()[0]; if (o) L.push({ k: 'permit', cost: o.cost, what: o.name, s: .65 }); return L;
+  const full = towerTop() >= Math.min(34, G.top) || h2full(), L = full ? missing().filter(t => TYPES[t].cost > 5e5).map(t => ({ k: t, cost: TYPES[t].cost + 200000, what: `${anA(TYPES[t].name)} ${TYPES[t].name}`, s: .5 })) : [], o = canGrow() && h2full() && offers()[0]; if (G.stars >= BEAM.star && !G.beam) L.unshift({ k: 'beam', cost: BEAM.cost, what: 'lights on the front of the tower', s: .4 }); if (o) L.push({ k: 'permit', cost: o.cost, what: o.name, s: .65 }); return L;
 };
 function expand() { // everything the city allows is built: the next permit or lot
   const o = canGrow() && offers()[0]; if (!o || purse('permit') < o.cost) return false;

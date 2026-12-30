@@ -36,7 +36,7 @@ function tick(now) {
   if (speed && !modalOpen()) { acc += dt * SPEEDS[speed]; let n = 0; while (acc >= 1) { step(); acc -= 1; if (++n % 4 === 0 && performance.now() - t0 > 11) { acc = Math.min(acc, .99); break; } } }
   const busy = performance.now() - t0, frac = speed ? Math.min(1, acc) : 1;
   moveCam(dt, frac); if (thumbQueue.length && View.ready) makeThumb(); const jolt = shakeCam(dt); if (jolt) { cam.x += jolt[0]; cam.y += jolt[1]; }
-  View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? undefined : photoHour }); if (now - stripAt > 1200) { stripAt = now; fillStrip(); } if (wantShot) takeShot();
+  View.frame(dt, frac, { rate: rateView, weather: prefs.weather, hour: photoHour == null ? beamHour() : photoHour }); if (now - stripAt > 1200) { stripAt = now; fillStrip(); } if (wantShot) takeShot();
   if (!document.body.classList.contains('shoot')) drawOverlay(dt); if (jolt) { cam.x -= jolt[0]; cam.y -= jolt[1]; } tunePicture(dt, busy);
   if (now - slowAt > 220) { slowAt = now; updateHud(); refreshPanel(); drawMini(); Sound.update(View.env, cam.z); coachCheck(); drawBrain(); drawAim(); drawRates(); mullCheck(); drawAlert(); runPractice(); tourCheck(); }
 }

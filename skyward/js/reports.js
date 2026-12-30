@@ -87,7 +87,7 @@ function drawCharts() {
   if ($('c2') && D.length > 1) chart($('c2'), { days: D.map(r => r.day), bars: true, series: [{ name: 'Income', data: D.map(r => r.inc) }, { name: 'Spending', data: D.map(r => r.exp) }], value: fmt });
   if ($('c3') && H.length > 1) chart($('c3'), { days, series: [{ name: 'Tenants', data: H.map(r => r[2]) }], value: num });
   if ($('c5')) { const V = H.filter(r => r[6] != null); if (V.length > 1) chart($('c5'), { days: V.map(r => r[0]), series: [{ name: 'Visitors', data: V.map(r => r[6]) }], value: num }); }
-  if ($('c4')) drawCurve();
+  if ($('c4')) drawCurve(); drawLampics();
 }
 
 // ---------- pieces the pages share ----------
@@ -226,5 +226,5 @@ function deskClick(t, d) { // true when it was for the desk
   if (d.def) { const [ref, i] = d.def.split(':'); setPrice(typesFor(ref), +i); return again(); }
   if (d.hold) { const T = typesFor(d.hold), on = !T.every(byMe); for (const x of T) setHold(x, on); save(); showToast(on ? 'These prices are yours now' : 'Autopilot sets these prices again', 'auto'); return again(); }
   if (d.sw) { flipSwitch(t, d.sw); return true; }
-  if (labClick(d)) return again(); return aimClick(d) || pilotClick(d);
+  if (labClick(d)) return again(); return aimClick(d) || beamClick(d) || pilotClick(d);
 }

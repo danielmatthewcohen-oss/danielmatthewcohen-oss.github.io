@@ -62,6 +62,8 @@ const freshLife = () => ({ fame: 0, fl: 0, vis: 0, visN: 0, trash: 0, grace: 0, 
   lab: freshLab(),
   // what lies buried around the tower: [kind, floor, column, the exhibit once it is dug out]
   relics: null,
+  // the lamps on the front: which picture, its two colors, the words, since when
+  beam: null,
   // what autopilot is saving up for
   jar: null });
 let vip = null; // whoever is visiting right now
@@ -78,6 +80,7 @@ function cleanLife(o) { // from a save
   { const Q = o.quake; if (Q && typeof Q === 'object' && N(Q.n) > 0) b.quake = { m: clamp(+Q.m || 5, 1, 9), d: N(Q.d), n: N(Q.n), lost: N(Q.lost) }; b.quakes = Math.max(0, N(o.quakes)); b.damp = o.damp ? 1 : 0; }
   if (o.pad && Number.isFinite(+o.pad.x)) b.pad = { x: clamp(N(o.pad.x), b.lotL, b.lotR - 12) }; if (b.rave && !b.raves) b.raves = 1;
   { const J = o.jar; if (J && typeof J === 'object' && J.what && N(J.cost) > 0) b.jar = { k: S(J.k, 14), what: S(J.what, 80), cost: N(J.cost), n: clamp(N(J.n), 0, N(J.cost)), full: N(J.full) }; }
+  { const L = o.beam; if (L && typeof L === 'object') { b.beam = newBeam(Object.hasOwn(BEAMS, S(L.k, 12)) ? L.k : undefined); for (const k of ['a', 'b']) if (Object.hasOwn(BEAM_COLS, S(L[k], 12))) b.beam[k] = L[k]; b.beam.w = S(L.w, 14); b.beam.d = Math.max(0, N(L.d)); for (const k of ['own', 'off', 're']) b.beam[k] = L[k] ? 1 : 0; } }
   if (Array.isArray(o.relics)) { const seen = new Set(); b.relics = o.relics.filter(r => r && Object.hasOwn(RELICS, String(r.k)) && !seen.has(r.k) && seen.add(r.k)).map(r => ({ k: r.k, f: clamp(N(r.f), MINF, -3), x: clamp(N(r.x), X0, X1 - 14), id: Math.max(0, N(r.id)) })); }
   b.lab = cleanLab(o.lab); for (const k of ['goal', 'cups', 'town', 'sc', 'cast']) b[k] = HOOK.clean(k, o[k]) || b[k]; return b;
 }
@@ -109,7 +112,7 @@ function checkFame() {
   else if (l < G.fl && G.fame < FAME_WORD[G.fl][0] - 3) { const was = FAME_PERK[G.fl]; G.fl--; toast(`Your fame slipped to ${Math.round(G.fame)}`, 'warn', { k: 'spark', more: `Lost for now: ${was.charAt(0).toLowerCase() + was.slice(1)}`, page: 'fame' }); }
 }
 function crowd() { // how many people are up for a visit; 1 is an ordinary mid-size tower
-  const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (1 + .33 * Math.max(0, ...objsOf('metro').map(m => shut(m) ? 0 : suits(m)))) * (relicOn('tram') ? 1.1 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * HOOK.pull();
+  const d = today(); return (.3 + .5 * Math.min(1, G.pop / 2500) + 1.3 * G.fame / 100) * (1 + .33 * Math.max(0, ...objsOf('metro').map(m => shut(m) ? 0 : suits(m)))) * (relicOn('tram') ? 1.1 : 1) * (festive(d) ? 1.4 : 1) * (G.press > d ? 1.25 : 1) * beamPull() * HOOK.pull();
 }
 HOOK.tonight = () => 0; // how many a game, a talk or an open day brings in this hour
 function guests(u, h, we) { // people turning up in this hour, before crowds and prices
@@ -152,7 +155,7 @@ const EATS = { cafe: 1, restaurant: 1, foodhall: 1 }; let fedRev = -1, fedWas = 
 function fedWell(u) { // what fresh food from below adds where people eat
   if (!EATS[u.type]) return 1; if (fedRev === rev) return fedWas; fedRev = rev; const n = objsOf('farm').reduce((a, o) => a + (shut(o) ? 0 : perk(o, 'cap') * suits(o)), 0); return fedWas = n ? 1 + .2 * Math.min(1, n * 10 / Math.max(1, eateries())) : 1;
 }
-function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.type] ? SHAFTS[o.type].upkeep * o.cars.length : (TYPES[o.type] && TYPES[o.type].upkeep) || 0; return up + (G.pad ? PAD.upkeep : 0); }
+function fullUpkeep() { let up = 0; for (const o of allObjs()) up += SHAFTS[o.type] ? SHAFTS[o.type].upkeep * o.cars.length : (TYPES[o.type] && TYPES[o.type].upkeep) || 0; return up + (G.pad ? PAD.upkeep : 0) + (G.beam && !G.beam.off ? BEAM.upkeep : 0); }
 const saved = up => Math.min(up / 2, 8000 * objsOf('power').reduce((a, u) => a + (shut(u) ? 0 : roomy(u) * perk(u, 'cap') * suits(u)), 0));
 const upkeep = () => { const up = fullUpkeep(); return Math.round((up - saved(up)) * HOOK.tax()); };
 
@@ -407,6 +410,18 @@ function vipHour(h, d) { // once an hour: is somebody on the way, here, or overd
   if (!vip) { V.k = 'due'; V.d = d + 1; } else if (d > V.d + 1 || (d > V.d && h >= 13)) { const p = vip; if (p.vs.length || p.vn) { verdict(p); } else { vip = null; V.k = 'due'; V.d = d + 1; } p.vip = ''; if (p.home && G.objs[p.home]) { p.checkout = true; startTrip(p, 0); } } // lost on the way, or their room is gone: they come back tomorrow
 }
 
+// ---------- the tower lights ----------
+const BEAM = { cost: 600000, star: 4, upkeep: 2000, from: 20, to: 23, draw: .2, old: 6 }; // it plays in these hours, this many more people come out to see it, and after so many days they have seen it
+const BEAMS = { waves: 'Waves', heart: 'Hearts', words: 'Words', stars: 'Falling stars', stripes: 'Stripes', beat: 'Music', rings: 'Rings', rainbow: 'Rainbow', fish: 'Aquarium' };
+const BEAM_COLS = { gold: ['Gold', 0xffc02e], red: ['Red', 0xff3048], pink: ['Pink', 0xff5fb0], purple: ['Purple', 0x8a4dff], blue: ['Blue', 0x2f6bff], teal: ['Teal', 0x1fd6c0], green: ['Green', 0x3ddc64], white: ['White', 0xf2f4ff] };
+const newBeam = (k = 'waves') => ({ k, a: 'teal', b: 'purple', w: '', d: G ? today() : 0, own: 0, off: 0, re: 0 }), beamNew = () => G.beam ? clamp(1 - (today() - G.beam.d - BEAM.old) * .1, .3, 1) : 0;
+const beamOn = (h = clock()) => !!G.beam && !G.beam.off && G.dark <= G.tick && h >= BEAM.from && h < BEAM.to, beamPull = () => beamOn() ? 1 + BEAM.draw * beamNew() : 1;
+function fitBeam() { if (G.beam || G.stars < BEAM.star || G.money < BEAM.cost) return false; spend(BEAM.cost); G.beam = newBeam(); return true; }
+function apBeam() { // autopilot: a new picture once people have seen this one, unless the player chose it
+  const B = G.beam; if (!B) { if (G.stars >= BEAM.star && purse('beam') >= BEAM.cost && fitBeam()) { paidJar('beam'); apLog('Put lights on the front of the tower. The show starts at 8 PM'); } return; }
+  if (B.own || B.off || beamNew() > .75) return; B.k = pick(Object.keys(BEAMS).filter(k => k !== B.k)); [B.a, B.b] = pick([['teal', 'purple'], ['gold', 'blue'], ['pink', 'blue'], ['white', 'blue'], ['green', 'teal'], ['gold', 'red'], ['red', 'purple']]); B.d = today(); apLog(`Changed the light show to ${BEAMS[B.k].toLowerCase()}`);
+}
+
 // ---------- the helipad ----------
 // It is not part of any floor: it stands on the roof, and rises with it whenever the tower grows.
 const PAD = { w: 12, cost: 900000, move: 60000, upkeep: 3000, star: 3, minF: 10, fee: 7000 };
@@ -487,7 +502,7 @@ const LINES = { // on: the kinds of room, or a whole category. does: one step, i
   screen: { name: 'Cinemas and theaters', icon: 'mask', on: ['cinema', 'theatre'], does: '6% more guests, and shows stay fresh longer', draw: .06, w: 1.1, steps: ['Sound from everywhere', 'Reclining seats', 'Laser light'] },
   night:  { name: 'Nightlife', icon: 'music', on: ['club', 'jazz', 'ballroom'], does: 'A quarter less noise, and 6% more from every guest', pay: .06, w: 1, steps: ['Floating floors', 'Double doors', 'Silent walls'] },
   play:   { name: 'Games and sports', icon: 'ball', on: ['arcade', 'bowling', 'rink', 'arena'], does: '10% more guests, and room for them', draw: .1, seats: .1, w: 1.1, steps: ['Quicker turnstiles', 'Team play', 'Instant replays'] },
-  wonder: { name: 'Sights', icon: 'spark', on: ['aquarium', 'garden', 'spa', 'observatory', 'cavern', 'relic', 'forum'], does: '8% more fame, and 6% more guests', draw: .06, fame: .08, w: 1.2, steps: ['Audio guides', 'Evening lights', 'Tours behind the scenes'] },
+  wonder: { name: 'Sights', icon: 'spark', on: ['aquarium', 'garden', 'spa', 'observatory', 'cavern', 'relic', 'forum'], does: '10% more guests, and 8% more fame', draw: .1, fame: .08, w: 1.2, steps: ['Audio guides', 'Evening lights', 'Tours behind the scenes'] },
   lift:   { name: 'Elevators', icon: 'lift', does: 'Every car takes 12% more people', w: 2.2, steps: ['Wider doors', 'Slim motors', 'Cars that share the calls'] },
   green:  { name: 'Machinery', icon: 'recycle', on: ['recycle', 'power', 'farm', 'dock'], does: 'Recycling, power, farms and docks do 15% more', cap: .15, w: .8, steps: ['Smart sorting', 'Heat pumps', 'Robot carts'] },
 };

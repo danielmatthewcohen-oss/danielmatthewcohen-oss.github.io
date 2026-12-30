@@ -235,7 +235,7 @@ void main(){ vec4 a=texture(uDay,vUv), b=texture(uLit,vUv); if(a.a<.02&&b.a<.02)
 
 // flat shapes of light in the scene: the neon name on the roof, searchlights, the drone's beam
 const VS_GLOW = GLSL_HEAD + `uniform mat4 uVP; uniform vec3 uO, uU, uV; uniform vec2 uT; out vec2 vQ, vE; void main(){ vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1); vQ=q; vE=vec2(q.x-.5,1.)*mix(uT.x,uT.y,q.y); gl_Position=uVP*vec4(uO+uU*(q.x-.5)*mix(uT.x,uT.y,q.y)+uV*q.y,1.); }`;
-const FS_GLOW = GLSL_HEAD + `in vec2 vQ, vE; uniform sampler2D uTx; uniform float uText, uFade; uniform vec3 uCol; out vec4 o; void main(){ float a; if(uText>.5) a=texture(uTx,vec2(vQ.x,1.-vQ.y)).a; else { float e=max(0.,1.-2.*abs(vE.x/vE.y)); a=e*e*pow(clamp(1.-vQ.y,0.,1.),uFade); } o=vec4(uCol,a); }`;
+const FS_GLOW = GLSL_HEAD + `in vec2 vQ, vE; uniform sampler2D uTx; uniform float uText, uFade; uniform vec3 uCol; out vec4 o; void main(){ float a; if(uText>1.5){ vec4 t=texture(uTx,vec2(vQ.x,1.-vQ.y)); if(uText>2.5){ o=vec4(0.,0.,0.,step(.01,t.a)*uFade); return; } vec2 k=fract(vQ*vec2(textureSize(uTx,0))); o=vec4(pow(t.rgb,vec3(1.9))*uCol,t.a*smoothstep(.02,.12,k.y)*smoothstep(.98,.72,k.y)*smoothstep(0.,.2,k.x)*smoothstep(1.,.8,k.x)); return; } if(uText>.5) a=texture(uTx,vec2(vQ.x,1.-vQ.y)).a; else { float e=max(0.,1.-2.*abs(vE.x/vE.y)); a=e*e*pow(clamp(1.-vQ.y,0.,1.),uFade); } o=vec4(uCol,a); }`;
 
 const FS_DOWN = GLSL_HEAD + `in vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uFirst; out vec4 o;
 vec3 g(vec2 d){ vec3 c=texture(uT,vUv+d*uPx).rgb; c=min(c,vec3(20.)); if(uFirst>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.85,2.2,l); } return c; }

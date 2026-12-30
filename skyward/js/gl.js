@@ -496,6 +496,21 @@ const View = (() => {
     g.font = font; if ('letterSpacing' in g) g.letterSpacing = '10px'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, c.width / 2 + 5, 68, c.width - 16);
     if (sign.t) gl.deleteTexture(sign.t); sign.t = tex(c.width, c.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR); gl.bindTexture(gl.TEXTURE_2D, sign.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); sign.text = text; sign.a = c.width / c.height;
   }
+  // the tower as a screen: one lamp for every two tiles of every floor, worked out twenty times a second and laid over the front (the pictures are in lights.js)
+  const led = { t: null, w: 0, h: 0, rev: -1, at: -1, on: null, px: null };
+  function drawLed(q) {
+    if (!G.beam || G.beam.off || inDark() || rateView || typeof beamNow !== 'function') return; const h = env.hour, dim = smooth(BEAM.from, BEAM.from + .25, h) * smooth(BEAM.to, BEAM.to - .2, h) * env.night; if (dim < .02) return;
+    const top = highest(), near = (top + 1) * 3 * cam.z / H, k = dim * smooth(2.6, 1.4, near) * (tool !== 'look' ? .35 : 1); if (k < .02 || top < 3) return; // up close the rooms matter, not the picture
+    const L0 = G.lotL, w = (G.lotR - G.lotL) >> 1, n = top + 1; if (led.w !== w || led.h !== n) { if (led.t) gl.deleteTexture(led.t); led.t = tex(w, n, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST); led.w = w; led.h = n; led.px = new Uint8Array(w * n * 4); led.on = new Uint8Array(w * n); led.rev = -1; }
+    if (led.rev !== rev) { led.rev = rev; led.at = -1; for (let f = 0; f < n; f++) for (let i = 0; i < w; i++) led.on[f * w + i] = f && cell(f, L0 + i * 2) ? 1 : 0; }
+    gl.bindTexture(gl.TEXTURE_2D, led.t); if (led.at < 0 || (time - led.at > .05 && !calm()) || time < led.at || time - led.at > 2) {
+      led.at = time; const N = beamNow(), show = LAMPS[N.k], tall = n * 3, mid = 60 - L0, t = calm() ? 0 : time, px = led.px; lampA = beamRGB(N.a); lampB = beamRGB(N.b); if (N.k === 'words') wordDots(beamText(N));
+      for (let f = 1; f < n; f++) for (let i = 0, o = (n - 1 - f) * w * 4; i < w; i++, o += 4) { if (!led.on[f * w + i]) { px[o + 3] = 0; continue; } show(i * 2 + 1 - mid, f * 3 + 1.5, tall, t); px[o] = lamp[0] * 255; px[o + 1] = lamp[1] * 255; px[o + 2] = lamp[2] * 255; px[o + 3] = clamp(lamp[3], 0, 1) * 255; }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    }
+    f3(q, 'uO', [L0 + w, 0, .35]); f3(q, 'uU', [w * 2, 0, 0]); f3(q, 'uV', [0, n * 3, 0]); gl.uniform2f(q.u.uT, 1, 1); f1(q, 'uText', 3); f1(q, 'uFade', .72 * k); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); // the rooms step back a little
+    const v = 1.7 * k; f3(q, 'uCol', [v, v, v]); f1(q, 'uText', 2); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
   function drawLights(vp) {
     const q = P.glow, r = roof; gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.uVP, false, vp); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); i1(q, 'uTx', 0);
     const quad = (o, u, v, t, c, text, fade = 1.4) => { f3(q, 'uO', o); f3(q, 'uU', u); f3(q, 'uV', v); gl.uniform2f(q.u.uT, t[0], t[1]); f3(q, 'uCol', c); f1(q, 'uText', text ? 1 : 0); f1(q, 'uFade', fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
@@ -503,7 +518,7 @@ const View = (() => {
       const text = (G.name || 'Skyward').toUpperCase(); if (sign.text !== text) makeSign(text); const [ra, rb] = roof2 || [r.a, r.b], w = Math.min(rb - ra - 1.5, 4.6 * sign.a), h = w / sign.a, n = inDark() ? 0 : env.night, col = mix3([.022, .035, .065], G.stars >= 5 ? [3.6, 2.3, .8] : [.5, 2.9, 2.5], n);
       gl.bindTexture(gl.TEXTURE_2D, sign.t); quad([(ra + rb) / 2, r.y + .5, .1], [w, 0, 0], [0, h, 0], [1, 1], col, true);
     }
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.bindTexture(gl.TEXTURE_2D, noise);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE); drawLed(q); gl.bindTexture(gl.TEXTURE_2D, noise);
     const ball = evOn('banquet') && env.hour > 17 && env.hour < 23; if (r && !inDark() && (G.stars >= 4 || ball) && env.night > .05) for (let i = 0; i < (G.stars >= 5 || ball ? 4 : 2); i++) { // searchlights for a tower worth looking at
       const a = Math.sin(time * (.11 + i * .023) + i * 1.9) * .55 + (i % 2 ? .16 : -.16), L = 130, x = i % 2 ? r.b - 1 : r.a + 1; quad([x, r.y + .6, -3 - i], [Math.cos(a), -Math.sin(a), 0], [Math.sin(a) * L, Math.cos(a) * L, 0], [1.4, 20], [.75, .9, 1.2].map(v => v * .30 * env.night), false, 1.7);
     }

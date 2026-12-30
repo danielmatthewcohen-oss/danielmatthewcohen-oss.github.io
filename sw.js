@@ -104,6 +104,7 @@ const PRECACHE = [
   "skyward/js/ui.js",
   "skyward/js/vips.js",
   "skyward/js/buried.js",
+  "skyward/js/lights.js",
   "skyward/js/input.js",
   "skyward/js/panel.js",
   "skyward/js/reports.js",

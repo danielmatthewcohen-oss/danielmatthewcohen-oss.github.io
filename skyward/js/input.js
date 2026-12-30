@@ -82,7 +82,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || Math.ab
 cv.addEventListener('contextmenu', e => e.preventDefault());
 for (const n of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
 // a page that scrolls by a pixel or two would leave a gap under the game
-document.addEventListener('touchmove', e => { if (!e.target.closest('#panel,.box,.cards,#cats,.tabs')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest('#panel,.box,.cards,#cats,.tabs,#photo,#moment')) e.preventDefault(); }, { passive: false });
 
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; const k = e.key, low = k.toLowerCase(); Sound.start();

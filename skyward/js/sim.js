@@ -865,7 +865,7 @@ function demolish(id) {
   } else for (let g = o.f; g <= topOf(o); g++) for (let i = 0; i < o.w; i++) if (cell(g, o.x + i) === id) { const s = o.type !== 'lobby' && shaftAt(g, o.x + i); setCell(g, o.x + i, s ? s.id : o.type === 'stairs' || o.type === 'escal' ? lobbyAt(g, o.x + i) : -1); }
   delete G.objs[id];
   HOOK.removed(o);
-  invalidate(); updatePop();
+  invalidate(); updatePop(); if ((o.hurt || o.jam) && !quiet) HOOK.mended(o); // the last damaged room can go this way too
   // anyone heading here re-routes on their next leg; people on stairs finish the flight
   for (const p of [...active]) if (p.tid === id && p.st !== STAIRS) { p.atT = false; advance(p); }
 }

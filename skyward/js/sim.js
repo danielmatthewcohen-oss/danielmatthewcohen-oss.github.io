@@ -1530,11 +1530,10 @@ function load(d = peek(slot)) {
       const h = (G.tick % TPD) / TPH;
       const gn = u.names && u.names.length ? u.names : roomNames(u, TYPES[u.type].cap);
       for (let i = 0; i < gn.length; i++) {
-        const p = makePerson('guest', u.id, gn[i]); u.people.push(p); setIn(p, u.id);
-        const co = (h < 10 ? d0 : d0 + TPD) + Math.round(rand(Math.max(7, h + 0.2), 10.5) * TPH);
+        const p = makePerson('guest', u.id, gn[i]); u.people.push(p); if (u.paid || h < 16) setIn(p, u.id); else sched(G.tick + randInt(30, 2 * TPH), p, u.id); // booked, but not here yet: they pay when they arrive
+        const co = h < 16 ? d0 + Math.round((h < 10 ? rand(Math.max(7, h + .2), 10.5) : h + rand(.1, 1)) * TPH) : d0 + TPD + Math.round(rand(7, 10.5) * TPH); // the same morning as if the game had never been closed
         hpush({ t: co, p, to: 0, checkout: true });
       }
-      u.paid = true;
     }
   }
   if (d.speed != null) speed = d.sv ? d.speed : d.speed && d.speed + 1; // older saves had one speed fewer

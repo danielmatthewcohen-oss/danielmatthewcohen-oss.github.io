@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v23';
+const CACHE = 'games-v24';
 const PRECACHE = [
   "./",
   "chess/",
@@ -75,6 +75,26 @@ const PRECACHE = [
   "nfl-sim/sports/soccer_data.js",
   "nfl-sim/sports/soccer.js",
   "nfl-sim/sports/soccer_ui.js",
+  "perfidy/",
+  "perfidy/css/style.css",
+  "perfidy/icons/icon-180.png",
+  "perfidy/icons/icon-192.png",
+  "perfidy/icons/icon-512.png",
+  "perfidy/index.html",
+  "perfidy/js/ai.js",
+  "perfidy/js/board.js",
+  "perfidy/js/data.js",
+  "perfidy/js/dip.js",
+  "perfidy/js/engine.js",
+  "perfidy/js/envoy.js",
+  "perfidy/js/faces.js",
+  "perfidy/js/game.js",
+  "perfidy/js/home.js",
+  "perfidy/js/shapes.js",
+  "perfidy/js/store.js",
+  "perfidy/js/talk.js",
+  "perfidy/js/ui.js",
+  "perfidy/manifest.webmanifest",
   "skyward/",
   "skyward/css/style.css",
   "skyward/css/moments.css",

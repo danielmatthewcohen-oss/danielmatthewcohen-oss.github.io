@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perfidy</title>
+<meta name="description" content="A single-player political strategy game set in Europe in 1901, in the tradition of the board game Diplomacy. Write secret orders, bargain by letter with six computer leaders, and decide which treaties to keep.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Perfidy">
+<meta name="theme-color" content="#7a1526">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header id="top">
+  <h1>Perfidy</h1>
+  <p id="date" aria-live="polite"></p>
+  <button id="tally" type="button" data-act="tab" data-v="paper" aria-label="Supply centres held by each power"></button>
+  <button id="menu" type="button" data-act="menu">Menu</button>
+</header>
+<main id="main">
+  <section id="table" aria-label="Map of Europe">
+    <div id="map"></div>
+    <div id="mapbar"></div>
+    <div id="tools" hidden></div>
+  </section>
+  <section id="desk" aria-label="Your desk">
+    <nav id="tabs"></nav>
+    <div id="panel" tabindex="-1"></div>
+    <footer id="foot"></footer>
+  </section>
+</main>
+<div id="veil" hidden></div>
+<script src="js/data.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/dip.js"></script>
+<script src="js/game.js"></script>
+<script src="js/talk.js"></script>
+<script src="js/home.js"></script>
+<script src="js/faces.js"></script>
+<script src="js/store.js"></script>
+<script src="js/envoy.js"></script>
+<script src="js/board.js"></script>
+<script src="js/ui.js"></script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
+</body>
+</html>

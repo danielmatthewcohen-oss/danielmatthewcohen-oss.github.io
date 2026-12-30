@@ -8,6 +8,7 @@ https://danielmatthewcohen-oss.github.io/
 | `chess/` | Chess, explained | https://danielmatthewcohen-oss.github.io/chess/ |
 | `skyward/` | Skyward, a tower tycoon game | https://danielmatthewcohen-oss.github.io/skyward/ |
 | `nfl-sim/` | Front Office, an NFL league simulator | https://danielmatthewcohen-oss.github.io/nfl-sim/ |
+| `perfidy/` | Perfidy, a single-player game of treaties and betrayal in the tradition of Diplomacy | https://danielmatthewcohen-oss.github.io/perfidy/ |
 
 Not a game, but served from here too:
 
@@ -30,6 +31,9 @@ rebuilds about every 4 hours during the day. The `dogs.json` in the folder is th
 subjects are in `momentum/js/`, and the switch at the top of the page changes between science and math.
 It saves progress in the browser only, keeps tutor briefs and assignments inside their links, and has
 its own `sw.js`.
+
+`perfidy/` is a copy of a game that is also a Claude artifact. Here it saves in the browser only, and the box for
+writing letters in your own words stays hidden, because Claude answers those.
 
 `index.html` at the top is the home page that links to each game.
 `sw.js` lets every game work offline after it has been opened once with internet.

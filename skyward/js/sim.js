@@ -321,7 +321,7 @@ function startTrip(p, destId) {
   if (destId && !G.objs[destId]) { if (p.kind !== 'visitor') return; destId = 0; }
   if (destId && p.kind !== 'guard' && shut(G.objs[destId])) { if (p.st === OUT) { if (p.kind === 'visitor') p.dead = true; return; } if (p.at === destId) return; destId = 0; }
   if (destId && p.st === IN && p.at === destId) return;
-  if (!destId && p.st === OUT) { if (p.kind === 'visitor') p.dead = true; return; }
+  if (!destId && p.st === OUT) { if (p.kind === 'visitor') p.dead = true; else if (p.checkout && !quiet) finishOut(p); return; } // a hotel guest who is out when it is time to check out does not come back for it
   const wasIn = p.st === IN ? p.at : 0;
   if (p.st === OUT) {
     let e = null;

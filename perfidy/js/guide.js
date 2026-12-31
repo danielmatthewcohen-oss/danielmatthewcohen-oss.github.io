@@ -50,8 +50,14 @@ const age = () => (G.year - 1901) * 2 + (G.season === 'F' ? 1 : 0);
 const ordering = () => stage() === 'orders' && !U.busy && !U.play && !!ctx;
 const written = () => mine().filter(u => G.orders[base(u.l)]).length;
 const onOrders = () => ordering() && U.tab === 'orders';
-const openOffer = () => { const p = ordering() && cardOf(), o = p && offerOf(p); return o ? { p, cl: o.cl, key: `${p} ${o.i} ${turnNo(G)}` } : null; };
-const treatyIn = o => o.cl.some(Dip.isTreaty);
+// The first letter on the page that offers a treaty, or one that offers something else: { p, cl, key }, or null
+function offered(treaty) {
+  if (ordering() && reading()) for (const p of wrote()) {
+    const i = G.chat[p].findIndex(m => isOpen(m) && m.offer.cl.some(Dip.isTreaty) === treaty);
+    if (i >= 0) return { p, cl: G.chat[p][i].offer.cl, key: `${p} ${i} ${turnNo(G)}` };
+  }
+  return null;
+}
 const promiseNow = () => { const n = G.home && Home.now(G); return n && n.st === 'open' ? n : null; };
 const theirName = who => Home.NAME[who].replace(/^The/, 'the');
 const favour = who => Home.faces(G).find(f => f.who === who).does.replace(/^[^:]*: /, '').replace(/\.$/, '');
@@ -101,18 +107,18 @@ const CARDS = [
 
   // the first letters
   { id: 'post', when: () => ordering() && U.tab === 'letters' && !showsAsks(), tap: true,
-    text: () => 'The post is here. Nothing moves until all orders are sealed, so this is the time to make friends.' },
+    text: () => 'The post is here. Nothing moves until all orders are sealed, so this is the time to make friends. Answer the letters in any order.' },
   { id: 'signed', when: () => ordering() && Dip.treaties(G, me()).n > 0, tap: true,
     text: () => { const t = Dip.treaties(G, me()); return `${t.n === 1 ? `That is one of your ${t.max === 2 ? 'two' : t.max} treaties.` : `You have ${t.n} treaties. The most you can have is ${t.max}.`} Break one and you can sign no other for two seasons.`; } },
   { id: 'write', when: () => ordering() && U.tab === 'letters' && !!U.who && !U.cl.length, done: () => U.cl.length > 0 || !U.who,
     text: () => 'Choose what you offer or ask. You can put several things into one letter. Then press Propose, and they answer at once.' },
-  { id: 'treaty', when: () => { const o = openOffer(); return !!o && treatyIn(o); }, key: () => (openOffer() || {}).key,
-    text: () => { const w = openOffer().cl.find(c => c.k === 'war'); return `Sign, and neither of you may attack the other until it ends.${w ? ` And both of you go after ${sh(w.x)}.` : ''} You can break it, and everyone will hear.`; } },
-  { id: 'word', when: () => { const o = openOffer(); return !!o && !treatyIn(o); }, key: () => (openOffer() || {}).key,
-    text: () => 'Sign, and you have given your word on this one thing. You can break it, and it will be remembered.' },
+  { id: 'treaty', when: () => !!offered(true), key: () => (offered(true) || {}).key, tap: true,
+    text: () => { const o = offered(true), w = o.cl.find(c => c.k === 'war'); return `${sh(o.p)} offers a treaty. Sign, and neither of you may attack the other until it ends.${w ? ` And both of you go after ${sh(w.x)}.` : ''} You can break it, and everyone will hear.`; } },
+  { id: 'word', when: () => !!offered(false), key: () => (offered(false) || {}).key, tap: true,
+    text: () => `${sh(offered(false).p)} wants a promise, not a treaty. Sign, and you have given your word on this one thing. You can break it, and it will be remembered.` },
 
-  // every letter is read, and nobody offered a treaty
-  { id: 'ask', when: () => ordering() && U.tab === 'letters' && !U.who && !cardOf() && !showsAsks() && !knows('treaty'), tap: true,
+  // nobody offered a treaty
+  { id: 'ask', when: () => ordering() && U.tab === 'letters' && !U.who && !offered(true) && !showsAsks() && !knows('treaty'), tap: true,
     text: () => 'Nobody has offered you a treaty yet. With one, neither side may attack the other until it ends. Tap a neighbour and propose it.' },
 
   // the two at home
@@ -138,7 +144,7 @@ const CARDS = [
   // met later
   { id: 'convoy', when: () => onOrders() && age() > 0 && !!U.sel && U.mode === 'M' && Object.keys(sea(unitAt(U.sel))).length > 0, tap: true,
     text: () => 'A fleet at sea can carry an army to a far coast. Those are the dashed ones.' },
-  { id: 'favour', when: () => ordering() && G.home && !cardOf() && Home.faces(G).some(f => f.rung > 0), tap: true,
+  { id: 'favour', when: () => ordering() && G.home && Home.faces(G).some(f => f.rung > 0), tap: true,
     text: () => { const f = Home.faces(G).find(x => x.rung > 0); return `${f.name} owes you a favour. With it you can ${favour(f.who)}. Or keep it: if you ever break a promise to ${theirName(f.who)}, you lose the favour first.`; } },
   { id: 'door', when: () => onOrders() && age() > 0 && !U.sel && Dip.doors(G, G.orders).length > 0, tap: true, at: () => [Dip.doors(G, G.orders)[0].z],
     text: () => { const d = Dip.doors(G, G.orders)[0]; return `${sh(d.by)} can reach ${nm(d.z)} with more units than you can. That tempts anybody.`; } },

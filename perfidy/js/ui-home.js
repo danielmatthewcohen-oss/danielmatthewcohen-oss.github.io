@@ -51,7 +51,7 @@ function homeMarks() {
 /* ---------- the promise line ---------- */
 function promiseLine() {
   // a letter needs the room on a phone, and says itself where it runs against your promise
-  const el = $('#promise'), show = G && G.home && !U.play && G.phase !== 'over' && !(Board.small() && cardOf());
+  const el = $('#promise'), show = G && G.home && !U.play && G.phase !== 'over' && !(phone() && reading());
   let html = '', bad = false;
   if (show && !waiting()) { // while they wait for an answer, the big button says so
     const now = Home.now(G), fore = stage() === 'orders' ? Home.forecast(G, G.orders) : null;

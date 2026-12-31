@@ -18,11 +18,15 @@ function draw() {
   if (!G) return;
   document.body.dataset.view = view();
   document.body.classList.toggle('playing', !!U.play);
+  document.body.classList.toggle('post', U.tab === 'letters' && stage() === 'orders' && !U.play); // wide screens put the letters side by side
   document.body.style.setProperty('--me', P[me()].col);
+  seen(); // the letters on the page count as read
   secretary(); // first, because the map lights up what the card points at
   topBar(); tabs(); panel(); map(); promiseLine(); foot();
   if (!U.play && stage() === 'orders') follow();
 }
+// Only the map: another letter is being looked at
+function lit() { map(); follow(); }
 
 // The card of the guide, if it has something to say
 function secretary() {
@@ -36,7 +40,7 @@ function secretary() {
 let shown = '';
 function follow() {
   const zs = letterPlaces(), key = zs.join();
-  if (key === shown || !Board.small()) return;
+  if (key === shown || !phone()) return;
   shown = key;
   if (zs.length) Board.frame(zs); else look();
 }
@@ -76,8 +80,6 @@ function foot() {
   }
   if (U.busy) { f.innerHTML = `<p class="busy">${esc(U.busy)}</p>`; return; }
   if (drafting()) { f.innerHTML = draftFoot(); return; }
-  const letter = cardOf();
-  if (letter) { f.innerHTML = letterFoot(letter); return; } // a letter brings its own answers
   if (U.tab === 'letters' && !U.who && showsAsks()) { f.innerHTML = faceBar() + btn('later', 'Read the post first', '', 'big'); return; }
   const n = nextThing();
   f.innerHTML = faceBar() + btn(n.act, n.label + (n.small ? `<small>${n.small}</small>` : ''), n.v || '', 'main big', n.off ? 'disabled' : '');
@@ -182,7 +184,7 @@ function menu() {
 // Every button carries data-act, the name of one of these, and data-v, what it is given.
 const ACT = {
   /* the frame */
-  tab: v => { Object.assign(U, { tab: v, pick: null, note: '', read: false, reply: null }); if (v === 'letters') U.who = null; draw(); },
+  tab: v => { Object.assign(U, { tab: v, pick: null, note: '', read: false }); if (v === 'letters') U.who = null; draw(); },
   menu,
   rules: () => modal(RULES + `<div class="row">${btn(G ? 'close' : 'new', G ? 'Back to the game' : 'Choose a country', '', 'main')}</div>`),
   close: () => { if (G) shut(); else setup(); }, 
@@ -219,7 +221,7 @@ const ACT = {
 
   /* letters */
   yes: signOffer, no: refuseOffer, later, propose, bank: useBanker,
-  who: v => { Object.assign(U, { who: v || null, reply: null, cl: [], ask: null, pick: null, refused: null, words: '' }); if (v) markRead(v); save(); draw(); },
+  who: v => { Object.assign(U, { who: v || null, at: v || U.at, cl: [], ask: null, pick: null, refused: null, words: '' }); if (v) markRead(v); save(); draw(); },
   kind: k => {
     U.pick = null;
     if (k === 'pact') { U.cl.push({ k: 'pact', a: me(), b: U.who }); U.ask = null; } else U.ask = U.ask === k ? null : k;
@@ -280,6 +282,18 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (open && G) shut(); else if (U.pick) ACT.unpick(); else if (U.read) ACT.read(); else if (U.sel) ACT.desel();
 });
+// which letter you are looking at: the one under the pointer or with the keyboard in it, and on a phone the one in the upper part of the page
+const pointedAt = e => { const x = e.target.closest('.letter'); if (x) lookAt(x.dataset.p); };
+$('#panel').addEventListener('pointerover', pointedAt);
+$('#panel').addEventListener('focusin', pointedAt);
+let scrolled = 0;
+$('#panel').addEventListener('scroll', () => {
+  clearTimeout(scrolled);
+  if (phone()) scrolled = setTimeout(() => {
+    const box = $('#panel').getBoundingClientRect(), line = box.top + box.height * .4, x = [...document.querySelectorAll('.letter')].find(x => x.getBoundingClientRect().bottom > line);
+    if (x) lookAt(x.dataset.p);
+  }, 150);
+});
 // while the orders are being shown, a tap anywhere on the map goes on to the next scene
 $('#table').addEventListener('click', e => { if (U.play === 'scenes' && !e.target.closest('button')) Reveal.next(); });
 function load(g) {
@@ -287,7 +301,7 @@ function load(g) {
   if (g.stage === 'result' && g.phase !== 'retreat' && g.paper && !g.paper.you) g.paper.you = Talk.you(g); // its paper did not say this yet
   Reveal.stop(); Reveal.away(); run++;
   G = g; ctx = null;
-  Object.assign(U, { busy: '', wait: null, who: null, play: null, cap: null, story: [], read: false, lie: null, reply: null, later: false, refused: null, tab: G.stage === 'result' ? 'paper' : G.stage === 'winter' ? 'orders' : 'letters' });
+  Object.assign(U, { busy: '', wait: null, who: null, play: null, cap: null, story: [], read: false, lie: null, at: null, later: false, refused: null, tab: G.stage === 'result' ? 'paper' : G.stage === 'winter' ? 'orders' : 'letters' });
   shut(); look(); resume();
 }
 function start(d) {
@@ -300,7 +314,7 @@ function start(d) {
   if (h && h.snapshot) h.snapshot(() => ({ g: G ? JSON.stringify(G) : null }));
 }
 // What the other ui-*.js files call. This has to happen before the last line starts the game.
-Object.assign(self, { draw, secretary, foot, toast, modal, shut, storyPanel, storyHtml });
+Object.assign(self, { draw, lit, secretary, foot, toast, modal, shut, storyPanel, storyHtml });
 self.Perfidy = { get G() { return G; }, get ctx() { return ctx; }, U, ACT, tapped, load };
 const hot = self.claude && self.claude.hot; if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
 })();

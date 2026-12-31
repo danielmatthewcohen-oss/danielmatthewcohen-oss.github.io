@@ -27,7 +27,7 @@ const unlessLeft = e => { if (e !== 'left') throw e; };
 async function season() {
   G.stage = 'orders';
   deselect(false);
-  Object.assign(U, { tab: 'letters', who: null, later: false, reply: null, refused: null, ask: null, cl: [], pick: null, last: false, site: null, read: false, play: null });
+  Object.assign(U, { tab: 'letters', who: null, later: false, at: null, refused: null, ask: null, cl: [], pick: null, last: false, site: null, read: false, play: null });
   if (Guide.first()) Object.assign(U, { tab: 'orders', later: true }); // a newcomer moves a unit first, then reads the post, then goes home
   draw(); look();
   try {

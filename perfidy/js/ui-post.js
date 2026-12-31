@@ -1,87 +1,101 @@
-// The post: one letter at a time, then the list of six, and bargaining with one leader.
+// The post: every letter of the season on one page, then whoever did not write, and bargaining with one leader.
 //   U.who      the leader you are bargaining with, or null      U.cl    the clauses of the proposal being put together
+//   U.at       the letter you are looking at: the map lights up the places it is about
 //   U.later    the two at home may wait until the post is read   U.ask   the kind of clause being added
-//   U.reply    you have just answered a letter: { p, signed: its clauses or null }. Their reply is shown before the next one
 //   U.refused  the last proposal somebody said no to: { p, cl }, for the Banker's favour
 (function () {
 'use strict';
-/* ---------- which letter comes next ---------- */
+/* ---------- who wrote ---------- */
 const isOpen = m => m.offer && m.offer.st === 'open' && m.t === turnNo(G) && stage() === 'orders'; // an offer you can still answer
-const waitingLetters = () => stage() === 'orders' && ctx && !U.busy ? Talk.queue(G).filter(p => E.alive(G, p) && unread(p)) : [];
+const wrote = () => stage() === 'orders' && ctx && !U.busy ? Talk.queue(G) : []; // the most pressing first; the order stays the same all season
+const waitingLetters = () => wrote().filter(unread);
 const showsAsks = () => waiting() && !U.later;
-// The letter that is open as a card, or null: in the list, in a conversation, or on another tab
-const cardOf = () => U.tab === 'letters' && !U.who && !showsAsks() && (U.reply ? U.reply.p : waitingLetters()[0]) || null;
+const reading = () => U.tab === 'letters' && !U.who && !showsAsks() && wrote().length > 0; // the letters are on the page
 const offerOf = p => { const i = G.chat[p].findIndex(isOpen); return i < 0 ? null : { i, cl: G.chat[p][i].offer.cl }; };
+// The letter you are looking at. Until you point at one, the first with an offer in it
+const lookingAt = () => reading() ? wrote().includes(U.at) ? U.at : wrote().find(offerOf) || null : null;
 
 function lettersTab() {
   if (U.who && E.alive(G, U.who)) return talkView(U.who);
-  if (showsAsks()) return asksCard();
-  const p = cardOf();
-  return p ? letterCard(p) : letterList();
+  return showsAsks() ? asksCard() : postPage();
 }
 
 /* ---------- what an offer means ---------- */
-// Always the same lines in the same order.
-// What speaks against it comes first.
-//   'card'  on an open letter: what speaks against it stands above the buttons (see letterFoot), where it is always in view
+// Always the same lines in the same order. What speaks against it comes first.
 //   'mine'  under your own proposal, which lists its clauses already: only what comes with them
 function termsBox(cl, p, where) {
   const t = Dip.terms(G, cl, p), row = (name, lines, cls = '') => lines.length ? `<dt class="${cls}">${name}</dt><dd class="${cls}">${lines.map(x => `<p>${esc(x)}</p>`).join('')}</dd>` : '';
-  const against = where === 'card' ? '' : row('Not today', t.stop ? [t.stop] : [], 'bad') + row('But', t.clash, 'bad');
-  return `<dl class="terms">${against}${where === 'mine' ? '' : row('Offers', t.offers)}${row('Until', [t.until + '.'])}${where === 'mine' ? '' : row(t.offers.length ? 'Asks in return' : 'Asks', t.price)}</dl>`;
+  return `<dl class="terms">${row('Not today', t.stop ? [t.stop] : [], 'bad') + row('But', t.clash, 'bad')}${where === 'mine' ? '' : row('Offers', t.offers)}${row('Until', [t.until + '.'])}${where === 'mine' ? '' : row(t.offers.length ? 'Asks in return' : 'Asks', t.price)}</dl>`;
+}
+// The same in few words, for a page with six letters on it, and the buttons that answer it
+function offerBox(m, i, p, bargain) {
+  const t = Dip.terms(G, m.offer.cl, p), v = `${p} ${i}`, until = t.until.replace(/^The end/, 'Until the end') + '.';
+  const line = (name, x, cls = '') => x ? `<p class="${cls}"><b>${name}:</b> ${esc(x)}</p>` : '';
+  return `<div class="deal">${line('Offers', t.offers.length && [...t.offers, until].join(' '))}${line('Asks', t.price.length && (t.offers.length ? t.price : [...t.price, until]).join(' '))}${t.clash.map(x => line('But', x, 'bad')).join('')}${line('Not today', t.stop, 'bad')}</div>
+    <div class="row">${btn('yes', 'Sign', v, 'main', t.stop ? 'disabled' : '')}${btn('no', 'Refuse', v)}${bargain ? btn('who', 'Bargain', p) : ''}</div>`;
 }
 
 /* ---------- one letter ---------- */
 const treatiesOf = p => { const t = Dip.treaties(G, p); return `Treaties ${t.n} of ${t.max}.`; };
 const aimOf = p => Talk.aim(G, p);
 const centres = p => { const n = E.count(G.own, p); return `${P[p].short}, ${n} centre${n === 1 ? '' : 's'}`; };
+// What this leader wrote, every offer of theirs this season with what became of it, and the last thing they said
 function letterCard(p) {
-  const L = Talk.LEAD[p], done = U.reply, offer = !done && offerOf(p), rest = waitingLetters().length - (done ? 0 : 1);
-  const fresh = done ? G.chat[p].slice(-1) : G.chat[p].filter((m, i) => m.who === p && (m.nu || offer && i === offer.i));
-  return `<article class="letter" style="--c:${P[p].col};--w:${P[p].wash}">
-    <header><span class="pic big">${Faces.face(p, warmth(p) / 45, false)}</span>
-      <div><h2>${esc(L.name)}</h2><p>${esc(centres(p))}. ${treatiesOf(p)} ${esc(aimOf(p))}</p>${barredLine(p)}</div></header>
-    ${fresh.map(m => `<p class="hand">${esc(m.x)}</p>`).join('')}
-    ${offer ? termsBox(offer.cl, p, 'card') + roomLine(offer.cl) : ''}
-    ${done && done.signed ? `<p><b>You both signed.</b> ${done.signed.map(c => esc(Talk.clause(G, c, me())) + '.').join(' ')}</p>` : ''}
-    <p class="dim">${rest ? `${rest} more letter${rest > 1 ? 's' : ''} after this one.` : 'This is the last letter.'}</p></article>`;
+  const all = G.chat[p], theirs = all.map((m, i) => ({ m, i })).filter(x => x.m.t === turnNo(G) && x.m.who === p), last = theirs[theirs.length - 1], open = theirs.filter(x => isOpen(x.m)).pop();
+  const parts = theirs.filter(x => x.m.pri !== undefined || x === last || x.m.offer).map(({ m, i }) => {
+    const asked = i && all[i - 1].t === m.t && all[i - 1].who === me() && all[i - 1].offer; // this answers a proposal of yours
+    return `${asked ? `<p class="dim">You proposed: ${clauses(asked.cl)}</p>` : ''}<p class="hand">${esc(m.x)}</p>${m.offer ? isOpen(m) ? offerBox(m, i, p, open.m === m) : outcome(m.offer) : ''}`;
+  });
+  return `<article class="letter${lookingAt() === p ? ' at' : ''}" data-p="${p}" style="--c:${P[p].col};--w:${P[p].wash}">
+    <header><span class="pic">${Faces.face(p, warmth(p) / 45)}</span>
+      <div><h3>${esc(Talk.LEAD[p].name)}${hasPact(G, p, me()) ? ' <em class="up">Treaty</em>' : ''}</h3><p>${esc(centres(p))}. ${treatiesOf(p)} ${esc(aimOf(p))}</p>${barredLine(p)}</div></header>
+    ${parts.join('')}
+    ${open ? '' : `<div class="row">${btn('who', 'Write back', p)}</div>`}</article>`;
 }
+const clauses = cl => cl.map(c => esc(Talk.clause(G, c, me())) + '.').join(' ');
+const outcome = o => o.st === 'yes' ? `<p class="signed"><b>You both signed.</b> ${clauses(o.cl)}</p>` : o.st === 'no' ? '<p class="dim">You refused.</p>' : '';
 const barredLine = p => { const b = Dip.barred(G, p); return b ? `<p class="bad">${esc(b.x)}</p>` : ''; };
 // More treaties on offer than you can hold: say so before the first is signed
-function roomLine(cl) {
-  if (!cl.some(Dip.isTreaty)) return '';
-  const offers = POWERS.filter(p => p !== me() && E.alive(G, p) && G.chat[p].some(m => isOpen(m) && m.offer.cl.some(Dip.isTreaty))).length;
-  const t = Dip.treaties(G, me()), free = t.max - t.n, NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
-  return offers > free && free > 0 ? `<p><b>${NUM[offers].charAt(0).toUpperCase() + NUM[offers].slice(1)} countries offer a treaty. You have room for ${NUM[free]}.</b></p>` : '';
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], Num = n => NUM[n].charAt(0).toUpperCase() + NUM[n].slice(1);
+function roomLine() {
+  const offers = foes().filter(p => G.chat[p].some(m => isOpen(m) && m.offer.cl.some(Dip.isTreaty))).length;
+  const t = Dip.treaties(G, me()), free = t.max - t.n;
+  return offers > free && free > 0 ? `<p><b>${Num(offers)} countries offer a treaty. You have room for ${NUM[free]}.</b></p>` : '';
 }
 
-// Its answers take the place of the bottom bar
-function letterFoot(p) {
-  if (U.reply) return btn('later', waitingLetters().length ? 'Next letter' : 'Go on', '', 'main big');
-  const offer = offerOf(p);
-  if (!offer) return `<div class="row">${btn('who', 'Write back', p)}${btn('later', 'Next', p, 'main')}</div>`;
-  const { stop, clash } = Dip.terms(G, offer.cl, p), v = `${p} ${offer.i}`;
-  return `<div class="answers">${clash.map(x => `<p class="bad"><b>But:</b> ${esc(x)}</p>`).join('')}${stop ? `<p class="bad">${esc(stop)}</p>` : ''}<div class="row">${btn('yes', 'Sign', v, 'main', stop ? 'disabled' : '')}${btn('no', 'Refuse', v)}${btn('who', 'Bargain', p)}${btn('later', 'Later', p)}</div></div>`;
-}
 const markRead = p => G.chat[p].forEach(m => delete m.nu);
 // Something new was written to or by a leader. If you are looking at it, it is read.
 function written(p) { if (U.who === p) markRead(p); save(); draw(); bottom(); }
-// Places the open letter is about, for the map
+// Places the letter you are looking at is about, for the map
 function letterPlaces() {
   if (U.pick) return U.pick.z;
-  const p = U.tab === 'letters' && stage() === 'orders' ? U.who || cardOf() : null, offer = p && offerOf(p);
+  const p = U.tab === 'letters' && stage() === 'orders' ? U.who || lookingAt() : null, offer = p && offerOf(p);
   return offer ? Dip.terms(G, offer.cl, p).zs : [];
 }
 
-/* ---------- the list ---------- */
-function letterList() {
-  const open = POWERS.filter(p => p !== me() && G.chat[p].some(isOpen)).length;
-  const last = Talk.lastWord(G);
-  return `<h2>The post</h2>${last ? `<p><b>${esc(last)}</b></p>` : ''}
-    <p class="dim">${open ? `${open === 1 ? 'One offer is still open. It lapses' : `${open} offers are still open. They lapse`} when you seal your orders.` : 'Write to anybody to propose something.'}</p>
-    <div class="list">${POWERS.filter(p => p !== me()).map(leaderRow).join('')}</div>${congressRow()}`;
+// Looking at another letter: the page stays as it is, the map follows
+function lookAt(p) {
+  if (!p || !reading() || lookingAt() === p) return;
+  U.at = p;
+  document.querySelectorAll('.letter').forEach(x => x.classList.toggle('at', x.dataset.p === p));
+  lit();
 }
-// One country in the list: who, how strong, what stands between you, and the last letter
+// The letters are on the page, so they have been read
+function seen() {
+  const list = reading() ? waitingLetters() : [];
+  if (list.length) { list.forEach(markRead); save(); }
+}
+
+/* ---------- the page ---------- */
+function postPage() {
+  const from = reading() ? wrote() : [], rest = POWERS.filter(p => p !== me() && !from.includes(p)), last = Talk.lastWord(G);
+  const open = foes().filter(p => G.chat[p].some(isOpen)).length;
+  return `<h2>The post</h2>${last ? `<p><b>${esc(last)}</b></p>` : ''}
+    <p class="dim">${from.length ? `${Num(from.length)} leader${from.length > 1 ? 's' : ''} wrote. ` : ''}${open ? `Offers lapse when you seal your orders.` : 'Write to anybody to propose something.'}</p>
+    ${roomLine()}${from.length ? `<div class="letters">${from.map(letterCard).join('')}</div>` : ''}
+    ${from.length && rest.length ? '<h3>No letter from</h3>' : ''}<div class="list">${rest.map(leaderRow).join('')}</div>${congressRow()}`;
+}
+// Somebody who did not write, or anybody once the orders are sealed: who, how strong, what stands between you, and the last letter
 function leaderRow(p) {
   const L = Talk.LEAD[p];
   if (!E.alive(G, p)) return `<div class="lead gone"><span class="pic">${Faces.face(p, -1)}</span><span><b>${esc(L.call)}</b><small>${P[p].name}. In exile since ${(G.gone || {})[p] || G.year}.</small></span></div>`;
@@ -199,27 +213,22 @@ function showDraft() { const d = $('#panel .sheet'); if (d) d.scrollIntoView({ b
 const ownWords = L => U.talk ? `<form id="own"><label for="words">Or say it in your own words</label><textarea id="words" rows="3" maxlength="900" placeholder="Let us keep the Channel empty, and I will help you into Belgium.">${esc(U.words || '')}</textarea><button class="main" type="submit" ${U.wait ? 'disabled' : ''}>Send letter</button><small>Claude plays ${esc(L)}. What they will really sign is decided by the game.</small></form>` : '';
 
 /* ---------- answers ---------- */
-// What the leader wrote back stays on the card until you go on to the next letter
-function answered(p, signed) {
-  const last = G.chat[p][G.chat[p].length - 1];
-  if (!U.who && last && last.who === p) U.reply = { p, signed };
+// The page stays where it is, and their reply appears in the letter you answered
+function answered(p) {
+  U.at = p;
   save(); draw();
   if (U.who) { bottom(); return; }
-  $('#panel').scrollTop = 0; focusFoot();
+  const b = $(`.letter[data-p="${p}"] button`); if (b) b.focus({ preventScroll: true });
 }
-const focusFoot = () => { const b = $('#foot .main:not(:disabled)') || $('#foot button:not(:disabled)'); if (b) b.focus({ preventScroll: true }); };
 
 function signOffer(v) {
   const [p, i] = v.split(' '), m = G.chat[p][+i], stop = Talk.accept(G, p, m);
   if (stop) { toast(stop); return; }
-  markRead(p); agreed(m.offer.cl); answered(p, m.offer.cl);
+  markRead(p); agreed(m.offer.cl); answered(p);
 }
-function refuseOffer(v) { const [p, i] = v.split(' '); Talk.decline(G, p, G.chat[p][+i]); markRead(p); answered(p, null); }
-// "Later" and "Next": this letter is put aside. "Next letter" after a reply. "Read the post first", without a leader
-function later(p) {
-  if (U.reply) U.reply = null; else if (p) markRead(p); else U.later = true;
-  save(); draw(); $('#panel').scrollTop = 0; focusFoot();
-}
+function refuseOffer(v) { const [p, i] = v.split(' '); Talk.decline(G, p, G.chat[p][+i]); markRead(p); answered(p); }
+// "Read the post first": the two at home can wait
+function later() { U.later = true; draw(); $('#panel').scrollTop = 0; }
 
 function propose() {
   const p = U.who, cl = U.cl;
@@ -298,5 +307,5 @@ async function sendWords(text) {
 }
 const bottom = () => { const c = $('#chat'); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: Board.small() ? 'start' : 'nearest' }); };
 
-Object.assign(self, { lettersTab, cardOf, offerOf, waitingLetters, showsAsks, letterFoot, drafting, draftFoot, showDraft, letterPlaces, markRead, choices, free, picked, propose, useBanker, signOffer, refuseOffer, later, sendWords, bottom });
+Object.assign(self, { lettersTab, offerOf, isOpen, wrote, reading, seen, lookAt, waitingLetters, showsAsks, drafting, draftFoot, showDraft, letterPlaces, markRead, choices, free, picked, propose, useBanker, signOffer, refuseOffer, later, sendWords, bottom });
 })();

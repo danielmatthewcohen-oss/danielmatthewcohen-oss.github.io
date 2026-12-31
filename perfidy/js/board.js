@@ -66,7 +66,7 @@ function resized() {
   const w = svg.clientWidth / k, h = svg.clientHeight / k, first = !named;
   glide++;
   setView([view[0] + (view[2] - w) / 2, view[1] + (view[3] - h) / 2, w, h]);
-  if (aim) moveTo(aim(), first ? 0 : 320);
+  if (aim) moveTo(aim(), first ? 0 : 320); else L.name.classList.remove('away');
 }
 
 /* ---------- what part of the map is on show ---------- */
@@ -108,9 +108,10 @@ function moveTo(v, ms) {
   const id = ++glide, a = view.slice(), b = fit(v), zoomed = Math.log(b[2] / a[2]);
   const mid = r => [r[0] + r[2] / 2, r[1] + r[3] / 2], [ax, ay] = mid(a), [bx, by] = mid(b);
   const way = Math.hypot(bx - ax, by - ay) / Math.min(a[2], b[2]);
-  if (way < .01 && Math.abs(zoomed) < .01) { setView(b); return 0; }
+  const there = () => { setView(b); L.name.classList.remove('away'); return 0; }; // the names may still be hidden by a movement that this one stopped
+  if (way < .01 && Math.abs(zoomed) < .01) return there();
   if (ms === undefined) ms = clamp(380 + 260 * (way + Math.abs(zoomed)), 400, 850);
-  if (calm() || ms <= 0) { setView(b); return 0; }
+  if (calm() || ms <= 0) return there();
   // names would jump about while the scale changes, so they fade away and come back
   const hide = Math.abs(zoomed) > .1;
   if (hide) L.name.classList.add('away');

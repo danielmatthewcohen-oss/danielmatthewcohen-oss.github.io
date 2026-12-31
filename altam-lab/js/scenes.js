@@ -475,7 +475,7 @@
   SIMS.hsd = function (host) {
     const st = { inc: 1, rec: 0.25, sick: 3, sp: 2 };
     const { P, sc } = simPanel(host, 'Simulation: 400 lives in the healthy–sick–dead model',
-      L`Every dot is one person, healthy at age 50. Each arrow has a rate, its transition intensity \(\mu\), which says how fast people move along it. The sliders change those rates. A hollow ring is someone who has been sick at some point. The probabilities in this lesson are simply the share of dots in each box, and the Kolmogorov equations predict those shares: compare the two numbers under the diagram as the clock runs.`);
+      L`Every dot is one person, healthy at age 50. Each arrow has a rate, its transition intensity \(\mu\), which says how fast people move along it. The small numbers name the boxes: \(\mu^{01}\) is the rate from box 0 to box 1. The sliders change those rates. A hollow ring is someone who has been sick at some point. The probabilities in this lesson are simply the share of dots in each box, and the Kolmogorov equations predict those shares: compare the two numbers under the diagram as the clock runs.`);
     const mu = (i, j, a) => {
       const b01 = (0.03 + 0.002 * (a - 50)) * st.inc, b02 = 0.004 + 0.0004 * (a - 50);
       return i === 0 && j === 1 ? b01 : i === 1 && j === 0 ? st.rec : i === 0 && j === 2 ? b02 : i === 1 && j === 2 ? st.sick * b02 : 0;

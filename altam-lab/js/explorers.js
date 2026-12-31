@@ -31,8 +31,8 @@
   /* sliders that appear on more than one page: the same plain words everywhere, and the symbol of the arrow or rate they change */
   const num = v => n(v, Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1), years = v => num(v) + (num(v) === '1' ? ' year' : ' years'), in100 = f => n(100 * (1 - Math.exp(-f)), 0), in1000 = q => n(1000 * q, 0) + ' in 1,000';
   const WORDS = {
-    inc: { label: String.raw`Getting sick: healthy to sick, \(\mu^{01}\)`, fmt: v => n(v, 1) + '×', hint: v => `At age 50, about ${in100(0.031 * v)} in 100 healthy people get sick in a year. At 60, about ${in100(0.051 * v)}.` },
-    rec: { label: String.raw`Getting better: sick to healthy, \(\mu^{10}\)`, fmt: v => n(v, 2), hint: v => (v > 0 ? `On average, it takes ${years(1 / v)} to recover.` : 'Nobody recovers.') },
+    inc: { label: String.raw`Getting sick, \(\mu^{01}\)`, fmt: v => n(0.03 * v, 3) + ' at age 50', hint: v => `About ${in100(0.031 * v)} in 100 healthy people get sick in a year. The rate rises with age: at 60 it is ${n(0.05 * v, 3)}, about ${in100(0.051 * v)} in 100.` }, // the slider multiplies 0.03 + 0.002(x - 50); people see the rate itself
+    rec: { label: String.raw`Getting better, \(\mu^{10}\)`, fmt: v => n(v, 2) + ' a year', hint: v => (v > 0 ? `On average, it takes ${years(1 / v)} to recover.` : 'Nobody recovers.') },
     sick: { label: String.raw`Dying while sick, \(\mu^{12}\)`, fmt: v => num(v) + '×', hint: v => (v === 1 ? 'The same death rate as a healthy person of that age.' : `${num(v)} times the death rate of a healthy person of the same age.`) },
     speed: { label: 'Animation speed', fmt: v => years(v) + ' a second', hint: 'Only changes how fast you watch, not the answers.' },
     qd: { label: String.raw`Independent death rate \(q'^{(d)}\)`, fmt: v => n(v, 3), hint: v => `If death were the only way out, ${in1000(v)} people would die in the year.` },

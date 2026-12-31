@@ -475,7 +475,7 @@
   SIMS.hsd = function (host) {
     const st = { inc: 1, rec: 0.25, sick: 3, sp: 2 };
     const { P, sc } = simPanel(host, 'Simulation: 400 lives in the healthy–sick–dead model',
-      L`Every dot is one life, healthy at age 50. A dot leaves a box at the rate its intensity says. Hollow rings are lives that have been sick at some point. The probabilities in this lesson are simply the fractions of dots in each box, and the Kolmogorov equations predict those fractions: compare the two numbers under the diagram as the clock runs.`);
+      L`Every dot is one person, healthy at age 50. Each arrow has a rate, its transition intensity \(\mu\), which says how fast people move along it. The sliders change those rates. A hollow ring is someone who has been sick at some point. The probabilities in this lesson are simply the share of dots in each box, and the Kolmogorov equations predict those shares: compare the two numbers under the diagram as the clock runs.`);
     const mu = (i, j, a) => {
       const b01 = (0.03 + 0.002 * (a - 50)) * st.inc, b02 = 0.004 + 0.0004 * (a - 50);
       return i === 0 && j === 1 ? b01 : i === 1 && j === 0 ? st.rec : i === 0 && j === 2 ? b02 : i === 1 && j === 2 ? st.sick * b02 : 0;
@@ -485,15 +485,15 @@
       const E = AM.eulerKFE(3, mu, 50, 20, 0.02);
       sc.set({ m: 'hsd', sim: { id: 'les-hsd-' + JSON.stringify(st), n: 400, T: 20, sp: st.sp, mu: (i, j, t) => mu(i, j, 50 + t), rings: [1],
         clock: t => 'Age ' + n(50 + t, 1),
-        read: x => { const th = E.P[Math.min(E.P.length - 1, Math.round(x.t / 0.02))][0]; return `In Healthy ${n(x.frac[0], 3)} (Kolmogorov ${n(th[0], 3)}) · Sick ${n(x.frac[1], 3)} (${n(th[1], 3)}) · Never left Healthy ${n(x.never, 3)}`; } },
+        read: x => { const th = E.P[Math.min(E.P.length - 1, Math.round(x.t / 0.02))][0]; return `Healthy: ${n(x.frac[0], 3)} of the dots, formula ${n(th[0], 3)} · Sick: ${n(x.frac[1], 3)}, formula ${n(th[1], 3)} · Healthy the whole time: ${n(x.never, 3)}`; } },
         cap: 'Solid blue: never been sick. Blue rings: back in Healthy after a sickness. They count in \\({}_tp^{00}\\) but not in \\({}_tp^{\\overline{00}}\\). It is a random sample of 400 lives, so expect its fractions to wander a couple of percentage points from the formula.' });
     };
     const later = () => { clearTimeout(tm); tm = setTimeout(run, 250); };
     P.controls.append(
-      UI.slider({ label: 'Sickness incidence multiplier', min: 0.5, max: 4, step: 0.5, value: st.inc, fmt: v => n(v, 1) + '×', onInput: v => { st.inc = v; later(); } }),
-      UI.slider({ label: 'Recovery intensity', min: 0, max: 1, step: 0.05, value: st.rec, fmt: v => n(v, 2), onInput: v => { st.rec = v; later(); } }),
-      UI.slider({ label: 'Sick mortality, multiple of healthy', min: 1, max: 10, step: 1, value: st.sick, fmt: v => n(v, 0) + '×', onInput: v => { st.sick = v; later(); } }),
-      UI.slider({ label: 'Speed (years per second)', min: 0.5, max: 5, step: 0.5, value: st.sp, fmt: v => n(v, 1), onInput: v => { st.sp = v; later(); } }));
+      UI.slider({ ...UI.WORDS.inc, min: 0.5, max: 4, step: 0.5, value: st.inc, onInput: v => { st.inc = v; later(); } }),
+      UI.slider({ ...UI.WORDS.rec, min: 0, max: 1, step: 0.05, value: st.rec, onInput: v => { st.rec = v; later(); } }),
+      UI.slider({ ...UI.WORDS.sick, min: 1, max: 10, step: 1, value: st.sick, onInput: v => { st.sick = v; later(); } }),
+      UI.slider({ ...UI.WORDS.speed, min: 0.5, max: 5, step: 0.5, value: st.sp, onInput: v => { st.sp = v; later(); } }));
     run(); math(P.head);
   };
 
@@ -516,9 +516,9 @@
     const later = () => { clearTimeout(tm); tm = setTimeout(run, 250); };
     P.controls.append(
       UI.choice({ label: 'When lapses happen', options: [['end', 'All at year end'], ['spread', 'Spread through the year']], value: st.when, onChange: v => { st.when = v; run(); } }),
-      UI.slider({ label: "Independent death rate q'(d)", min: 0.005, max: 0.1, step: 0.005, value: st.qd, fmt: v => n(v, 3), onInput: v => { st.qd = v; later(); } }),
-      UI.slider({ label: "Independent CI rate q'(ci)", min: 0.005, max: 0.15, step: 0.005, value: st.qc, fmt: v => n(v, 3), onInput: v => { st.qc = v; later(); } }),
-      UI.slider({ label: "Lapse rate q'(w)", min: 0, max: 0.4, step: 0.05, value: st.qw, fmt: v => n(v, 2), onInput: v => { st.qw = v; later(); } }));
+      UI.slider({ ...UI.WORDS.qd, min: 0.005, max: 0.1, step: 0.005, value: st.qd, onInput: v => { st.qd = v; later(); } }),
+      UI.slider({ ...UI.WORDS.qc, min: 0.005, max: 0.15, step: 0.005, value: st.qc, onInput: v => { st.qc = v; later(); } }),
+      UI.slider({ ...UI.WORDS.qw, min: 0, max: 0.4, step: 0.05, value: st.qw, onInput: v => { st.qw = v; later(); } }));
     run(); math(P.head);
   };
 
@@ -538,9 +538,9 @@
     };
     const later = () => { clearTimeout(tm); tm = setTimeout(run, 250); };
     P.controls.append(
-      UI.slider({ label: 'Common shock λ', min: 0, max: 0.0035, step: 0.0005, value: st.lam, fmt: v => n(v, 4), onInput: v => { st.lam = v; later(); } }),
-      UI.slider({ label: 'Broken-heart factor after a death', min: 1, max: 3, step: 0.25, value: st.bh, fmt: v => n(v, 2) + '×', onInput: v => { st.bh = v; later(); } }),
-      UI.slider({ label: 'Speed (years per second)', min: 1, max: 8, step: 1, value: st.sp, fmt: v => n(v, 0), onInput: v => { st.sp = v; later(); } }));
+      UI.slider({ ...UI.WORDS.lam, min: 0, max: 0.0035, step: 0.0005, value: st.lam, onInput: v => { st.lam = v; later(); } }),
+      UI.slider({ ...UI.WORDS.bh, min: 1, max: 3, step: 0.25, value: st.bh, onInput: v => { st.bh = v; later(); } }),
+      UI.slider({ ...UI.WORDS.speed, min: 1, max: 8, step: 1, value: st.sp, onInput: v => { st.sp = v; later(); } }));
     run(); math(P.head);
   };
 

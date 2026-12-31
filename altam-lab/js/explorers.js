@@ -17,16 +17,30 @@
     return e;
   }
 
-  function slider(o) {
-    const wrap = h('label', { class: 'ctl' }), top = h('span', { class: 'ctl-top' });
-    const name = h('span', { class: 'ctl-name' }, o.label), out = h('output', { class: 'ctl-val' });
-    const inp = h('input', { type: 'range', min: o.min, max: o.max, step: o.step, value: o.value });
-    const show = () => { out.textContent = o.fmt ? o.fmt(+inp.value) : inp.value; };
+  function slider(o) { // o.hint: a line under the slider that says what the setting means (text, or a function of the value)
+    const wrap = h('label', { class: 'ctl' }), top = h('span', { class: 'ctl-top' }), live = typeof o.hint === 'function';
+    const name = h('span', { class: 'ctl-name' }, o.label), out = h('output', { class: 'ctl-val' }), hint = o.hint ? h('span', { class: 'ctl-hint' + (live ? ' live' : '') }, live ? '' : o.hint) : null;
+    const inp = h('input', { type: 'range', min: o.min, max: o.max, step: o.step, value: o.value, 'aria-label': o.label.replace(/\\\(.*?\\\)/g, '').replace(/[\s,]+$/, '') });
+    const show = () => { out.textContent = o.fmt ? o.fmt(+inp.value) : inp.value; if (live) hint.textContent = o.hint(+inp.value); };
     inp.addEventListener('input', () => { show(); if (o.onInput) o.onInput(+inp.value); });
-    show(); top.append(name, out); wrap.append(top, inp);
+    show(); top.append(name, out); wrap.append(top, inp); if (hint) wrap.append(hint); if (o.label.includes('\\(')) math(name);
     wrap.get = () => +inp.value; wrap.set = v => { inp.value = v; show(); };
     return wrap;
   }
+
+  /* sliders that appear on more than one page: the same plain words everywhere, and the symbol of the arrow or rate they change */
+  const num = v => n(v, Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 1), years = v => num(v) + (num(v) === '1' ? ' year' : ' years'), in100 = f => n(100 * (1 - Math.exp(-f)), 0), in1000 = q => n(1000 * q, 0) + ' in 1,000';
+  const WORDS = {
+    inc: { label: String.raw`Getting sick: healthy to sick, \(\mu^{01}\)`, fmt: v => n(v, 1) + '×', hint: v => `At age 50, about ${in100(0.031 * v)} in 100 healthy people get sick in a year. At 60, about ${in100(0.051 * v)}.` },
+    rec: { label: String.raw`Getting better: sick to healthy, \(\mu^{10}\)`, fmt: v => n(v, 2), hint: v => (v > 0 ? `On average, it takes ${years(1 / v)} to recover.` : 'Nobody recovers.') },
+    sick: { label: String.raw`Dying while sick, \(\mu^{12}\)`, fmt: v => num(v) + '×', hint: v => (v === 1 ? 'The same death rate as a healthy person of that age.' : `${num(v)} times the death rate of a healthy person of the same age.`) },
+    speed: { label: 'Animation speed', fmt: v => years(v) + ' a second', hint: 'Only changes how fast you watch, not the answers.' },
+    qd: { label: String.raw`Independent death rate \(q'^{(d)}\)`, fmt: v => n(v, 3), hint: v => `If death were the only way out, ${in1000(v)} people would die in the year.` },
+    qc: { label: String.raw`Independent critical illness (CI) rate \(q'^{(ci)}\)`, fmt: v => n(v, 3), hint: v => `If CI were the only way out, ${in1000(v)} people would be diagnosed in the year.` },
+    qw: { label: String.raw`Independent lapse rate \(q'^{(w)}\)`, fmt: v => n(v, 2), hint: v => `If lapsing were the only way out, ${in1000(v)} people would cancel in the year.` },
+    lam: { label: String.raw`Common shock \(\lambda\): both die at once`, fmt: v => n(v, 4), hint: v => (v > 0 ? `Each year, about 1 couple in ${n(1 / v, 0)} dies in the same event.` : 'No event kills both at once.') },
+    bh: { label: 'Broken heart: after a partner dies', fmt: v => n(v, 2) + '×', hint: v => (v === 1 ? "The survivor's death rate does not change." : `The survivor's death rate is ${n(v, 2)} times what it would have been.`) },
+  };
 
   function choice(o) {
     const wrap = h('div', { class: 'ctl' });
@@ -291,11 +305,11 @@
       if (i === 0 && j === 2) return b02; if (i === 1 && j === 2) return st.sick * b02; return 0;
     };
     P.controls.append(
-      choice({ label: 'Step size h', options: [[1, '1'], [0.5, '0.5'], [0.25, '0.25'], [0.1, '0.1'], [0.01, '0.01']], value: st.h, onChange: v => { st.h = v; run(); } }),
+      choice({ label: 'Step size h (years)', options: [[1, '1'], [0.5, '0.5'], [0.25, '0.25'], [0.1, '0.1'], [0.01, '0.01']], value: st.h, onChange: v => { st.h = v; run(); } }),
       slider({ label: 'Years projected', min: 1, max: 20, step: 1, value: st.T, onInput: v => { st.T = v; run(); } }),
-      slider({ label: 'Recovery intensity (sick to healthy)', min: 0, max: 1, step: 0.05, value: st.rec, fmt: v => n(v, 2), onInput: v => { st.rec = v; run(); } }),
-      slider({ label: 'Sickness incidence multiplier', min: 0.5, max: 3, step: 0.1, value: st.inc, fmt: v => n(v, 1) + '×', onInput: v => { st.inc = v; run(); } }),
-      slider({ label: 'Sick mortality as a multiple of healthy', min: 1, max: 6, step: 0.5, value: st.sick, fmt: v => n(v, 1) + '×', onInput: v => { st.sick = v; run(); } }));
+      slider({ ...WORDS.rec, min: 0, max: 1, step: 0.05, value: st.rec, onInput: v => { st.rec = v; run(); } }),
+      slider({ ...WORDS.inc, min: 0.5, max: 3, step: 0.1, value: st.inc, onInput: v => { st.inc = v; run(); } }),
+      slider({ ...WORDS.sick, min: 1, max: 6, step: 0.5, value: st.sick, onInput: v => { st.sick = v; run(); } }));
     const ro = h('div'), ch = h('div'), tb = h('div');
     P.out.append(ro, ch, tb);
     const C = chart(ch);
@@ -401,9 +415,9 @@
     const P = panel(host, 'Explorer: independent rates to dependent rates',
       String.raw`Death and CI diagnosis have constant forces within the year. Lapses happen either at the year end (premium date) or spread through the year. Watch what changes and what doesn't.`);
     P.controls.append(
-      slider({ label: "Independent death rate q'(d)", min: 0, max: 0.05, step: 0.001, value: st.qd, fmt: v => n(v, 3), onInput: v => { st.qd = v; run(); } }),
-      slider({ label: "Independent CI rate q'(ci)", min: 0, max: 0.05, step: 0.001, value: st.qc, fmt: v => n(v, 3), onInput: v => { st.qc = v; run(); } }),
-      slider({ label: "Independent lapse rate q'(w)", min: 0, max: 0.3, step: 0.01, value: st.qw, fmt: v => n(v, 2), onInput: v => { st.qw = v; run(); } }),
+      slider({ ...WORDS.qd, min: 0, max: 0.05, step: 0.001, value: st.qd, onInput: v => { st.qd = v; run(); } }),
+      slider({ ...WORDS.qc, min: 0, max: 0.05, step: 0.001, value: st.qc, onInput: v => { st.qc = v; run(); } }),
+      slider({ ...WORDS.qw, min: 0, max: 0.3, step: 0.01, value: st.qw, onInput: v => { st.qw = v; run(); } }),
       choice({ label: 'Lapse timing', options: [['end', 'At year end'], ['spread', 'Through the year']], value: st.timing, onChange: v => { st.timing = v; run(); } }));
     const out = h('div'), barHost = h('div'); P.out.append(barHost, out);
     function run() {
@@ -443,12 +457,12 @@
       String.raw`The curve is the log-likelihood \(\ell(\mu) = -\mu E^c + d\ln\mu\), shifted so its peak is 0. Its peak is \(\hat\mu = d/E^c\); its curvature gives the variance \(d/(E^c)^2\). More data makes it sharper.`);
     const bBox = h('div', { class: 'ctl-group' });
     P.controls.append(
-      slider({ label: 'Line A: diagnoses d', min: 0, max: 120, step: 1, value: st.dA, onInput: v => { st.dA = v; run(); } }),
-      slider({ label: 'Line A: exposure E (years)', min: 100, max: 8000, step: 50, value: st.EA, fmt: v => n(v, 0), onInput: v => { st.EA = v; run(); } }),
-      choice({ label: 'Compare a second line', options: [[false, 'No'], [true, 'Yes']], value: false, onChange: v => { st.cmp = v; bBox.hidden = !v; run(); } }), bBox);
+      slider({ label: 'Line A: diagnoses d', hint: 'How many people in product line A were diagnosed.', min: 0, max: 120, step: 1, value: st.dA, onInput: v => { st.dA = v; run(); } }),
+      slider({ label: String.raw`Line A: exposure \(E^c\) (years)`, hint: 'Time watched, added up over everyone: 1,000 people for 2 years is 2,000.', min: 100, max: 8000, step: 50, value: st.EA, fmt: v => n(v, 0), onInput: v => { st.EA = v; run(); } }),
+      choice({ label: 'Compare with a second product line', options: [[false, 'No'], [true, 'Yes']], value: false, onChange: v => { st.cmp = v; bBox.hidden = !v; run(); } }), bBox);
     bBox.append(
-      slider({ label: 'Line B: diagnoses d', min: 0, max: 120, step: 1, value: st.dB, onInput: v => { st.dB = v; run(); } }),
-      slider({ label: 'Line B: exposure E (years)', min: 100, max: 8000, step: 50, value: st.EB, fmt: v => n(v, 0), onInput: v => { st.EB = v; run(); } }));
+      slider({ label: 'Line B: diagnoses d', hint: 'How many people in product line B were diagnosed.', min: 0, max: 120, step: 1, value: st.dB, onInput: v => { st.dB = v; run(); } }),
+      slider({ label: String.raw`Line B: exposure \(E^c\) (years)`, hint: 'Time watched, added up over everyone in line B.', min: 100, max: 8000, step: 50, value: st.EB, fmt: v => n(v, 0), onInput: v => { st.EB = v; run(); } }));
     bBox.hidden = true;
     const ro = h('div'), ch = h('div'), out = h('div'); P.out.append(ro, ch, out);
     const C = chart(ch);
@@ -487,11 +501,11 @@
       String.raw`The 20-year disability income policy from the question bank, issued at 50: benefit while sick, lump sum on death, premiums while healthy, 500 initial expense and 5% of premiums. The premium is solved by the equivalence principle. Annual premiums make \({}_tV^{(0)}\) jump at each premium date.`);
     P.controls.append(
       choice({ label: 'Premiums', options: [['annual', 'Annual, in advance'], ['cont', 'Continuous']], value: st.mode, onChange: v => { st.mode = v; run(); } }),
-      slider({ label: 'Sickness benefit a year', min: 5000, max: 40000, step: 1000, value: st.B, fmt: v => n(v, 0), onInput: v => { st.B = v; run(); } }),
-      slider({ label: 'Death benefit', min: 0, max: 150000, step: 5000, value: st.S, fmt: v => n(v, 0), onInput: v => { st.S = v; run(); } }),
+      slider({ label: 'Sickness benefit a year', hint: 'Paid while the policyholder is sick.', min: 5000, max: 40000, step: 1000, value: st.B, fmt: v => n(v, 0), onInput: v => { st.B = v; run(); } }),
+      slider({ label: 'Death benefit', hint: 'Paid once, when the policyholder dies.', min: 0, max: 150000, step: 5000, value: st.S, fmt: v => n(v, 0), onInput: v => { st.S = v; run(); } }),
       slider({ label: 'Interest rate', min: 0.01, max: 0.08, step: 0.005, value: st.i, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.i = v; run(); } }),
-      slider({ label: 'Recovery intensity multiplier', min: 0.2, max: 3, step: 0.1, value: st.rec, fmt: v => n(v, 1) + '×', onInput: v => { st.rec = v; run(); } }),
-      slider({ label: 'Show the derivative at time t', min: 0.5, max: 19.5, step: 0.5, value: st.t, fmt: v => n(v, 1), onInput: v => { st.t = v; run(); } }));
+      slider({ ...WORDS.rec, min: 0.05, max: 0.75, step: 0.05, value: 0.25 * st.rec, onInput: v => { st.rec = v / 0.25; run(); } }),
+      slider({ label: String.raw`Moment to look at, \(t\)`, hint: 'The equation under the chart is worked out at this time.', min: 0.5, max: 19.5, step: 0.5, value: st.t, fmt: years, onInput: v => { st.t = v; run(); } }));
     const ro = h('div'), ch = h('div'), out = h('div'); P.out.append(ro, ch, out);
     const C = chart(ch);
     const mu01 = a => 0.03 + 0.002 * (a - 50), mu02 = a => 0.004 + 0.0004 * (a - 50), mu12 = a => 3 * mu02(a);
@@ -545,8 +559,8 @@
     P.controls.append(
       slider({ label: 'Age of (x)', min: 50, max: 85, step: 1, value: st.x, onInput: v => { st.x = v; run(); } }),
       slider({ label: 'Age of (y)', min: 50, max: 85, step: 1, value: st.y, onInput: v => { st.y = v; run(); } }),
-      slider({ label: 'Common shock λ', min: 0, max: 0.005, step: 0.0001, value: st.lam, fmt: v => n(v, 4), onInput: v => { st.lam = v; run(); } }),
-      slider({ label: "Survivor's mortality after first death", min: 1, max: 2, step: 0.05, value: st.bh, fmt: v => n(v, 2) + '×', onInput: v => { st.bh = v; run(); } }),
+      slider({ ...WORDS.lam, min: 0, max: 0.005, step: 0.0001, value: st.lam, onInput: v => { st.lam = v; run(); } }),
+      slider({ ...WORDS.bh, min: 1, max: 2, step: 0.05, value: st.bh, onInput: v => { st.bh = v; run(); } }),
       slider({ label: 'Interest rate', min: 0.01, max: 0.08, step: 0.005, value: st.i, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.i = v; run(); } }));
     const ro = h('div'), ch = h('div'), out = h('div'); P.out.append(ro, ch, out);
     const C = chart(ch);
@@ -589,17 +603,17 @@
     const gIn = numIn({ label: 'Annual premium G', value: st.G, step: 1, min: 0, onInput: v => { st.G = v; run(); } });
     const solveBtn = h('button', { type: 'button', class: 'btn small' }, 'Solve G for the target margin');
     P.controls.append(
-      slider({ label: 'Issue age', min: 30, max: 75, step: 1, value: st.x, onInput: v => { st.x = v; run(); } }),
-      slider({ label: 'Term (years)', min: 2, max: 10, step: 1, value: st.N, onInput: v => { st.N = v; run(); } }),
-      slider({ label: 'Sum insured', min: 50000, max: 1000000, step: 50000, value: st.S, fmt: v => n(v, 0), onInput: v => { st.S = v; run(); } }),
+      slider({ label: 'Issue age', hint: 'Age when the policy starts.', min: 30, max: 75, step: 1, value: st.x, onInput: v => { st.x = v; run(); } }),
+      slider({ label: 'Term (years)', hint: 'How long the policy lasts.', min: 2, max: 10, step: 1, value: st.N, onInput: v => { st.N = v; run(); } }),
+      slider({ label: 'Sum insured', hint: 'Paid if the policyholder dies during the term.', min: 50000, max: 1000000, step: 50000, value: st.S, fmt: v => n(v, 0), onInput: v => { st.S = v; run(); } }),
       gIn,
-      slider({ label: 'Initial expense (time 0)', min: 0, max: 1000, step: 10, value: st.init, fmt: v => n(v, 0), onInput: v => { st.init = v; run(); } }),
-      slider({ label: 'Renewal expense, % of each premium', min: 0, max: 0.15, step: 0.01, value: st.ren, fmt: v => n(100 * v, 0) + '%', onInput: v => { st.ren = v; run(); } }),
-      slider({ label: 'Lapse rate at each year end', min: 0, max: 0.2, step: 0.01, value: st.w, fmt: v => n(100 * v, 0) + '%', onInput: v => { st.w = v; run(); } }),
-      slider({ label: 'Interest earned', min: 0, max: 0.1, step: 0.005, value: st.i, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.i = v; run(); } }),
-      slider({ label: 'Risk discount rate', min: 0.02, max: 0.2, step: 0.005, value: st.r, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.r = v; run(); } }),
+      slider({ label: 'Initial expense (time 0)', hint: 'What it costs the insurer to sell the policy. Paid once.', min: 0, max: 1000, step: 10, value: st.init, fmt: v => n(v, 0), onInput: v => { st.init = v; run(); } }),
+      slider({ label: 'Renewal expense, % of each premium', hint: 'What it costs the insurer to run the policy each year.', min: 0, max: 0.15, step: 0.01, value: st.ren, fmt: v => n(100 * v, 0) + '%', onInput: v => { st.ren = v; run(); } }),
+      slider({ label: 'Lapse rate at each year end', hint: v => `${num(100 * v)} in 100 policyholders cancel at the end of each year.`, min: 0, max: 0.2, step: 0.01, value: st.w, fmt: v => n(100 * v, 0) + '%', onInput: v => { st.w = v; run(); } }),
+      slider({ label: 'Interest earned', hint: 'What the insurer earns on the money it holds.', min: 0, max: 0.1, step: 0.005, value: st.i, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.i = v; run(); } }),
+      slider({ label: 'Risk discount rate', hint: 'The return shareholders want. Future profits are discounted at this rate.', min: 0.02, max: 0.2, step: 0.005, value: st.r, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.r = v; run(); } }),
       choice({ label: 'Reserves', options: [[false, 'None'], [true, 'Zeroized']], value: st.zero, onChange: v => { st.zero = v; run(); } }),
-      slider({ label: 'Target profit margin (for the solver)', min: 0, max: 0.2, step: 0.005, value: st.pmT, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.pmT = v; } }),
+      slider({ label: 'Target profit margin (for the solver)', hint: 'Profit as a share of all premiums, in today’s money. The button finds the premium that gives it.', min: 0, max: 0.2, step: 0.005, value: st.pmT, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.pmT = v; } }),
       solveBtn);
     solveBtn.addEventListener('click', () => {
       let lo = 0, hi = st.S; for (let k = 0; k < 100; k++) { const mid = (lo + hi) / 2; if (test(mid).pm < st.pmT) lo = mid; else hi = mid; }
@@ -646,10 +660,10 @@
       String.raw`A member joins at the entry age, has a 3-year final average salary plan with accrual rate \(\alpha\), retires at 65 (pension monthly in advance, \(\ddot a^{(12)}_{65}\approx \ddot a_{65}-\tfrac{11}{24}\)), and leaves early only by death (no benefit).`);
     const xs = slider({ label: 'Age shown in the table', min: 30, max: 64, step: 1, value: st.x, onInput: v => { st.x = v; run(); } });
     P.controls.append(
-      slider({ label: 'Entry age', min: 20, max: 50, step: 1, value: st.e, onInput: v => { st.e = v; if (st.x < v) { st.x = v; xs.set(v); } run(); } }),
-      slider({ label: 'Salary growth', min: 0, max: 0.06, step: 0.005, value: st.g, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.g = v; run(); } }),
+      slider({ label: 'Entry age', hint: 'Age when the member joined the plan.', min: 20, max: 50, step: 1, value: st.e, onInput: v => { st.e = v; if (st.x < v) { st.x = v; xs.set(v); } run(); } }),
+      slider({ label: 'Salary growth', hint: 'The raise each year.', min: 0, max: 0.06, step: 0.005, value: st.g, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.g = v; run(); } }),
       slider({ label: 'Interest rate', min: 0.02, max: 0.08, step: 0.005, value: st.i, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.i = v; run(); } }),
-      slider({ label: 'Accrual rate α', min: 0.01, max: 0.025, step: 0.001, value: st.acc, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.acc = v; run(); } }), xs);
+      slider({ label: String.raw`Accrual rate \(\alpha\)`, hint: v => `Each year worked adds ${n(100 * v, 1)}% of the final average salary to the yearly pension.`, min: 0.01, max: 0.025, step: 0.001, value: st.acc, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.acc = v; run(); } }), xs);
     const ch = h('div'), out = h('div'); P.out.append(ch, out);
     const C = chart(ch);
     function calc() {
@@ -690,14 +704,14 @@
       String.raw`Each year: premium in, expense charge and COI out, then credited interest. Type A pays the face amount (COI on \(FA-AV\)); Type B pays \(AV+\)ADB (COI on the ADB). COI uses SULT times a multiplier, discounted at 4%. The death benefit is at least the corridor factor times the year-end AV.`);
     P.controls.append(
       choice({ label: 'Policy type', options: [['A', 'Type A'], ['B', 'Type B']], value: st.type, onChange: v => { st.type = v; run(); } }),
-      slider({ label: 'Issue age', min: 25, max: 65, step: 1, value: st.x, onInput: v => { st.x = v; run(); } }),
-      slider({ label: 'Face amount (A) or ADB (B)', min: 50000, max: 500000, step: 10000, value: st.FA, fmt: v => n(v, 0), onInput: v => { st.FA = v; run(); } }),
-      slider({ label: 'Annual premium', min: 0, max: 15000, step: 100, value: st.P, fmt: v => n(v, 0), onInput: v => { st.P = v; run(); } }),
-      slider({ label: 'Premiums paid for (years)', min: 1, max: 55, step: 1, value: st.payTo, onInput: v => { st.payTo = v; run(); } }),
-      slider({ label: 'Expense charge a year', min: 0, max: 600, step: 10, value: st.ec, fmt: v => n(v, 0), onInput: v => { st.ec = v; run(); } }),
-      slider({ label: 'COI mortality multiplier', min: 0.8, max: 2, step: 0.05, value: st.mult, fmt: v => n(v, 2) + '×', onInput: v => { st.mult = v; run(); } }),
-      slider({ label: 'Credited interest', min: 0, max: 0.08, step: 0.0025, value: st.ic, fmt: v => n(100 * v, 2) + '%', onInput: v => { st.ic = v; run(); } }),
-      slider({ label: 'Corridor factor', min: 1, max: 2.5, step: 0.05, value: st.cor, fmt: v => n(v, 2), onInput: v => { st.cor = v; run(); } }));
+      slider({ label: 'Issue age', hint: 'Age when the policy starts.', min: 25, max: 65, step: 1, value: st.x, onInput: v => { st.x = v; run(); } }),
+      slider({ label: 'Face amount (A) or ADB (B)', hint: 'Type A: the total paid on death. Type B: the additional death benefit (ADB), paid on top of the account.', min: 50000, max: 500000, step: 10000, value: st.FA, fmt: v => n(v, 0), onInput: v => { st.FA = v; run(); } }),
+      slider({ label: 'Annual premium', hint: 'Paid into the account at the start of each year.', min: 0, max: 15000, step: 100, value: st.P, fmt: v => n(v, 0), onInput: v => { st.P = v; run(); } }),
+      slider({ label: 'Premiums paid for (years)', hint: 'After this, no more money goes in.', min: 1, max: 55, step: 1, value: st.payTo, onInput: v => { st.payTo = v; run(); } }),
+      slider({ label: 'Expense charge a year', hint: 'Taken out of the account each year.', min: 0, max: 600, step: 10, value: st.ec, fmt: v => n(v, 0), onInput: v => { st.ec = v; run(); } }),
+      slider({ label: 'Cost of insurance (COI) rate', hint: v => (Math.abs(v - 1) < 1e-9 ? 'The same as the standard mortality table (SULT).' : `The insurer charges for ${n(100 * Math.abs(v - 1), 0)}% ${v > 1 ? 'more' : 'fewer'} deaths than the standard table (SULT).`), min: 0.8, max: 2, step: 0.05, value: st.mult, fmt: v => n(v, 2) + '×', onInput: v => { st.mult = v; run(); } }),
+      slider({ label: 'Credited interest', hint: 'Interest the insurer adds to the account each year.', min: 0, max: 0.08, step: 0.0025, value: st.ic, fmt: v => n(100 * v, 2) + '%', onInput: v => { st.ic = v; run(); } }),
+      slider({ label: 'Corridor factor', hint: v => `The death benefit must be at least ${n(v, 2)} times the account value.`, min: 1, max: 2.5, step: 0.05, value: st.cor, fmt: v => n(v, 2), onInput: v => { st.cor = v; run(); } }));
     const ro = h('div'), ch = h('div'), out = h('div'); P.out.append(ro, ch, out);
     const C = chart(ch);
     function project() {
@@ -748,13 +762,13 @@
     const P = panel(host, 'Explorer: pricing and hedging a maturity guarantee',
       String.raw`The GMMB pays \(\max(G-F_T,0)\) at \(T\) if alive, with \(F_T = F_0(1-m)^T S_T/S_0\). It is a put on an asset worth \(F_0(1-m)^T\) today, times the survival probability. The second panel simulates delta hedging with rebalancing at fixed intervals.`);
     P.controls.append(
-      slider({ label: 'Fund at issue (guarantee = 100)', min: 60, max: 140, step: 1, value: st.F0, fmt: v => n(v, 0), onInput: v => { st.F0 = v; run(); } }),
-      slider({ label: 'Annual charge m', min: 0, max: 0.04, step: 0.0025, value: st.m, fmt: v => n(100 * v, 2) + '%', onInput: v => { st.m = v; run(); } }),
-      slider({ label: 'Term T (years)', min: 1, max: 20, step: 1, value: st.T, onInput: v => { st.T = v; run(); } }),
-      slider({ label: 'Risk-free rate r', min: 0, max: 0.08, step: 0.0025, value: st.r, fmt: v => n(100 * v, 2) + '%', onInput: v => { st.r = v; run(); } }),
-      slider({ label: 'Volatility σ', min: 0.05, max: 0.4, step: 0.01, value: st.sig, fmt: v => n(100 * v, 0) + '%', onInput: v => { st.sig = v; run(); } }),
-      slider({ label: 'Age at issue', min: 40, max: 80, step: 1, value: st.age, onInput: v => { st.age = v; run(); } }),
-      slider({ label: 'Real-world log-return drift', min: 0, max: 0.12, step: 0.005, value: st.muRW, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.muRW = v; run(); } }));
+      slider({ label: 'Fund at issue', hint: 'The contract guarantees at least 100 at the end.', min: 60, max: 140, step: 1, value: st.F0, fmt: v => n(v, 0), onInput: v => { st.F0 = v; run(); } }),
+      slider({ label: String.raw`Annual charge \(m\)`, hint: 'Taken out of the fund each year.', min: 0, max: 0.04, step: 0.0025, value: st.m, fmt: v => n(100 * v, 2) + '%', onInput: v => { st.m = v; run(); } }),
+      slider({ label: String.raw`Term \(T\) (years)`, hint: 'When the guarantee pays.', min: 1, max: 20, step: 1, value: st.T, onInput: v => { st.T = v; run(); } }),
+      slider({ label: String.raw`Risk-free rate \(r\)`, hint: 'Interest on money that takes no risk. The price uses it.', min: 0, max: 0.08, step: 0.0025, value: st.r, fmt: v => n(100 * v, 2) + '%', onInput: v => { st.r = v; run(); } }),
+      slider({ label: String.raw`Volatility \(\sigma\)`, hint: 'How much the fund jumps about in a year.', min: 0.05, max: 0.4, step: 0.01, value: st.sig, fmt: v => n(100 * v, 0) + '%', onInput: v => { st.sig = v; run(); } }),
+      slider({ label: 'Age at issue', hint: 'The guarantee pays only if the policyholder is alive at the end.', min: 40, max: 80, step: 1, value: st.age, onInput: v => { st.age = v; run(); } }),
+      slider({ label: 'Real-world growth of the fund', hint: 'The log-return a year, on average. It changes the chance of a claim, but not the price.', min: 0, max: 0.12, step: 0.005, value: st.muRW, fmt: v => n(100 * v, 1) + '%', onInput: v => { st.muRW = v; run(); } }));
     const ro = h('div'), ch1 = h('div'), mid = h('div'), simCtl = h('div', { class: 'ex-controls' }), ch2 = h('div'), simOut = h('div');
     P.out.append(ro, ch1, mid, simCtl, ch2, simOut);
     const C1 = chart(ch1), C2 = chart(ch2);
@@ -791,7 +805,7 @@
       for (let path = 0; path < 400; path++) {
         let S = S0, b0 = AM.bsPut(S, K, r, sg, T), a = -b0.Nmd1, B = price0 - a * S;
         for (let k = 1; k <= steps; k++) {
-          S *= Math.exp((st.muRW - 0.5 * sg * sg) * dt + sg * Math.sqrt(dt) * normal()); B *= Math.exp(r * dt);
+          S *= Math.exp(st.muRW * dt + sg * Math.sqrt(dt) * normal()); B *= Math.exp(r * dt);
           const val = a * S + B;
           if (k < steps) { const bb = AM.bsPut(S, K, r, sg, T - k * dt); a = -bb.Nmd1; B = val - a * S; }
           else errs.push((Math.max(K - S, 0) - val) * Math.exp(-r * T));
@@ -823,5 +837,5 @@
       if (sh) t.setAttribute('transform', `translate(${sh.toFixed(1)},0)`);
     });
   }
-  window.UI = { h, keepInside, slider, choice, numIn, table, readout, chart, panel };
+  window.UI = { h, keepInside, slider, WORDS, choice, numIn, table, readout, chart, panel };
 })();

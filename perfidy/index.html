@@ -26,11 +26,13 @@
   <section id="table" aria-label="Map of Europe">
     <div id="map"></div>
     <div id="mapbar"></div>
-    <div id="tools" hidden></div>
+    <div id="dock" aria-live="polite"></div>
   </section>
   <section id="desk" aria-label="Your desk">
     <nav id="tabs"></nav>
     <div id="panel" tabindex="-1"></div>
+    <div id="guide" aria-live="polite" hidden></div>
+    <button id="promise" type="button" data-act="people" hidden></button>
     <footer id="foot"></footer>
   </section>
 </main>
@@ -43,10 +45,21 @@
 <script src="js/game.js"></script>
 <script src="js/talk.js"></script>
 <script src="js/home.js"></script>
+<script src="js/paper.js"></script>
 <script src="js/faces.js"></script>
 <script src="js/store.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/envoy.js"></script>
 <script src="js/board.js"></script>
+<script src="js/reveal.js"></script>
+<script src="js/ui-base.js"></script>
+<script src="js/reveal-play.js"></script>
+<script src="js/ui-orders.js"></script>
+<script src="js/ui-post.js"></script>
+<script src="js/ui-home.js"></script>
+<script src="js/ui-paper.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/ui-turn.js"></script>
 <script src="js/ui.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})</script>
 </body>

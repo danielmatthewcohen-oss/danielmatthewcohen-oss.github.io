@@ -1,18 +1,82 @@
 // Saving. In this browser always; on claude.ai also in your private storage, so another device can carry on.
+//   perfidy-save-v1     { ts: when it was saved, g: the game or null }
+//   perfidy-record-v1   finished games, the newest first
+//   perfidy-prefs-v1    choices about the page itself, kept on this device only: { quick: show the short version of the opening }
 (function (root) {
 'use strict';
-const KEY = 'perfidy-save-v1', REC = 'perfidy-record-v1', get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) { } };
-let cloud = null, timer = 0, busy = false, again = false, cur = get(KEY), rec = get(REC) || [];
+const KEY = 'perfidy-save-v1', REC = 'perfidy-record-v1', PREFS = 'perfidy-prefs-v1', MOST = 60;
+
+// The browser may refuse to store anything (a private window, for instance). Then the game goes on unsaved.
+const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const set = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) { } };
+
+let cur = get(KEY), rec = get(REC) || [], prefs = get(PREFS) || {};
+let cloud = null;                              // writes everything to your private storage, once that is known to work
+let timer = 0, busy = false, again = false;    // one write at a time, and not more than one every 2.5 seconds
+
+function keep(g) { cur = { ts: Date.now(), g }; set(KEY, cur); queue(); }
+
 const Store = {
-  get game() { return cur && cur.g; }, get ts() { return cur ? cur.ts : 0; }, get record() { return rec; },
-  save(g) { cur = { ts: Date.now(), g }; set(KEY, cur); queue(); }, clear() { cur = { ts: Date.now(), g: null }; set(KEY, cur); queue(); },
-  log(r) { if (rec.some(x => x.id === r.id)) return; rec = [r, ...rec].slice(0, 60); set(REC, rec); queue(); },
+  get game() { return cur && cur.g; },
+  get ts() { return cur ? cur.ts : 0; },
+  get record() { return rec; },
+  get prefs() { return prefs; },
+  choose(k, v) { prefs[k] = v; set(PREFS, prefs); },
+  save: keep,
+  clear() { keep(null); },
+  log(r) {
+    if (rec.some(x => x.id === r.id)) return;
+    rec = [r, ...rec].slice(0, MOST);
+    set(REC, rec);
+    queue();
+  },
+
+  // Looks for a copy from another device. onNewer is called when a newer game was found and is now the current one.
   async connect(onNewer) {
-    if (!root.claude || !root.claude.use) return; const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]).catch(() => []); if (!db || !user) return; let id; try { id = await user.id(); } catch (e) { return; } if (!id) return; const doc = db.doc(`data/users/${id}/perfidy`);
-    try { let s = await doc.get(); for (let i = 0; i < 4 && s.metadata && s.metadata.fromCache; i++) { await new Promise(r => setTimeout(r, 2500)); s = await doc.get(); } if (s.metadata && s.metadata.fromCache) return; if (s.exists) { const d = s.data(), have = new Set(rec.map(r => r.id)), theirs = JSON.parse(d.rec || '[]').filter(r => !have.has(r.id)); if (theirs.length) { rec = rec.concat(theirs).sort((a, b) => b.at - a.at).slice(0, 60); set(REC, rec); } if (d.ts > Store.ts) { const was = JSON.stringify(cur && cur.g); cur = { ts: d.ts, g: JSON.parse(d.g || 'null') }; set(KEY, cur); if (JSON.stringify(cur.g) !== was) onNewer(); } } } catch (e) { return; }
-    cloud = async () => { if (busy) { again = true; return; } busy = true; try { await doc.set({ ts: Store.ts, g: JSON.stringify(cur && cur.g || null), rec: JSON.stringify(rec) }); } catch (e) { } busy = false; if (again) { again = false; queue(); } }; queue();
-  }
+    if (!root.claude || !root.claude.use) return;
+    const [db, user] = await Promise.all([root.claude.use('db'), root.claude.use('user')]).catch(() => []);
+    if (!db || !user) return;
+    let id;
+    try { id = await user.id(); } catch (e) { return; }
+    if (!id) return;
+    const doc = db.doc(`data/users/${id}/perfidy`);
+    try {
+      let s = await doc.get();
+      const stale = () => s.metadata && s.metadata.fromCache;
+      for (let i = 0; i < 4 && stale(); i++) { await new Promise(r => setTimeout(r, 2500)); s = await doc.get(); }
+      if (stale()) return; // never write over something we may not have seen
+      if (s.exists) merge(s.data(), onNewer);
+    } catch (e) { return; }
+    cloud = () => write(doc);
+    queue();
+  },
 };
-function queue() { if (!cloud) return; clearTimeout(timer); timer = setTimeout(() => cloud(), 2500); }
+
+function merge(theirs, onNewer) {
+  const have = new Set(rec.map(r => r.id)), more = JSON.parse(theirs.rec || '[]').filter(r => !have.has(r.id));
+  if (more.length) {
+    rec = rec.concat(more).sort((a, b) => b.at - a.at).slice(0, MOST);
+    set(REC, rec);
+  }
+  if (theirs.ts <= Store.ts) return;
+  const was = JSON.stringify(cur && cur.g);
+  cur = { ts: theirs.ts, g: JSON.parse(theirs.g || 'null') };
+  set(KEY, cur);
+  if (JSON.stringify(cur.g) !== was) onNewer();
+}
+
+async function write(doc) {
+  if (busy) { again = true; return; }
+  busy = true;
+  try { await doc.set({ ts: Store.ts, g: JSON.stringify(cur && cur.g || null), rec: JSON.stringify(rec) }); } catch (e) { }
+  busy = false;
+  if (again) { again = false; queue(); }
+}
+function queue() {
+  if (!cloud) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => cloud(), 2500);
+}
+
 root.Store = Store;
 })(self);

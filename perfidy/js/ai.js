@@ -1,5 +1,16 @@
 // The rival governments: how they plan orders, what they want, whom they trust, and when they turn on you.
 // They never look at the player's written orders. They guess, exactly as you do.
+//
+// What the other files use:
+//   rnd(G), pick(G, list)            chance, kept inside the game, so a saved game carries on the same way
+//   turnNo, live, dealsOf, hasPact, other     looking things up among the signatures
+//   attacks(G, q, o, at)             does order o attack q?          breaks(G, p, u, o, at)   which signatures it breaks
+//   mood(G), frontier(G)             who wants what, who presses on whom
+//   context, expectations            the season as everybody sees it    tune   after feelings change
+//   reason(G, ctx, p, q, into)       why p attacks q there, or null     price  what breaking its word would cost p
+//   loyalWorth(G, ctx, p)            what the map is worth to p while its treaties stand
+//   decide(G, ctx, p), planAll       orders for one government, for all of them
+//   builds, disbands, retreat        winter and retreats
 (function (root) {
 'use strict';
 const D = root.D || require('./data.js'), E = root.E || require('./engine.js');
@@ -20,12 +31,34 @@ const TEMPER = {
 };
 const LEVEL = { easy: { K: 8, S: 5, climb: 0, noise: 6, it: 14 }, normal: { K: 16, S: 12, climb: 1, noise: 1, it: 32 }, hard: { K: 24, S: 20, climb: 3, noise: .1, it: 44 } };
 
+// Every number that may be tuned here, and what it is for
+const TUNE = {
+  // Breaking a treaty costs a leader so much of the full price for that character: with a reason, by level, and without one.
+  // Target: 1 to 1.5 treaties broken against the player in a game, 90% of them for a reason or signed falsely
+  reason: { easy: .4, normal: .03, hard: .02 },
+  noReason: 1.5,
+  false: .3,         // breaking a signature that was never meant
+  falseWhy: .5,      // the same with a reason besides, or for a promise of support
+  lastAutumn: .4,    // times the price in the last autumn, when there is no next year to answer for
+  help: 2,           // times the price of an ordinary promise of support. Target: under 1.5 a game do not come, 85% of the honest ones kept
+  score: -10,        // warmth below this is a grudge
+  big: 7             // centres that frighten the others
+};
+
 /* ---------- treaties ---------- */
 const turnNo = G => (G.year - 1901) * 2 + (G.season === 'F' ? 1 : 0);
 const live = (G, d) => !d.dead && d.until >= turnNo(G);
 const dealsOf = (G, p, q) => G.deals.filter(d => live(G, d) && (d.a === p || d.b === p) && (!q || d.a === q || d.b === q));
 const hasPact = (G, p, q) => G.deals.some(d => live(G, d) && (d.k === 'pact' || d.k === 'war') && ((d.a === p && d.b === q) || (d.a === q && d.b === p)));
 const other = (d, p) => d.a === p ? d.b : d.a;
+// Does order o attack q? Moving onto its ground or its unit, or supporting anybody but q who does.
+// Treaties, the Banker's promise and the tests all use this one answer. `own` is who owned what when the order was given.
+function attacks(G, q, o, at, own = G.own) {
+  if (!o || (o.k !== 'M' && o.k !== 'S') || !o.d) return false;
+  const d = base(o.d), there = at[d];
+  if (own[d] !== q && !(there && there.p === q)) return false;
+  return o.k === 'M' || supBy(at, o) !== q;
+}
 // Which of p's signatures would an order break? (o is an order for unit u)
 function breaks(G, p, u, o, at) {
   const out = []; if (!o) return out; const d = (o.k === 'M' || o.k === 'S') && o.d ? base(o.d) : null;
@@ -35,7 +68,7 @@ function breaks(G, p, u, o, at) {
     if (t.a !== p && t.b !== p || !d) continue; const q = other(t, p);
     if (t.k === 'dmz') { if (t.z === d && o.k === 'M') out.push(t); }
     else if (t.k === 'claim') { if (t.a === p && t.z === d && (o.k === 'M' || supBy(at, o) !== q)) out.push(t); }
-    else if (t.k === 'pact' || t.k === 'war') { const w = at[d]; if ((G.own[d] === q || (w && w.p === q)) && (o.k === 'M' || supBy(at, o) !== q)) out.push(t); }
+    else if (t.k === 'pact' || t.k === 'war') { if (attacks(G, q, o, at)) out.push(t); }
   }
   return out;
 }
@@ -61,11 +94,13 @@ function mood(G) { // friend and foe, worked out afresh each turn from interest,
   }
   return M;
 }
-function worth(G, M, p, honour) { // what each supply centre is worth to p, and from there every space
+// What each supply centre is worth to p, and from there every space. honour: leave out what p has signed away, unless
+// tempted(deal, partner, centre) says that p is after it all the same.
+function worth(G, M, p, honour, tempted) {
   const v = {}, c = M.cnt[p]; const thr = {}; for (const u of G.units) if (u.p !== p) { const w = clamp(.75 - (M.aff[p][u.p] || 0), .15, 1.5); for (const x of REACH[u.t][u.l]) if (G.own[x] === p) thr[x] = (thr[x] || 0) + w; }
   const at = mapAt(G.units);
   for (const s of SC) { const o = G.own[s]; if (o === p) v[s] = 1.5 + Math.min(3, thr[s] || 0) * 2 + (homeOf[s] === p ? .8 : 0); else if (!o) v[s] = 11; else { let x = 10 * (1 - .45 * M.aff[p][o]); if (at[s] && at[s].p === o) x *= .8; if (M.cnt[o] <= 2) x *= 1.1; if (c >= 13) x *= 1.2; v[s] = x; } }
-  if (honour) for (const d of G.deals) if (live(G, d) && (d.a === p || d.b === p)) { const q = other(d, p); if (d.k === 'pact' || d.k === 'war') { for (const s of SC) if (G.own[s] === q) v[s] = 0; } else if (d.k === 'claim' && d.a === p) v[d.z] = 0; }
+  if (honour) for (const d of G.deals) if (live(G, d) && (d.a === p || d.b === p)) { const q = other(d, p); if (d.k === 'pact' || d.k === 'war') { for (const s of SC) if (G.own[s] === q && !(tempted && tempted(d, q, s))) v[s] = 0; } else if (d.k === 'claim' && d.a === p) v[d.z] = 0; }
   const spread = g => { let cur = {}; const k = Object.keys(g); for (const l of k) cur[l] = v[base(l)] || 0; for (let i = 0; i < 6; i++) { const nx = {}; for (const l of k) { let m = 0, s = 0; for (const x of g[l]) { const y = cur[x] || 0; s += y; if (y > m) m = y; } nx[l] = (v[base(l)] || 0) + .5 * m + .035 * s; } cur = nx; } return cur; };
   return { v, thr, A: spread(D.ARMY), F: spread(D.FLEET) };
 }
@@ -115,7 +150,7 @@ function context(G, level) {
   const M = mood(G), at = mapAt(G.units), by = {}, reach = {}, reachBy = {}; POWERS.forEach(p => { by[p] = G.units.filter(u => u.p === p); reachBy[p] = {}; });
   for (const u of G.units) for (const x of REACH[u.t][u.l]) { reach[x] = (reach[x] || 0) + 1; reachBy[u.p][x] = (reachBy[u.p][x] || 0) + 1; }
   const ctx = { M, at, by, reach, reachBy, pot: {}, potF: {}, hos: [], co: {}, buf: [], slot: null, L: LEVEL[level || G.level] || LEVEL.normal, H: {}, F: {}, S: {} };
-  POWERS.forEach((p, i) => { ctx.pot[p] = worth(G, M, p, true); ctx.potF[p] = worth(G, M, p, false); });
+  POWERS.forEach((p, i) => { ctx.pot[p] = loyalWorth(G, ctx, p); ctx.potF[p] = worth(G, M, p, false); });
   { const k = {}; ctx.slot = G.units.map(u => k[u.p] = (k[u.p] === undefined ? 0 : k[u.p] + 1)); } tune(G, ctx); return ctx;
 }
 // Everyone's orders, joined up in the order the units are listed
@@ -145,8 +180,48 @@ function imagine(G, ctx, p) {
   const out = []; for (let i = 0; i < lvl(ctx, p).S; i++) { const set = {}; for (const q of ctx.act) { if (q === p) continue; const t = G.rel[p][q].t / 100, bound = dealsOf(G, p, q).length > 0; set[q] = !bound || rnd(G) < .35 + .65 * t ? sampleFrom(G, ctx.S[q], ctx.H[q]) : freeSet(G, ctx, q)[Math.floor(rnd(G) * freeSet(G, ctx, q).length)]; } out.push(set); } return out;
 }
 const rate = (G, ctx, p, o, worlds) => { let t = 0; const s = ctx.tmp || (ctx.tmp = new Float64Array(7)); for (const w of worlds) { w[p] = o; t += util(ctx, p, score(ctx, w, s)); } return t / worlds.length; };
-function price(G, ctx, p, orders) { // what it costs p, in its own eyes, to break the promises these orders break
-  const T = TEMPER[G.temper[p]], hit = new Map(); ctx.by[p].forEach((u, i) => breaks(G, p, u, orders[i], ctx.at).forEach(d => hit.set(d.id, d))); let c = 0; for (const d of hit.values()) { const q = other(d, p); if ((d.liar || '').includes(p)) { c += .5; continue; } const w = Math.max(0, G.rel[p][q].w); c += (d.k === 'sup' ? 1.5 + 4 * T.loy : 1.8 + 10.5 * T.loy + w * .05 + (d.pub ? 2.5 : 0)) * (ctx.M.cnt[p] >= 14 ? .25 : 1); } return { c, hit: [...hit.values()] };
+// The three things that make a leader turn on a treaty partner. All of them can be seen on the board or in the letters.
+//   door   q has a centre that p could take            score   p holds a grudge against q            big   q is ahead of everybody
+// Centres of q that more of p's units can reach than q's, counting one of q's standing there
+const openTo = (G, ctx, p, q) => SC.filter(z => G.own[z] === q && (ctx.reachBy[p][z] || 0) > (ctx.reachBy[q][z] || 0) + (ctx.at[z] && ctx.at[z].p === q ? 1 : 0));
+// A reason to turn on q wherever it is, or null
+function quarrel(G, ctx, p, q) {
+  const { M } = ctx, top = Math.max(...POWERS.map(x => M.cnt[x]));
+  if (G.rel[p][q].w < TUNE.score) return { k: 'score' };
+  return M.cnt[q] >= TUNE.big && M.cnt[q] === top && M.cnt[q] > M.cnt[p] ? { k: 'big', n: M.cnt[q] } : null;
+}
+// Why p attacks q in the places `into`, or null. An open door is a reason only for going through that door.
+function reason(G, ctx, p, q, into) {
+  const z = openTo(G, ctx, p, q).find(z => into.includes(z));
+  return z ? { k: 'door', z } : quarrel(G, ctx, p, q);
+}
+// What the map is worth to p while its treaties stand. A partner's centres count for nothing, with the same exceptions as
+// in the price: a treaty p never meant, a quarrel, or an open door. Without them p would never walk towards what it is after.
+function loyalWorth(G, ctx, p) {
+  const all = new Map();
+  return worth(G, ctx.M, p, true, (d, q, z) => {
+    if (!all.has(q)) all.set(q, { any: !!quarrel(G, ctx, p, q), open: openTo(G, ctx, p, q) });
+    return (d.liar || '').includes(p) || all.get(q).any || all.get(q).open.includes(z);
+  });
+}
+// What it costs p, in its own eyes, to break the promises these orders break
+function price(G, ctx, p, orders) {
+  const loy = TEMPER[G.temper[p]].loy, hit = new Map(), known = ctx.why || (ctx.why = {});
+  ctx.by[p].forEach((u, i) => breaks(G, p, u, orders[i], ctx.at).forEach(d => {
+    if (!hit.has(d.id)) hit.set(d.id, { d, into: [] });
+    if (orders[i].d) hit.get(d.id).into.push(base(orders[i].d));
+  }));
+  let c = 0;
+  for (const { d, into } of hit.values()) {
+    const q = other(d, p), help = d.k === 'sup', lied = (d.liar || '').includes(p);
+    const { any, open } = known[p + q] || (known[p + q] = { any: !!quarrel(G, ctx, p, q), open: openTo(G, ctx, p, q) });
+    const why = any || into.some(z => open.includes(z));
+    if (lied) { c += help || why ? TUNE.falseWhy : TUNE.false; continue; }
+    const word = help ? (1.5 + 4 * loy) * TUNE.help : (1.8 + 10.5 * loy + Math.max(0, G.rel[p][q].w) * .05) * (why ? TUNE.reason[G.level] || TUNE.reason.normal : TUNE.noReason);
+    const end = G.last && G.year === G.last && G.season === 'F' ? TUNE.lastAutumn : 1;
+    c += word * end * (ctx.M.cnt[p] >= 14 ? .25 : 1); // within sight of victory nobody counts the cost
+  }
+  return { c, hit: [...hit.values()].map(h => h.d) };
 }
 // Step 2: one government settles its orders
 function decide(G, ctx, p, opt = {}) {
@@ -178,6 +253,6 @@ function builds(G, p, n) { const ctx = context(G), pot = ctx.pot[p], out = [], s
 function disbands(G, p, n) { const ctx = context(G), pot = ctx.pot[p]; return G.units.filter(u => u.p === p).map(u => ({ u, w: (pot[u.t][u.l] || 0) + (N[base(u.l)].sc && G.own[base(u.l)] === p ? 4 + (pot.thr[base(u.l)] || 0) * 2 : 0) })).sort((a, b) => a.w - b.w).slice(0, n).map(x => x.u); }
 function retreat(G, p, lost, opts) { if (!opts.length) return null; const pot = context(G).pot[p]; return opts.map(d => ({ d, w: (pot[lost.t][d] || 0) + (N[base(d)].sc && G.own[base(d)] !== p ? (G.season === 'F' ? 9 : 4) : 0) })).sort((a, b) => b.w - a.w)[0].d; }
 
-root.AI = { tune, TEMPER, LEVEL, rnd, pick, clamp, turnNo, live, dealsOf, hasPact, other, breaks, mapAt, mood, worth, context, expectations, planAll, decide, imagine, rate, price, run, builds, disbands, retreat, join, promised, draft, frontier };
+root.AI = { TUNE, reason, tune, TEMPER, LEVEL, rnd, pick, clamp, turnNo, live, dealsOf, hasPact, other, attacks, breaks, mapAt, mood, worth, context, expectations, planAll, decide, imagine, rate, price, loyalWorth, run, builds, disbands, retreat, join, promised, draft, frontier };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.AI;
 })(typeof self !== 'undefined' ? self : globalThis);

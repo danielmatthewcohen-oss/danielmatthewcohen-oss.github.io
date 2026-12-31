@@ -30,8 +30,42 @@ function face(p, mood = 0, bg = true) { // mood from -1 (cold) to 1 (warm)
   const m = Math.max(-1, Math.min(1, mood)), s = SK[p], by = 53 - Math.abs(m) * .5, a = m < 0 ? -m * 3.4 : 0, up = m > 0 ? m * 2 : 0, hair = { A: '#cfcac0', E: '#7b7876', F: '#3a221c', G: '#6d4220', I: '#241613', R: '#5d3b22', T: '#1d1a1f' }[p], lid = m < -.3 ? 2.1 : 2.7;
   return `<svg viewBox="0 0 120 140" aria-hidden="true">${bg ? `<rect width="120" height="140" fill="${P[p].wash}"/><path d="M0 0H120L0 140Z" fill="#fff" opacity=".22"/>` : ''}${BACK[p]()}${BODY[p]()}${pa('M50 80H70V100C66 106 54 106 50 100Z', s)}${pa('M50 86C56 94 66 94 70 88V96C64 100 56 99 50 94Z', '#000', 'opacity=".13"')}${el(37, 63, 4, 6, s)}${el(83, 63, 4, 6, s)}${pa('M38 56C38 40 47 34 60 34S82 40 82 56C82 74 74 92 60 92S38 74 38 56Z', s)}${pa('M66 34.500C77 37 82 44 82 56C82 74 74 92 60 92C72 82 76 60 66 34.500Z', '#000', 'opacity=".09"')}${m > .3 ? el(46, 70, 5, 3, '#d9625a', 'opacity=".25"') + el(74, 70, 5, 3, '#d9625a', 'opacity=".25"') : ''}${el(51, 61, 4.4, lid + .8, '#fff')}${el(69, 61, 4.4, lid + .8, '#fff')}${el(51 + (m < 0 ? .8 : 0), 61, 2.3, lid, '#2a1a16')}${el(69 - (m < 0 ? .8 : 0), 61, 2.3, lid, '#2a1a16')}${ln(`M44 ${by - up + (m < 0 ? -a * .4 : 1)}Q50 ${by - 2.5 - up} 56 ${by + a}`, hair, 2.8)}${ln(`M76 ${by - up + (m < 0 ? -a * .4 : 1)}Q70 ${by - 2.5 - up} 64 ${by + a}`, hair, 2.8)}${ln('M60 60C58 66 57 69 58 70.500C59.500 72 62 71.500 63 70.500', '#000', 1.6).replace('stroke="#000"', 'stroke="#000" opacity=".3"')}${'AEGT'.includes(p) ? ln(`M54 ${p === 'E' ? 79 : 81}Q60 ${(p === 'E' ? 79 : 81) + m * 4} 66 ${p === 'E' ? 79 : 81}`, '#9b4a40', 2.4) : ''}${FRONT[p](m)}</svg>`;
 }
+// The three at home, drawn the same way. mood from -1 (against you) to 1 (owes you a favour).
+const HOME = {
+  gen: {
+    skin: '#e6bd9c', wash: '#d5d9c4', hair: '#b9b4ab',
+    body: () => pa('M8 140C10 110 34 102 60 102S110 110 112 140Z', '#5a6142') + pa('M60 102C86 102 110 110 112 140H60Z', '#4a5036') + pa('M46 95H74V109H46Z', '#a92d28')
+      + pa('M10 126C12 114 20 108 30 106L35 115C25 118 18 124 16 131Z', '#d8aa3c') + pa('M110 126C108 114 100 108 90 106L85 115C95 118 102 124 104 131Z', '#b98f2c')
+      + [0, 1, 2].map(i => pa(`M${72 + i * 9} 120h7v5h-7Z`, ['#2c4a9a', '#a92d28', '#36884c'][i]) + el(75.5 + i * 9, 130, 3.6, 3.6, '#d8aa3c')).join('') + [0, 1, 2].map(i => el(60, 114 + i * 9, 1.9, 1.9, '#d8aa3c')).join(''),
+    front: m => pa('M36 58C33 70 35 82 45 88C42 80 42 70 42 62Z', '#cfcac0') + pa('M84 58C87 70 85 82 75 88C78 80 78 70 78 62Z', '#aaa59b') + pa('M60 71C54 69 47 71 42 77C48 79 55 78 60 75C65 78 72 79 78 77C73 71 66 69 60 71Z', '#cfcac0')
+      + ln(`M54 82Q60 ${82 + m * 4} 66 82`, '#8d4a3c', 2.2) + pa('M33 46C31 30 40 18 60 18S89 30 87 46Z', '#5a6142') + pa('M60 18C80 18 89 30 87 46H60Z', '#4a5036') + pa('M33 40C48 35 72 35 87 40V46C72 41 48 41 33 46Z', '#a92d28')
+      + pa('M34 46C48 41 72 41 86 46C80 53 70 54 60 53S40 53 34 46Z', '#1d1a1f') + star(60, 30, 5.5, '#d8aa3c'),
+  },
+  bank: {
+    skin: '#c98f68', wash: '#cfdcd6', hair: '#2a211d',
+    body: () => pa('M10 140C12 112 36 103 60 103S108 112 110 140Z', '#2f3b45') + pa('M60 103C84 103 108 112 110 140H60Z', '#25303a') + pa('M47 98L60 138L73 98Z', '#f6f5f1') + pa('M56 106H64L62.500 113L65 134L60 139L55 134L57.500 113Z', '#1f6b52')
+      + pa('M47 97L60 107L52 116L43 103Z', '#fff') + pa('M73 97L60 107L68 116L77 103Z', '#e6e4de') + ln('M34 124C44 131 52 131 58 126', '#d8aa3c', 1.8) + pa('M80 122h12v2h-12Z', '#f6f5f1'),
+    front: m => pa('M36 56C33 34 46 25 60 25S87 34 84 56C81 45 74 39 60 39S39 45 36 56Z', '#2a211d') + pa('M60 25C76 25 87 34 84 56C81 45 74 39 60 39Z', '#1c1512') + pa('M60 13C70 13 75 19 73 26C68 30 52 30 47 26C45 19 50 13 60 13Z', '#2a211d')
+      + el(51, 61, 8, 7, '#ffffff30', 'stroke="#d8aa3c" stroke-width="1.700"') + el(69, 61, 8, 7, '#ffffff30', 'stroke="#d8aa3c" stroke-width="1.700"') + ln('M59 60H61M43 60L38 58M77 60L82 58', '#d8aa3c', 1.6) + ln(`M52 79Q60 ${79 + m * 5} 68 79`, '#7d3d33', 2.6),
+  },
+  street: {
+    skin: '#eec7a8', wash: '#e6d6bd', hair: '#a8562a',
+    body: () => pa('M10 140C12 112 36 103 60 103S108 112 110 140Z', '#f1ede2') + pa('M60 103C84 103 108 112 110 140H60Z', '#ddd7c6') + pa('M36 107L46 104L50 140H34Z', '#6b4a35') + pa('M84 107L74 104L70 140H86Z', '#573b2a')
+      + pa('M48 97L60 110L72 97L74 104L60 118L46 104Z', '#7b1526') + pa('M12 128L30 122L32 132L12 140Z', '#2b2a33') + pa('M108 128L90 122L88 132L108 140Z', '#201f27'),
+    front: m => pa('M35 60C30 34 46 24 62 25C80 26 90 38 85 60C82 52 80 47 74 43C66 48 50 47 44 42C39 46 37 52 35 60Z', '#a8562a') + pa('M62 25C80 26 90 38 85 60C82 52 80 47 74 43C70 45 66 46 62 46Z', '#8c4420') + pa('M33 47C44 36 76 36 87 47L93 53C76 46 44 46 27 53Z', '#1f6b52', 'opacity=".92"')
+      + ln('M33 47C44 37 76 37 87 47', '#134534', 2.6) + ln('M80 57L99 45', '#d8aa3c', 3.4) + ln('M97 46.500L101 43.500', '#2b2a33', 3) + ln(`M52 78Q60 ${78 + m * 5} 68 78`, '#a5483c', 2.6) + el(74, 70, 3, 2, '#2b2a33', 'opacity=".35"'),
+  },
+};
+function atHome(who, mood = 0) {
+  const x = HOME[who], m = Math.max(-1, Math.min(1, mood)), brow = 53 - (m > 0 ? m * 2 : 0), tilt = m < 0 ? -m * 3.2 : 0, lid = m < -.3 ? 2 : 2.8;
+  const head = pa('M50 80H70V100C66 106 54 106 50 100Z', x.skin) + pa('M50 86C56 94 66 94 70 88V96C64 100 56 99 50 94Z', '#000', 'opacity=".13"') + el(37, 63, 4, 6, x.skin) + el(83, 63, 4, 6, x.skin)
+    + pa('M38 56C38 40 47 34 60 34S82 40 82 56C82 74 74 92 60 92S38 74 38 56Z', x.skin) + pa('M66 34.500C77 37 82 44 82 56C82 74 74 92 60 92C72 82 76 60 66 34.500Z', '#000', 'opacity=".09"') + pa('M60 62L57 72Q60 74 63 72Z', '#000', 'opacity=".12"');
+  const eye = (cx, a, b) => el(cx, 61, 4.4, lid + .8, '#fff') + el(cx, 61, 2.3, lid, '#2a1a16') + ln(`M${cx - 7} ${brow + a}Q${cx} ${brow - 2.5} ${cx + 7} ${brow + b}`, x.hair, 2.6);
+  const eyes = eye(51, -tilt * .4, tilt) + eye(69, tilt, -tilt * .4);
+  return `<svg viewBox="0 0 120 140" aria-hidden="true"><rect width="120" height="140" fill="${x.wash}"/><path d="M0 0H120L0 140Z" fill="#fff" opacity=".22"/>${x.body()}${head}${eyes}${x.front(m)}</svg>`;
+}
 // Pieces on the board, centred on 0,0
 const ARMY = '<path d="M-9 5.500H9M-7 5.500L2 -1.500" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M-3.500 -1.200L9 -7.200L10.200 -4.600L-1.800 2.200Z" fill="#fff"/><circle cx="-1" cy="3" r="4.300" fill="none" stroke="#fff" stroke-width="1.700"/><path d="M-1 -1.300V7.300M-5.300 3H3.300" stroke="#fff" stroke-width="1"/>', FLEET = '<path d="M-10 2.500H10L7 7.500H-7.500Z" fill="#fff"/><path d="M-5 1.500V-2H4.500V1.500Z" fill="#fff"/><path d="M-3 -2.800V-8H-.2V-2.800ZM1.300 -2.800V-6.500H3.800V-2.800Z" fill="#fff"/><path d="M-1.500 -9C1 -11 5 -8.500 9 -10.500" stroke="#fff" stroke-width="1.300" fill="none" stroke-linecap="round" opacity=".8"/>';
 const piece = (p, t) => `<ellipse cx="1" cy="13" rx="12" ry="4" fill="#000" opacity=".22"/>${t === 'A' ? `<rect x="-14" y="-13" width="28" height="26" rx="5" fill="${P[p].col}" stroke="#fff" stroke-width="2"/><path d="M-14 6V8A5 5 0 0 0 -9 13H9A5 5 0 0 0 14 8V6Z" fill="${P[p].dark}" opacity=".55"/>` : `<path d="M0 -14C10 -14 16 -8 16 0S10 14 0 14S-16 8 -16 0S-10 -14 0 -14Z" fill="${P[p].col}" stroke="#fff" stroke-width="2"/><path d="M-15 4C-12 10 -7 13 0 13S12 10 15 4Z" fill="${P[p].dark}" opacity=".55"/>`}${t === 'A' ? ARMY : FLEET}`;
-root.Faces = { face, piece, star };
+root.Faces = { face, home: atHome, piece, star };
 })(self);

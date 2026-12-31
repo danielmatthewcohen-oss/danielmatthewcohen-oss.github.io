@@ -1,56 +1,328 @@
-// The home front: three groups you have to keep on your side, one winter dilemma a year, and the quiet uses of influence.
+// Home politics. Each spring two of three people want something, and you promise it to one of them.
+// Kept by winter: that person moves up a rung. Broken: down a rung. Two against you for a whole year: out of office.
+//
+//   rung  1  owes you a favour      0  nothing      -1  against you
+//
+// What the page calls (plain data; every x is a finished sentence):
+//   asks(G)               the two requests of this spring, [] once you have promised
+//   promise(G, i)         changes G: promise request 0 or 1. Call Game.refresh afterwards, as after signing
+//   now(G)                the promise of this year, or null
+//   forecast(G, orders)   what these orders do for it, or null when it is settled
+//   after(G)              changes G: call once doRetreats is done. What moved at home, [] if nothing did
+//   faces(G), danger(G)   the three people; the warning, or null
+//   can(G, ctx, who, arg), use(G, ctx, who, arg)   a favour: is it possible here, and spending it (changes G)
+// What the rules call: fresh(), open(G) in spring.
 (function (root) {
 'use strict';
-const D = root.D || require('./data.js'), E = root.E || require('./engine.js'), AI = root.AI || require('./ai.js'), Dip = root.Dip || require('./dip.js');
-const { P, POWERS } = D, { rnd, pick, clamp, live, dealsOf } = AI, sh = p => P[p].short;
-const BLOC = { gen: { name: 'The generals', like: 'New supply centres. They hate losing ground and quiet years.' }, bank: { name: 'The bankers', like: 'Treaties that hold. They hate broken ones, isolation and wars with everyone.' }, street: { name: 'The street', like: 'Victories and peace. They hate losing home soil and public disgrace.' } };
-const add = (G, b, n) => { G.blocs[b] = clamp(G.blocs[b] + n, 0, 10); };
-// What the year did to your standing. Called once after the autumn orders.
-function year(G) {
-  const me = G.me, h = G.hist, i = POWERS.indexOf(me), gain = h[h.length - 1].n[i] - h[h.length - 2].n[i], out = [], go = (b, n, w) => { if (n) { add(G, b, n); out.push({ b, n, w }); } }; const Y = G.yr || {};
-  if (gain > 0) { go('gen', Math.min(3, gain), `${gain} new supply centre${gain > 1 ? 's' : ''}`); if (gain > 1) go('street', 1, 'Good news from the front'); } else if (gain < 0) { go('gen', Math.max(-3, gain * 1.5 | 0) || -1, `${-gain} supply centre${gain < -1 ? 's' : ''} lost`); } else go('gen', -1, 'A year without a gain');
-  const lostHome = (G.got || []).filter(c => c.from === me && P[me].home.includes(c.sc)).length; if (lostHome) go('street', -2, 'Home soil lost');
-  const held = new Set(G.deals.filter(d => (d.a === me || d.b === me) && d.k !== 'sup' && !d.broken && !d.ended && (live(G, d) || d.kept)).map(d => AI.other(d, me))).size; if (held >= 2) go('bank', 1, `${held} treaty partners`); else if (!held) go('bank', -1, 'No treaty with anyone'); if (Y.broke) go('bank', -Math.min(3, Y.broke * 2), 'Broken treaties unsettle the markets'); if (Y.pub) go('street', -2, 'A public treaty broken'); const w = Object.keys(Y.foes || {}).length; if (w >= 3) go('bank', -1, `Fighting ${w} powers at once`); if (!w && !Y.fought && !lostHome) go('street', 1, 'A year of peace'); else if (gain <= 0 && !lostHome) go('street', -1, 'War, and nothing to show for it');
-  for (const b in BLOC) if (G.blocs[b] >= 8) go(b, -1, 'Applause fades'); const inc = 1 + Object.values(G.blocs).filter(x => x >= 6).length; G.inf = Math.min(9, G.inf + inc); G.yr = {}; return { out, inc };
-}
-function watch(G) { // remember what this season's orders did
-  const Y = G.yr || (G.yr = {}), me = G.me; for (const e of G.news) if (e.k === 'betray' && e.by === me) { const d = G.deals.find(x => x.id === e.d); if (d && d.k !== 'sup') { Y.broke = (Y.broke || 0) + 1; if (d.pub) Y.pub = 1; } } const t = G.turn, at = AI.mapAt(t.units); t.units.forEach((u, i) => { const o = t.orders[i]; if (o.k !== 'M') return; const w = at[E.base(o.d)]; if (!w || w.p === u.p) return; if (w.p === me) (Y.foes = Y.foes || {})[u.p] = 1; if (u.p === me) { (Y.foes = Y.foes || {})[w.p] = 1; Y.fought = 1; } });
-}
-// If any group has given up on you, the chamber votes.
-function vote(G) { if (G.year < 1903) { for (const b in BLOC) G.blocs[b] = Math.max(1, G.blocs[b]); return null; } const z = Object.keys(BLOC).filter(b => G.blocs[b] <= 0); if (!z.length) return null; const sum = Object.values(G.blocs).reduce((a, b) => a + b, 0) + Math.min(3, G.inf); const ok = sum >= 9; if (ok) { z.forEach(b => G.blocs[b] = 3); G.inf = Math.max(0, G.inf - 3); } return { z, ok, sum }; }
+const D = root.D || require('./data.js'), E = root.E || require('./engine.js'), AI = root.AI || require('./ai.js');
+const Dip = root.Dip || require('./dip.js'), Talk = root.Talk || require('./talk.js');
+const { P, POWERS, SC, N, NEAR } = D, { base, REACH } = E, { clamp, rnd, turnNo, live } = AI;
 
-/* ---------- winter dilemmas ---------- */
-// effects: gen, bank, street, inf; w/t = warmth and trust of power X (n = a neighbour, m = another)
-const CARDS = [
-  { id: 'letter', t: 'A letter in the wrong envelope', x: 'Your clerk has sent the {n} ambassador a memorandum describing his master as “a hat with a country attached”.', o: [['Apologise in person', { street: -1, n: [14, 6] }, 'You ate a great deal of humble pie. It was, at least, well catered.'], ['Blame the clerk', { bank: 1, n: [-4, 0] }, 'The clerk is now consul in a very warm place.'], ['Stand by every word', { street: 2, n: [-18, 0] }, 'The postcards sold out by noon.']] },
-  { id: 'naval', t: 'The generals want a parade', x: 'Forty battalions, three bands and a new uniform for the horses. They call it a deterrent. The Treasury calls it something else.', o: [['Pay for it', { gen: 2, bank: -1 }, 'The horses looked magnificent.'], ['A smaller parade', { gen: 1, inf: -1 }, 'One band. Everyone was equally unhappy.'], ['Cancel it', { gen: -2, bank: 2 }, 'The generals held a private parade in protest.']] },
-  { id: 'loan', t: 'A loan for {n}', x: '{n} is short of money and too proud to say so. Your bankers would lend it, for a consideration.', o: [['Lend generously', { bank: -1, n: [16, 8] }, 'A debtor always answers your letters.'], ['Lend at a sharp rate', { bank: 2, n: [-6, 0] }, 'Business is business, and they will not forget it.'], ['Tell the newspapers', { street: 1, inf: 1, n: [-16, -8] }, 'Their bonds fell nine points before lunch.']] },
-  { id: 'strike', t: 'The railways stop', x: 'The rail workers have walked out. The army offers to run the trains. The bankers offer to run the workers.', o: [['Meet their terms', { street: 2, bank: -2 }, 'The trains run. So do the rumours that you are soft.'], ['Send in the army', { gen: 1, street: -2 }, 'Order was restored, and will be remembered.'], ['Mediate all night', { inf: -1, street: 1, bank: 1 }, 'You signed at dawn and slept until Thursday.']] },
-  { id: 'spy', t: 'A spy at the opera', x: 'Your police have caught a {n} agent in box fourteen with your mobilisation tables in her programme.', o: [['Quietly send her home', { n: [10, 6], gen: -1 }, 'The ambassador sent flowers. No card.'], ['A public trial', { street: 2, n: [-14, -6] }, 'The best-attended trial since the last one.'], ['Turn her', { inf: 2 }, 'She now writes excellent letters home. You write most of them.']] },
-  { id: 'wedding', t: 'A royal wedding', x: 'A cousin of your sovereign and a cousin of {n}’s have fallen in love, or have been told to.', o: [['A grand wedding', { n: [15, 5], bank: -1 }, 'It rained. Everybody called it romantic.'], ['A modest one', { n: [6, 2] }, 'Forty guests and one scandal, which is about average.'], ['Forbid it', { gen: 1, street: -1, n: [-12, 0] }, 'They eloped to Switzerland.']] },
-  { id: 'press', t: 'The editor has questions', x: 'A newspaper is about to print your private correspondence. The editor would settle for a story of equal value.', o: [['Give him one about {n}', { street: 1, n: [-12, -6] }, 'It was on the front page, slightly improved.'], ['Buy the newspaper', { inf: -2, street: 2 }, 'Its views have matured remarkably.'], ['Let him print', { street: -1, bank: 1 }, 'It turned out nobody could read your handwriting.']] },
-  { id: 'tariff', t: 'The price of bread', x: 'Farmers want a tariff on {n} grain. The cities want bread.', o: [['Raise the tariff', { bank: 1, street: -1, n: [-8, 0] }, 'The countryside drinks your health.'], ['Keep trade free', { street: 1, bank: 1, gen: -1, n: [6, 3] }, 'The generals wanted the farms full of cheap horses.'], ['Subsidise the bakers', { street: 2, bank: -2 }, 'Never have so many people opened bakeries.']] },
-  { id: 'conf', t: 'A conference by the lake', x: 'The Swiss offer rooms, neutrality and terrible coffee for a general peace conference.', o: [['Lead it yourself', { inf: -1, street: 2, all: [5, 3] }, 'Nothing was agreed, very cordially.'], ['Send a deputy', { all: [2, 1] }, 'Your deputy lost at cards to four governments.'], ['Decline', { gen: 1, all: [-3, 0] }, 'The generals framed your reply.']] },
-  { id: 'gun', t: 'The new gun', x: 'An inventor has a field gun that fires fifteen rounds a minute. {n} has already made an offer.', o: [['Outbid them', { gen: 2, bank: -1, n: [-5, 0] }, 'It is very loud. The generals are delighted.'], ['Share the licence', { n: [12, 5], gen: -1 }, 'It is now equally loud on both sides.'], ['Bury the patent', { street: 1, gen: -1 }, 'The inventor has taken up beekeeping.']] },
-  { id: 'fever', t: 'War fever', x: 'Crowds outside the {n} embassy are singing. The songs are not friendly.', o: [['Join in from the balcony', { street: 2, n: [-15, -4] }, 'You have a surprisingly good baritone.'], ['Clear the square', { street: -2, n: [10, 5] }, 'The ambassador waved. It did not help you.'], ['Send refreshments', { inf: -1, street: 1, n: [3, 2] }, 'It is hard to riot with a mouth full of cake.']] },
-  { id: 'debt', t: 'The bankers would like a word', x: 'The war budget has been balanced with what your Treasury calls “optimism”.', o: [['Cut the army estimates', { bank: 2, gen: -2 }, 'The generals discovered economy, and despised it.'], ['Raise taxes', { bank: 2, street: -2 }, 'The street has composed a verse about you.'], ['More optimism', { bank: -2, gen: 1, street: 1 }, 'The figures now balance if read quickly.']] },
-  { id: 'hero', t: 'A general writes a book', x: 'Your most popular general has published his memoirs. You appear in chapter nine, as an obstacle.', o: [['Promote him far away', { gen: -1, inf: 1 }, 'He now commands a lighthouse.'], ['Praise the book', { gen: 2, inf: -1 }, 'You are kinder in the second edition.'], ['Publish your own', { street: 1, gen: -1 }, 'Yours had pictures.']] },
-  { id: 'minor', t: 'The small states ask for a guarantee', x: 'The small nations want your promise of protection in writing. {n} would rather you did not give it.', o: [['Give it', { street: 2, n: [-10, 0], all: [1, 2] }, 'You are now extremely popular in very small places.'], ['Warm words only', { bank: 1 }, 'They framed the warm words.'], ['Refuse, and tell {n}', { n: [14, 6], street: -2 }, 'Berlin, Paris and London all pretended to be shocked.']] }
-];
-function deal(G) { // draw this winter's dilemma
-  const near = POWERS.filter(p => p !== G.me && E.alive(G, p)); if (!near.length) return null; const left = CARDS.filter(c => !G.cards.includes(c.id)), c = pick(G, left.length ? left : CARDS); G.cards.push(c.id); const M = AI.frontier(G), nb = near.slice().sort((a, b) => M[b][G.me] + M[G.me][b] - M[a][G.me] - M[G.me][a]).slice(0, 3); return { id: c.id, n: pick(G, nb) };
-}
-const card = k => { const c = CARDS.find(c => c.id === k.id), f = s => s.replace(/\{n\} (ambassador|agent|grain|embassy)/g, (_, w) => P[k.n].adj + ' ' + w).replace(/\{n\}/g, sh(k.n)); return { t: f(c.t), x: f(c.x), o: c.o.map(([l, e, r]) => ({ l: f(l), e, r: f(r) })) }; };
-function choose(G, k, i) { const o = card(k).o[i], e = o.e; for (const b in BLOC) if (e[b]) add(G, b, e[b]); if (e.inf) G.inf = clamp(G.inf + e.inf, 0, 9); if (e.n) Dip.shift(G, k.n, G.me, e.n[0], e.n[1]); if (e.all) POWERS.forEach(p => { if (p !== G.me) Dip.shift(G, p, G.me, e.all[0], e.all[1]); }); return o.r; }
-const effects = (k, e) => { const s = []; for (const b in BLOC) if (e[b]) s.push([BLOC[b].name, e[b]]); if (e.inf) s.push(['Influence', e.inf]); if (e.n) s.push([sh(k.n), Math.sign(e.n[0]) * (Math.abs(e.n[0]) > 11 ? 2 : 1), 1]); if (e.all) s.push(['Everyone', Math.sign(e.all[0]), 1]); return s; };
+// Every number that may be tuned, and what it is for.
+const TUNE = {
+  chance: .25,       // how much luck shuffles the General's list. Target: a promise kept 40 to 60% of the time
+  freeBonus: 2,      // the General likes centres nobody owns
+  even: 4, short: 2, far: .3, // worth of a centre with enough units near it, one too few, or fewer still
+  chill: -6,         // warmth lost by a leader whom your promise is aimed at
+  warm: 4, trust: 8, // warmth and trust gained by the neighbour you promise to leave alone
+  loan: 5            // the Banker can turn a refusal that was this close to yes
+};
+const PEOPLE = ['gen', 'bank', 'street'];
+const NAME = { gen: 'The General', bank: 'The Banker', street: 'The Editor' };
+const DOES = {
+  gen: 'A favour from the General: read one country’s orders before you seal.',
+  bank: 'A favour from the Banker: turn a refusal into a signature.',
+  street: 'A favour from the Editor: break a treaty, and the paper says the other side struck first.'
+};
+const WAIT = 'Two people at home will want something next spring.';
 
-/* ---------- the quiet uses of influence ---------- */
-const COST = { file: 1, cable: 2, story: 2, papers: 1 };
-function file(G, p) { G.inf -= COST.file; G.files[p] = 1; }
-function story(G, p, q) { // set two governments against each other
-  G.inf -= COST.story; Dip.shift(G, p, q, -16, -16); Dip.shift(G, q, p, -16, -16); const ds = dealsOf(G, p, q).filter(d => d.k !== 'sup'); let fell = false; if (ds.length && rnd(G) < .4) { ds.forEach(d => { d.dead = 1; d.ended = p; }); fell = true; } const caught = rnd(G) < .22; if (caught) { Dip.shift(G, p, G.me, -16, -10); Dip.shift(G, q, G.me, -16, -10); } G.stamp = (G.stamp || 0) + 1; return { fell, caught };
+const sh = p => P[p].short, nm = z => N[z].name, count = (G, p) => E.count(G.own, p);
+const or = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1];
+const fresh = () => ({ r: { gen: 0, bank: 0, street: 0 }, met: {}, asks: null, askY: 0, last: null, now: null, risk: 0, out: null });
+const against = hb => PEOPLE.filter(w => hb.r[w] < 0);
+const on = G => !!(G.home && G.hb);
+
+/* ---------- who asks, and for what ---------- */
+// The two on the lowest rungs. On a tie, whoever you served last year sits out.
+function askers(G) {
+  if (G.year === 1901) return ['gen', 'bank'];
+  const { r, last } = G.hb;
+  return PEOPLE.slice().sort((a, b) => r[a] - r[b] || (a === last) - (b === last)).slice(0, 2);
 }
-function papers(G, b) { G.inf -= COST.papers; add(G, b, 2); }
-root.Home = { BLOC, COST, year, watch, vote, deal, card, choose, effects, file, story, papers, CARDS };
+// Countries that press on yours, or that yours presses on. If there are none, everybody left.
+function neighbours(G, near) {
+  const all = POWERS.filter(p => p !== G.me && E.alive(G, p)), close = all.filter(p => near[G.me][p] + near[p][G.me] > 0);
+  return close.length ? close : all;
+}
+// For the treaty of 1901: everybody whose home lies within three moves of yours. The other list looks at
+// units, and would tell Turkey that Austria is no neighbour.
+function bordering(G) {
+  const seen = new Set(P[G.me].home);
+  let edge = [...seen];
+  for (let i = 0; i < 3; i++) {
+    edge = edge.flatMap(z => [...NEAR[z]]).filter(z => !seen.has(z) && seen.add(z));
+  }
+  return POWERS.filter(p => p !== G.me && E.alive(G, p) && P[p].home.some(z => seen.has(z)));
+}
+// The General: up to three centres within two moves, the ones you could most likely take.
+function askGeneral(G, calm) {
+  const me = G.me, mine = G.units.filter(u => u.p === me), n = count(G, me), list = [];
+  if (n > 2) for (const z of SC) {
+    if (G.own[z] === me) continue;
+    const near = mine.filter(u => Dip.near2({ units: [u] }, me, z) <= 2).length;
+    if (!near) continue;
+    const guards = G.units.filter(u => u.p !== me && (base(u.l) === z || REACH[u.t][u.l].has(z))).length, spare = near - guards;
+    const worth = (spare >= 0 ? TUNE.even : spare === -1 ? TUNE.short : TUNE.far) + (G.own[z] ? 0 : TUNE.freeBonus);
+    list.push({ z, own: G.own[z], w: worth * (calm ? 1 : 1 + TUNE.chance * (rnd(G) * 2 - 1)) });
+  }
+  if (!list.length) return { who: 'gen', k: 'hold', n: Math.max(1, n), zs: SC.filter(z => G.own[z] === me), x: `Lose nothing: still have ${Math.max(1, n)} centre${n > 1 ? 's' : ''} at winter.`, abroad: '' };
+  list.sort((a, b) => b.w - a.w);
+  const top = list.slice(0, 3), rest = list.slice(3), swap = x => { if (x) top[top.length - 1] = x; };
+  if (G.year === 1901 && !top.some(c => !c.own)) swap(rest.find(c => !c.own));
+  else if (!calm && !top.some(c => c.own && AI.hasPact(G, me, c.own))) swap(rest.find(c => c.own && AI.hasPact(G, me, c.own) && c.w > 1));
+  const zs = top.map(c => c.z), owners = [...new Set(top.map(c => c.own).filter(Boolean))];
+  const x = zs.length === 1 ? `Take ${nm(zs[0])} by winter.` : `Take one of these by winter: ${or(zs.map(nm))}.`;
+  return { who: 'gen', k: 'take', zs, qs: owners, x, abroad: owners.length ? `${Talk.list(owners.map(sh))} will hear of this, and like you less.` : '' };
+}
+// The Banker: in 1901 a treaty, afterwards peace with the neighbour you could hurt most and have no treaty with.
+function askBanker(G, near) {
+  if (G.year === 1901) {
+    const all = bordering(G);
+    return { who: 'bank', k: 'sign', zs: [], qs: all, x: 'Have a treaty with a neighbour when winter comes.', abroad: `Your neighbours: ${Talk.list(all.map(sh))}.` };
+  }
+  const nb = neighbours(G, near);
+  const q = nb.slice().sort((a, b) => AI.hasPact(G, G.me, a) - AI.hasPact(G, G.me, b) || near[G.me][b] - near[G.me][a])[0];
+  return { who: 'bank', k: 'peace', p: q, zs: [], qs: [q], x: `Do not attack ${sh(q)} this year.`, abroad: `${sh(q)} will hear of this, and trust you more.` };
+}
+// Every province a unit could be in after one move, carried by its own country's fleets if need be
+function spots(units, u) {
+  const s = new Set(REACH[u.t][u.l]).add(base(u.l));
+  if (u.t === 'A' && N[base(u.l)].type === 'c') for (const z in E.convoyTargets(units.filter(x => x.p === u.p), u.l)) s.add(z);
+  return s;
+}
+// The centres p does not own but could be standing in after this season
+function within(G, p) {
+  const s = new Set();
+  for (const u of G.units) if (u.p === p) for (const z of spots(G.units, u)) s.add(z);
+  return SC.filter(z => G.own[z] !== p && s.has(z));
+}
+function chances(G, p) { // how well placed p is to grow
+  let c = 0;
+  for (const z of within(G, p)) {
+    const near = u => base(u.l) === z || REACH[u.t][u.l].has(z), a = G.units.filter(u => u.p === p && near(u)).length, d = G.units.filter(u => u.p !== p && near(u)).length;
+    c += a > d ? 2 : a === d ? 1 : .3;
+  }
+  return c;
+}
+// The Editor: stop a neighbour from growing. One that wronged you since last spring if there is one, else any.
+function askEditor(G, near) {
+  const nb = neighbours(G, near), since = (G.year - 1 - 1901) * 2, did = nb.filter(p => (G.hurt || {})[p] >= since), from = did.length ? did : nb;
+  const q = from.map(p => ({ p, c: chances(G, p) })).sort((a, b) => b.c - a.c)[0].p;
+  return { who: 'street', k: 'stop', p: q, zs: within(G, q), qs: [q], x: `Stop ${sh(q)}: it must not end the year with more centres.`, abroad: `${sh(q)} will hear of this, and like you less.` };
+}
+// Spring: the two make their requests, once a year
+function open(G) {
+  if (!on(G) || G.season !== 'S' || G.hb.askY === G.year || !E.alive(G, G.me) || !POWERS.some(p => p !== G.me && E.alive(G, p))) return;
+  const hb = G.hb, near = AI.frontier(G), calm = against(hb).length >= 2 || G.level === 'easy'; // in a year of danger, and for beginners, the easiest three
+  const ask = { gen: () => askGeneral(G, calm), bank: () => askBanker(G, near), street: () => askEditor(G, near) };
+  hb.asks = askers(G).map(w => ask[w]());
+  hb.askY = G.year;
+  hb.now = null;
+  hb.asks.forEach(a => hb.met[a.who] = 1);
+}
+const asks = G => on(G) && G.phase === 'orders' && G.season === 'S' && G.hb.askY === G.year && G.hb.asks || [];
+
+/* ---------- the promise ---------- */
+const SHORT = {
+  take: a => { const s = or(a.zs.map(nm)); return s.length < 34 ? s : 'One of three marked places'; },
+  hold: () => 'Lose nothing',
+  sign: () => 'A treaty with a neighbour',
+  peace: a => `Do not attack ${sh(a.p)}`,
+  stop: a => `Stop ${sh(a.p)} growing`
+};
+function promise(G, i) {
+  const hb = G.hb, a = asks(G)[i];
+  if (!a) return;
+  hb.now = { ...a, y: G.year, st: 'open', n0: a.k === 'stop' ? count(G, a.p) : a.n || 0 };
+  hb.asks = null;
+  if (a.k === 'take' || a.k === 'stop') a.qs.forEach(q => Dip.shift(G, q, G.me, TUNE.chill, 0));
+  if (a.k === 'peace') Dip.shift(G, a.p, G.me, TUNE.warm, TUNE.trust);
+  G.stamp = (G.stamp || 0) + 1;
+  Dip.log(G, { k: 'home', what: 'promised', who: a.who, x: a.x });
+}
+function now(G) {
+  const a = on(G) && G.hb.now;
+  return a ? { who: a.who, k: a.k, x: a.x, short: SHORT[a.k](a), zs: a.k === 'stop' && a.st === 'open' ? within(G, a.p) : a.zs, qs: a.qs, st: a.st } : null;
+}
+
+/* ---------- what the orders on the desk would do for it ---------- */
+const FORE = {
+  take(G, a, mine, at) {
+    const goes = mine.map(({ u, o }) => ({ u, to: o.k === 'M' ? base(o.d) : base(u.l), l: o.k === 'M' ? o.d : u.l, moves: o.k === 'M' })), there = goes.filter(g => a.zs.includes(g.to)), in_ = there.find(g => !g.moves) || there[0]; // one that already stands there is the surest
+    if (G.season === 'F') return !in_ ? ['no', 'These orders do not do it.'] : in_.moves ? ['ifworks', 'These orders would do it, if they work.'] : ['done', `${nm(in_.to)} is done, if nobody drives you out.`];
+    if (in_) return ['ifworks', `If this works you are in ${nm(in_.to)}. Stay there until autumn ends.`];
+    const then = goes.map(g => ({ p: G.me, t: g.u.t, l: g.l }));
+    return then.some(u => { const s = spots(then, u); return a.zs.some(z => s.has(z)); }) ? ['open', 'You would be within reach for autumn.'] : ['no', 'You would be out of reach for autumn.'];
+  },
+  hold(G, a, mine, at, orders) {
+    const d = Dip.doors(G, orders)[0];
+    return d ? ['open', d.x] : ['ifworks', 'Every centre of yours is covered.'];
+  },
+  sign(G, a, mine, at) {
+    const ds = G.deals.filter(d => live(G, d) && !d.notice && Dip.isTreaty(d) && (d.a === G.me || d.b === G.me) && a.qs.includes(AI.other(d, G.me))); // one that is being ended does not count
+    if (!ds.length) return ['open', 'You have no treaty with a neighbour yet.'];
+    return ds.every(d => mine.some(({ o }) => AI.attacks(G, AI.other(d, G.me), o, at))) ? ['breaks', 'These orders break it.'] : ['done', `Your treaty with ${sh(AI.other(ds[0], G.me))} does it, if it lasts until winter.`];
+  },
+  peace(G, a, mine, at) {
+    return mine.some(({ o }) => AI.attacks(G, a.p, o, at)) ? ['breaks', 'These orders break it.'] : ['open', 'These orders keep it.'];
+  },
+  stop(G, a, mine, at) {
+    const zs = within(G, a.p), into = o => o.d ? base(o.d) : null;
+    if (mine.some(({ o }) => o.k === 'S' && at[o.s] && at[o.s].p === a.p && zs.includes(into(o)))) return ['breaks', `These orders help ${sh(a.p)} to grow.`];
+    if (G.season === 'S') return ['open', zs.length ? `Decided in autumn. ${sh(a.p)} can reach ${zs.length > 3 ? `${zs.slice(0, 3).map(nm).join(', ')} and more` : Talk.list(zs.map(nm))}.` : `Decided in autumn. ${sh(a.p)} cannot reach a new centre yet.`];
+    if (!zs.length) return ['done', `${sh(a.p)} cannot reach a new centre this autumn.`];
+    const blocks = ({ u, o }) => zs.includes(o.k === 'M' || o.k === 'S' ? into(o) || base(o.s) : base(u.l)) || (o.k !== 'M' && zs.includes(base(u.l)));
+    return mine.some(blocks) ? ['ifworks', `These orders help to stop ${sh(a.p)}.`] : ['open', `Nothing here stops ${sh(a.p)}. Somebody else might.`];
+  }
+};
+function forecast(G, orders) { // runs on every tap, so it only looks at your own units
+  const a = on(G) && G.phase === 'orders' && G.hb.now;
+  if (!a || a.st !== 'open') return null;
+  const at = AI.mapAt(G.units), mine = G.units.filter(u => u.p === G.me).map(u => ({ u, o: (orders || {})[base(u.l)] || E.HOLD }));
+  const [st, x] = FORE[a.k](G, a, mine, at, orders || {});
+  return { st, x };
+}
+
+/* ---------- when the orders have been opened ---------- */
+const KEPT = {
+  take: (G, a) => `${nm(a.zs.find(z => G.own[z] === G.me))} is ours, as you promised.`,
+  hold: () => 'We have lost nothing, as you promised.',
+  sign: (G, a) => `You have a treaty with ${sh(partner(G, a))}, as you promised.`,
+  peace: (G, a) => `You left ${sh(a.p)} alone, as you promised.`,
+  stop: (G, a) => `${sh(a.p)} has not grown, as you promised.`
+};
+const BROKEN = {
+  take: (G, a) => a.zs.length > 1 ? `You promised me ${or(a.zs.map(nm))}, and I have ${a.zs.length > 2 ? 'none of them' : 'neither'}.` : `You promised me ${nm(a.zs[0])}, and I do not have it.`,
+  hold: () => 'You promised to lose nothing, and we have lost a centre.',
+  sign: () => 'You promised a treaty with a neighbour, and there is none.',
+  peace: (G, a) => `You promised to leave ${sh(a.p)} alone, and you attacked.`,
+  stop: (G, a) => `You promised to stop ${sh(a.p)}, and ${sh(a.p)} has grown.`
+};
+const UP = { '-1': 'I am no longer against you.', 0: 'I owe you a favour.', 1: 'I still owe you that favour.' };
+const DOWN = { '-1': 'I am still against you.', 0: 'I am against you now.', 1: 'I owe you nothing now.' };
+// A neighbour whose treaty with you came through the year
+const partner = (G, a) => a.qs.find(q => G.deals.some(d => Dip.isTreaty(d) && !d.broken && !d.ended && (live(G, d) || d.kept) && [d.a, d.b].includes(G.me) && [d.a, d.b].includes(q)));
+const HELD = { // asked after autumn, once centres have changed hands
+  take: (G, a) => a.zs.some(z => G.own[z] === G.me),
+  hold: (G, a) => count(G, G.me) >= a.n0,
+  sign: (G, a) => !!partner(G, a),
+  peace: () => true, // an attack has been noticed already
+  stop: (G, a) => count(G, a.p) <= a.n0
+};
+// Who owned what when the orders were given: this autumn's captures undone
+function ownedThen(G) {
+  if (G.turn.s !== 'F') return G.own;
+  const own = { ...G.own };
+  (G.got || []).forEach(c => own[c.sc] = c.from);
+  return own;
+}
+// Remember who wronged you this season: broke a treaty, or went for your ground or units
+function remember(G, own, t) {
+  const at = AI.mapAt(G.turn.units), hurt = G.hurt || (G.hurt = {});
+  G.turn.units.forEach((u, i) => { if (u.p !== G.me && G.turn.orders[i].k === 'M' && AI.attacks(G, G.me, G.turn.orders[i], at, own)) hurt[u.p] = t; });
+  G.news.forEach(e => {
+    if (e.k !== 'betray' || e.to !== G.me) return;
+    const d = G.deals.find(d => d.id === e.d);
+    if (d && Dip.isTreaty(d)) hurt[e.by] = t;
+  });
+}
+function after(G) {
+  if (!on(G) || !G.turn || G.phase === 'retreat') return [];
+  const hb = G.hb, t = (G.turn.y - 1901) * 2 + (G.turn.s === 'F' ? 1 : 0), fall = G.turn.s === 'F', a = hb.now, moved = [];
+  if (hb.out && hb.out.t === t) return hb.out.l; // already done, for instance before a reload
+  const own = ownedThen(G), at = AI.mapAt(G.turn.units);
+  remember(G, own, t);
+  const settle = kept => {
+    const from = hb.r[a.who], to = clamp(from + (kept ? 1 : -1), -1, 1);
+    hb.r[a.who] = to;
+    a.st = kept ? 'kept' : 'broken';
+    const x = `${NAME[a.who]}: ${(kept ? KEPT : BROKEN)[a.k](G, a)} ${(kept ? UP : DOWN)[from]}`;
+    moved.push({ who: a.who, from, to, x });
+    Dip.log(G, { k: 'home', what: a.st, who: a.who, x });
+  };
+  if (a && a.st === 'open' && a.y === G.turn.y) {
+    if (a.k === 'peace' && G.turn.units.some((u, i) => u.p === G.me && AI.attacks(G, a.p, G.turn.orders[i], at, own))) settle(false); // certain, so it lands at once
+    else if (fall) settle(HELD[a.k](G, a));
+  }
+  if (fall) {
+    if (a && a.y === G.turn.y) hb.last = a.who;
+    office(G, hb);
+  }
+  hb.out = { t, l: moved };
+  return moved;
+}
+// Two against you: a year to win one back. Still two when that year ends: out.
+function office(G, hb) {
+  if (against(hb).length < 2) { hb.risk = 0; return; }
+  if (!hb.risk) { hb.risk = G.turn.y + 1; return; }
+  if (G.turn.y < hb.risk) return;
+  if (G.phase === 'over' && G.end.how !== 'time') return; // 18 centres, or no centres, comes first
+  G.phase = 'over';
+  G.end = { how: 'home', who: G.me, y: G.turn.y, x: 'Two people at home were against you for a whole year. You are out of office.' };
+}
+function danger(G) {
+  if (!on(G) || !G.hb.risk || G.phase === 'over') return null;
+  // Never more than two: while two are against you they are the ones who ask, so the third is not at stake.
+  const [a, b] = against(G.hb);
+  return { year: G.hb.risk, x: `${NAME[a]} and ${NAME[b].replace('The', 'the')} are both against you. Win one back by winter ${G.hb.risk}, or you are out.` };
+}
+const faces = G => on(G) ? PEOPLE.map(who => ({ who, name: NAME[who], rung: G.hb.r[who], met: !!G.hb.met[who], does: DOES[who] })) : [];
+
+/* ---------- favours ---------- */
+const deal = (G, id) => G.deals.find(d => d.id === +id && live(G, d) && Dip.isTreaty(d) && (d.a === G.me || d.b === G.me));
+const CAN = {
+  // The General reads one country's orders. With home politics off you may do this once a year.
+  gen(G, ctx, p) {
+    if (G.home ? !on(G) || G.hb.r.gen < 1 : G.read === G.year) return null;
+    if (p === undefined || p === null) return { x: 'Read one country’s orders' };
+    if (p === G.me || !E.alive(G, p) || !G.units.some(u => u.p === p) || (G.cable && G.cable.t === turnNo(G) && G.cable.p === p)) return null;
+    return { x: `Read ${sh(p)}’s orders` };
+  },
+  // The Banker turns a refusal into a signature, if it was close
+  bank(G, ctx, a) {
+    if (!on(G) || G.hb.r.bank < 1 || !ctx || !a || !a.cl || !a.cl.length || a.cl.some(c => Dip.exists(G, c)) || Dip.stop(G, a.cl)) return null; // no favour gets round a limit
+    const v = Dip.consider(G, ctx, a.p, G.me, a.cl).v;
+    return v < 0 && v >= -TUNE.loan ? { x: `Let the Banker pay for it: ${sh(a.p)} signs` } : null;
+  },
+  // The Editor covers one broken treaty
+  street(G, ctx, id) {
+    const d = on(G) && G.hb.r.street > 0 && deal(G, id);
+    return d ? { x: `Let the Editor say ${sh(AI.other(d, G.me))} struck first` } : null;
+  }
+};
+const can = (G, ctx, who, arg) => G.phase === 'orders' && CAN[who] ? CAN[who](G, ctx, arg) : null;
+function use(G, ctx, who, arg) {
+  if (!can(G, ctx, who, arg) || (who === 'gen' && !arg)) return null;
+  let x = '';
+  if (who === 'gen') {
+    (root.Game || require('./game.js')).refresh(G, ctx);
+    G.cable = { p: arg, t: turnNo(G), o: AI.decide(G, ctx, arg).o, sig: Dip.sig(G, arg) };
+    G.files[arg] = 1; // from now on you know this leader's character
+    x = `These are ${sh(arg)}’s orders. Sign something new with ${sh(arg)} and they may change.`;
+  } else if (who === 'bank') {
+    const words = 'Your Banker has explained the matter to mine, with figures. Very well. I sign.';
+    Dip.sign(G, arg.cl, '', words);
+    x = `${sh(arg.p)} signs.`;
+    Talk.post(G, arg.p, arg.p, words);
+  } else {
+    G.lie = +arg;
+    x = `The paper will say ${sh(AI.other(deal(G, arg), G.me))} struck first.`;
+  }
+  if (G.home) G.hb.r[who] = 0; else G.read = G.year;
+  Dip.log(G, { k: 'home', what: 'used', who, x });
+  return { x };
+}
+
+root.Home = { TUNE, NAME, PEOPLE, WAIT, fresh, open, asks, promise, now, forecast, after, faces, danger, can, use };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.Home;
 })(typeof self !== 'undefined' ? self : globalThis);

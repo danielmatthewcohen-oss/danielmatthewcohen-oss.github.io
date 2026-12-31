@@ -5,7 +5,7 @@
 const { D, E, AI, Dip, Talk } = root, { P, POWERS, SC, N } = D, { base } = E; let sample = null, asked = null;
 const ready = () => asked || (asked = (root.claude && root.claude.use ? root.claude.use('sample') : Promise.resolve(null)).then(f => sample = f).catch(() => null));
 function options(G, ctx, p) { // every clause that could be on the table, and how this government feels about each
-  const me = G.me, out = [], push = c => { if (!Dip.exists(G, c) && !(c.k === 'pact' && AI.hasPact(G, me, p))) out.push(c); };
+  const me = G.me, out = [], push = c => { if (!Dip.exists(G, c) && !Dip.stop(G, [c])) out.push(c); };
   push({ k: 'pact', a: p, b: me }); POWERS.forEach(x => { if (x !== me && x !== p && E.alive(G, x)) push({ k: 'war', a: p, b: me, x }); }); Dip.border(G, p, me).slice(0, 7).forEach(z => push({ k: 'dmz', a: p, b: me, z }));
   const near = SC.filter(z => Dip.near2(G, p, z) <= 2 && Dip.near2(G, me, z) <= 2); near.filter(z => G.own[z] !== p).slice(0, 6).forEach(z => push({ k: 'claim', a: p, b: me, z })); near.filter(z => G.own[z] !== me).slice(0, 6).forEach(z => push({ k: 'claim', a: me, b: p, z }));
   let n = 0; ctx.by[me].forEach(u => { const o = G.orders[base(u.l)]; const ds = o && o.k === 'M' ? [o.d] : E.adj(u.t, u.l); [...new Set(ds.map(base))].forEach(d => { if (n > 14 || (ctx.at[d] && ctx.at[d].p === me)) return; const s = Dip.supports(G, ctx, p, me, { k: 'M', d }, u)[0]; if (s) { n++; push(s); } }); });
@@ -16,6 +16,8 @@ const feel = v => v >= 1.5 ? 'glad to agree' : v >= 0 ? 'willing' : v > -3 ? 'on
 async function write(G, ctx, p, text, signal) {
   const f = await ready(); if (!f) throw { code: 'none' }; const me = G.me, L = Talk.LEAD[p], T = AI.TEMPER[G.temper[p]], r = G.rel[p][me], opt = options(G, ctx, p), foe = ctx.M.foe[p], secret = foe === me;
   const deals = G.deals.filter(d => AI.live(G, d) && [d.a, d.b].includes(p) && [d.a, d.b].includes(me)).map(d => '- ' + Talk.clause(G, d, null)), log = G.chat[p].slice(-9, -1).map(m => (m.who === me ? 'Player: ' : 'You: ') + m.x).join('\n');
+  // the limits everybody is bound by, so that the leader does not agree to what cannot be signed
+  const barred = [Dip.barred(G, p) && Dip.barred(G, p).x, Dip.barred(G, me) && 'The player broke a treaty and cannot sign one yet.'].filter(Boolean).join(' ');
   const prompt = `You are writing one character in a single-player strategy game set in a fictional Europe of 1901, in the manner of the board game Diplomacy. Stay in character.
 
 CHARACTER: ${L.name}, foreign minister of ${P[p].name}. ${L.bio} Temperament: ${T.name}. ${T.what}
@@ -25,6 +27,7 @@ YOUR UNITS: ${ctx.by[p].map(E.uname).join(', ')}. PLAYER'S UNITS: ${ctx.by[me].m
 HOW YOU FEEL ABOUT THE PLAYER: warmth ${Math.round(r.w)} on a scale of -100 to 100; trust in their word ${Math.round(r.t)} of 100. They have broken ${G.rep[me].broke} promises to anyone this game.
 YOUR PRIVATE AIM: your main target is ${foe ? P[foe].name : 'nobody yet'}.${secret ? ' That is the player. Never admit it. How you hide it fits your temperament.' : ' You may hint at this if you trust the player.'}
 TREATIES BETWEEN YOU NOW:\n${deals.join('\n') || '- none'}
+Each country may have treaties with two others at most. ${barred} If the player asks for something that is not in the list below, say it cannot be signed today.
 
 CLAUSES THAT CAN BE SIGNED TODAY, and your government's private view of each:
 ${opt.map(o => `${o.id}: ${Talk.clause(G, o.c, null)}. View: ${feel(o.v)}`).join('\n')}

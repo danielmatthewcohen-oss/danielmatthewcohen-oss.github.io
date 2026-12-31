@@ -1,7 +1,7 @@
 // Offline helper for every game on this site.
 // Online: always fetches the newest files (and saves a copy).
 // Offline: serves the saved copy, so games work without internet.
-const CACHE = 'games-v25';
+const CACHE = 'games-v26';
 const PRECACHE = [
   "./",
   "chess/",
@@ -89,10 +89,21 @@ const PRECACHE = [
   "perfidy/js/envoy.js",
   "perfidy/js/faces.js",
   "perfidy/js/game.js",
+  "perfidy/js/guide.js",
   "perfidy/js/home.js",
+  "perfidy/js/paper.js",
+  "perfidy/js/reveal-play.js",
+  "perfidy/js/reveal.js",
   "perfidy/js/shapes.js",
+  "perfidy/js/sound.js",
   "perfidy/js/store.js",
   "perfidy/js/talk.js",
+  "perfidy/js/ui-base.js",
+  "perfidy/js/ui-home.js",
+  "perfidy/js/ui-orders.js",
+  "perfidy/js/ui-paper.js",
+  "perfidy/js/ui-post.js",
+  "perfidy/js/ui-turn.js",
   "perfidy/js/ui.js",
   "perfidy/manifest.webmanifest",
   "skyward/",

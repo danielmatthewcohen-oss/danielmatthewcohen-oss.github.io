@@ -401,20 +401,20 @@ const View = (() => {
     const door = prop('door', { mode: 1, warm: .4, cast: true }), pass = prop('pass', { mode: 1, warm: .4 }), back = prop('shaftBack', { mode: 1, warm: .2 }), car = prop('car', { mode: 1, warm: .7, cast: true }), rope = prop('metal', { mode: 0 }, 'd'), dot = prop('dot', {}), rail = prop('rail', { mode: 1, warm: .4 });
     for (const s of shafts()) {
       if (s.x > x1 || s.x + 3 < x0 || s.bot * 3 > y1 || (s.top + 1) * 3 < y0) continue;
-      const at = new Set(), hl = s.jam ? rgba(0x5a3a24, .5) : highlight === s.id ? rgba(0xffffff, .16) : 0, ex = s.type === 'express', front = inFront(s), lz = front ? lifted() : 0;
+      const at = new Set(), hl = s.jam ? rgba(0x5a3a24, .5) : highlight === s.id ? rgba(0xffffff, .16) : 0, kc = KIND[s.type], off = blendHex(kc, 0, .6), front = inFront(s), lz = front ? lifted() : 0;
       if (!front) back.add(s.x, s.bot * 3, -5.2, 0, 3, (s.top - s.bot + 1) * 3 - .3, 1, .3, rgba(0xffffff, lit(.55)), rgba(0xffffff, 0), hl);
       for (const c of s.cars) {
         const y = mix(c.prev != null ? c.prev : c.pos, c.pos, frac) * 3; at.add(c.pos); if (y > y1 || y + 3 < y0) continue;
-        car.add(s.x, y + .02, front ? .6 + lz : 0, 0, 1, 1, front ? .5 : 1, .4, rgba(0xffffff, lit(1)), rgba(0xffffff, 0)); rope.add(s.x + 1.47, y + 2.6, front ? -.55 + lz : -2.3, 0, .05, Math.max(.1, (s.top + 1) * 3 - .4 - y - 2.6), .05, .3, rgba(0x4a4f55, 0));
+        car.add(s.x, y + .02, front ? .6 + lz : 0, 0, 1, 1, front ? .5 : 1, .4, rgba(blendHex(kc, 0xffffff, .3), lit(1)), rgba(0xffffff, 0)); rope.add(s.x + 1.47, y + 2.6, front ? -.55 + lz : -2.3, 0, .05, Math.max(.1, (s.top + 1) * 3 - .4 - y - 2.6), .05, .3, rgba(0x4a4f55, 0));
         for (let i = 0; i < Math.min(c.pass.length, 15); i++) { const k = look(c.pass[i]), a = riderSpot(s, i); person(k, a.x, y + .06, a.z, .2 - k.seed * .4, i % 4 === 1 ? 5 : 0, 0, 1, 1, z > 20); }
       }
       for (let f = Math.max(s.bot, Math.floor(y0 / 3)); f <= Math.min(s.top, Math.ceil(y1 / 3)); f++) {
         if (front) {
-          const stop = serves(s, f); rail.add(s.x, f * 3, lz, 0, 1, 1, 1, .3, rgba(!stop ? 0x2a2f38 : at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, lit(.8)), rgba(0xffffff, 0), hl);
-          for (let i = 0; i < 3; i++) if (!isRoom(cell(f, s.x + i))) { let n = 1; while (i + n < 3 && !isRoom(cell(f, s.x + i + n))) n++; pass.add(s.x + i, f * 3, 0, 0, n / 3, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl); i += n; }
+          const stop = serves(s, f); rail.add(s.x, f * 3, lz, 0, 1, 1, 1, .3, rgba(!stop ? 0x2a2f38 : at.has(f) ? 0x3dff84 : off, lit(.8)), rgba(kc, 0), hl);
+          for (let i = 0; i < 3; i++) if (!isRoom(cell(f, s.x + i))) { let n = 1; while (i + n < 3 && !isRoom(cell(f, s.x + i + n))) n++; pass.add(s.x + i, f * 3, 0, 0, n / 3, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0x525c72, 0), hl); i += n; }
           continue;
         }
-        if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x6affa0 : ex ? 0x8ab8ff : s.type === 'service' ? 0xffffff : 0xff9a40, lit(.8)), rgba(0xffffff, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl);
+        if (serves(s, f)) door.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(at.has(f) ? 0x3dff84 : off, lit(.8)), rgba(kc, 0), hl); else pass.add(s.x, f * 3, 0, 0, 1, 1, 1, .3, rgba(0xffffff, lit(.8)), rgba(0xffffff, 0), hl);
       }
       for (const k in s.q) {
         const y = +k * 3; if (y > y1 || y + 3 < y0) continue; const spots = lineSpots(s, +k); let i = 0;
@@ -701,9 +701,9 @@ const View = (() => {
     scene(tg, cam, W, H, { shadow, rate: opt.rate }); post(tg, cvs.width, cvs.height, 0);
   }
   // a small product shot of a room or part, for the build menu
-  function thumb(kind, name, w, cw, ch, h = 1) { // drawn on the screen's own canvas, so never wider than a small phone
+  function thumb(kind, name, w, cw, ch, h = 1, type = name) { // drawn on the screen's own canvas, so never wider than a small phone
     const k2 = Math.min(2, cvs.width / cw, cvs.height / ch), W2 = Math.floor(cw * k2), H2 = Math.floor(ch * k2), keep = [...batches.values()].map(b => [b, b.n]), kc = { ...cam }, ke = { ...env }, kh = highlight, kg = ghost; for (const b of batches.values()) b.n = 0; highlight = 0; ghost = null; cards.n = 0;
-    setEnv(0, 99, { hour: 10.5, weather: false }); const t = makeTarget(W2, H2, Q.msaa), tn = (TINTS[name] || TINTS.office)[1], used = [];
+    setEnv(0, 99, { hour: 10.5, weather: false }); const t = makeTarget(W2, H2, Q.msaa), tn = name === 'door' ? [0x3dff84, KIND[type] || KIND.elev] : (TINTS[name] || TINTS.office)[1], used = [];
     const put = (key, m, o, ...a) => { const b = new Batch(m, o); b.add(...a); b.send(); batches.set('thumb' + key, b); used.push('thumb' + key); };
     put('0', kind === 'room' ? roomM(name, w, true, true, h) : propM(name), { mode: 1, roomH: highOf(h), roomW: kind === 'room' ? w : 3, win: 1, warm: WARM[name] == null ? .5 : WARM[name] }, 0, 0, 0, 0, 1, 1, 1, .33, rgba(tn[0], .9), rgba(tn[1], 0));
     if (name === 'helipad') { put('1', propM('heli'), { mode: 1 }, 6.2, 1.2, -2.4, Math.PI, 1, 1, 1, .5, rgba(0x2f9d8f, 0)); put('2', propM('rotor'), { mode: 1 }, 6, 4.38, -2.4, .5, 1, 1, 1, .5, rgba(0xffffff, 0)); }

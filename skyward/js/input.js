@@ -244,7 +244,7 @@ function drawOverlay(dt) {
   const who = selPerson || (touring && tShot && tShot.said && tShot.p); if (who && !who.dead) { const q = v.personPos(who, 1); if (q) { const p = v.project(q.x, q.y + (q.sit ? 1.55 : 2.05), q.z), y = p.y - 13 - (calm() ? 0 : Math.sin(v.time * 4) * 2); pill(p.x, y - 6, who.name, { size: 13, bg: '#ffd27a', fg: '#2a1e05' }); oc.fillStyle = '#ffd27a'; oc.beginPath(); oc.moveTo(p.x - 5, y + 5); oc.lineTo(p.x + 5, y + 5); oc.lineTo(p.x, y + 11); oc.fill(); } }
   if (ghostLabel) { const p = v.project(ghostLabel.x, ghostLabel.y, 0), y = Math.max(96, p.y - 20 - (gesture && gesture.touch ? 22 : 0)); pill(p.x, y, `${ghostLabel.f} · ${ghostLabel.text}`, { size: 14, bg: ghostLabel.ok ? 'rgba(14,19,29,.9)' : '#ff6b64', fg: ghostLabel.ok ? '#fff' : '#2a0503' }); }
   oc.font = `750 15px ${FONT}`;
-  for (const f of floats) { f.t += dt; const p = v.project(f.x, f.y), t = f.t / 1.5; if (t >= 1) continue; oc.globalAlpha = Math.min(1, (1 - t) * 2.2); oc.lineWidth = 3.5; oc.strokeStyle = 'rgba(8,14,12,.7)'; const y = p.y - 8 - (1 - Math.pow(1 - t, 2)) * 34; oc.strokeText(f.text, p.x, y); oc.fillStyle = f.col; oc.fillText(f.text, p.x, y); }
+  for (const f of floats) { f.t += dt; const p = v.project(f.x, f.y), t = f.t / 1.5; if (t >= 1) continue; oc.globalAlpha = Math.min(1, (1 - t) * 2.2); oc.lineWidth = 4; oc.strokeStyle = 'rgba(8,14,12,.88)'; const y = p.y - 8 - (1 - Math.pow(1 - t, 2)) * 34; oc.strokeText(f.text, p.x, y); oc.fillStyle = f.col; oc.fillText(f.text, p.x, y); }
   oc.globalAlpha = 1; floats = floats.filter(f => f.t < 1.5);
   if (fires > 0 && (fireAt -= dt) <= 0) { burst(); fires--; fireAt = .28 + Math.random() * .3; }
   if (sparks.length) {
@@ -263,7 +263,7 @@ function drawMini() {
   mc.fillStyle = '#4a3a2c'; mc.fillRect(L, Y(0), W - pad - L, H - pad - Y(0));
   for (const o of allObjs()) { const S = SHAFTS[o.type]; mc.fillStyle = rateView && o.occ && o.ev != null ? moodCol(rating(o)) : kindCss(o.type); mc.globalAlpha = TYPES[o.type] && TYPES[o.type].cat && !o.occ ? .4 : 1; if (S) mc.fillRect(X(o.x), Y(o.top + 1), cw * 3, (o.top - o.bot + 1) * fh); else mc.fillRect(X(o.x), Y(topOf(o) + 1), cw * o.w, Math.max(1, fh * (hOf(o) - .14))); }
   mc.globalAlpha = 1; const a = View.toWorld(0, innerHeight), b = View.toWorld(innerWidth, 0), x0 = Math.max(L - 3 * k, X(a.x)), x1 = Math.min(W - 2 * k, X(b.x)), y0 = Math.max(2 * k, Y(b.y / 3)), y1 = Math.min(H - 2 * k, Y(a.y / 3));
-  mc.strokeStyle = '#ffd27a'; mc.lineWidth = 1.8 * k; mc.beginPath(); mc.roundRect(x0, y0, Math.max(4, x1 - x0), Math.max(6, y1 - y0), 3 * k); mc.stroke();
+  mc.beginPath(); mc.roundRect(x0, y0, Math.max(4, x1 - x0), Math.max(6, y1 - y0), 3 * k); mc.strokeStyle = 'rgba(12,18,30,.85)'; mc.lineWidth = 4 * k; mc.stroke(); mc.strokeStyle = '#ffd27a'; mc.lineWidth = 1.8 * k; mc.stroke();
 }
 const miniBox = { x: 0, w: COLS, n: NF, b: -5, rev: -1 };
 function fitMini() { // zoom the map to what has been built, with room to grow

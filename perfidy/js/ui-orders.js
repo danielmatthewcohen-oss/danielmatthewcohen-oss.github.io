@@ -159,7 +159,7 @@ function dock() {
 function captionDock(x) {
   if (!x) return '<p>…</p>';
   const face = x.who ? Faces.home(x.who, x.stage ? x.to : x.from) : x.face ? Faces.face(x.face, x.mood) : '';
-  const words = x.letter ? `<p class="lead1">${esc(Talk.LEAD[x.face].name)} wrote this to you ${esc(x.letter.when)}.</p>` : `<p class="lead1">${esc(x.lead)}</p>${x.end ? `<p>${esc(x.end)}</p>` : ''}${x.why ? `<p class="bad">${esc(x.why)}</p>` : ''}`;
+  const words = x.letter ? `<p class="lead1">${esc(Talk.LEAD[x.face].name)} ${x.letter.to ? `signed this with ${esc(sh(x.letter.to))}` : 'wrote this to you'} ${esc(x.letter.when)}.</p>` : `<p class="lead1">${esc(x.lead)}</p>${x.end ? `<p>${esc(x.end)}</p>` : ''}${x.why ? `<p class="bad">${esc(x.why)}</p>` : ''}`;
   return `<div class="cap ${x.kind}">${face ? `<span class="pic"${x.face ? ` style="--c:${P[x.face].col}"` : ''}>${face}</span>` : ''}<div>${words}</div></div>`;
 }
 
@@ -198,6 +198,7 @@ function withLast(u) {
 function idleDock() {
   const st = stage();
   if (U.last && G.turn) return '<p>Last season’s orders. A red cross marks a move that failed.</p>';
+  if (watching() && st === 'orders') return `<p>${Talk.lastWord(G) ? esc(Talk.lastWord(G)) : 'Seven envelopes are closed. Tap any place to see who holds it.'}</p>`;
   if (st === 'result') return '<p>The arrows show what every unit tried. A red cross marks a move that failed.</p>';
   if (st !== 'orders') return '<p>Tap any place to see who holds it.</p>';
   const free = mine().filter(u => !G.orders[base(u.l)]).length, some = Object.keys(G.orders).length;
@@ -279,7 +280,7 @@ function map() {
       Board.units(G.units.concat(built), { sel: U.sel, keys: st === 'orders' ? me() : null, gone: st === 'winter' && G.wk ? G.wk.cut : [] });
       Board.orders(G.units, knownOrders());
       Board.light(targets(u));
-      const doors = st === 'orders' ? Dip.doors(G, G.orders).slice(0, 3).map(d => ({ z: d.z, k: 'door' })) : [];
+      const doors = st === 'orders' && G.me ? Dip.doors(G, G.orders).slice(0, 3).map(d => ({ z: d.z, k: 'door' })) : [];
       Board.marks(st === 'orders' ? [...homeMarks(), ...promised(), ...doors] : []);
     }
   }
@@ -289,6 +290,7 @@ function map() {
 
 // Where the map points: at your part of Europe on a small screen, at all of it on a large one.
 function look(wide = !Board.small(), ms) {
+  if (watching()) wide = true;
   // your units and where they can go; in winter the cities that can raise a unit, or the units one of which must go
   const here = stage() === 'winter' ? (G.wk && G.wk.need > 0 ? E.sites(G, me()) : mine().map(u => base(u.l))) : mine().flatMap(u => [base(u.l), ...Object.keys(reach(u))]);
   U.wide = wide;
@@ -301,7 +303,7 @@ function bar() {
   const st = stage();
   if (U.play) { $('#mapbar').innerHTML = ''; return; }
   let html = btn('zoom', '+', '1.4', '', 'aria-label="Zoom in"') + btn('zoom', '−', '.7', '', 'aria-label="Zoom out"');
-  html += U.wide && G ? btn('look', 'My units', '') : btn('look', 'All', 'all', '', 'aria-label="Show all of Europe"');
+  html += watching() && U.wide ? '' : U.wide && G ? btn('look', 'My units', '') : btn('look', 'All', 'all', '', 'aria-label="Show all of Europe"');
   if (G && G.turn && st === 'orders') html += btn('last', U.last ? 'Hide last season' : 'Last season', '', U.last ? 'on' : '');
   if (st === 'result' && !retreating()) html += btn('replay', 'Show again');
   $('#mapbar').innerHTML = html;
@@ -311,6 +313,7 @@ function bar() {
 function ordersTab() {
   const st = stage();
   if (st === 'result') return `<h2>${SE[G.turn.s]} ${G.turn.y}: every order</h2>${allOrders()}`;
+  if (watching()) return `<h2>Orders</h2><p>The orders of ${SE[G.season].toLowerCase()} ${G.year} are still sealed.</p>${G.turn ? `<h3>${SE[G.turn.s]} ${G.turn.y}</h3>${allOrders()}` : ''}`;
   if (st === 'winter') return `<h2>Winter ${G.year}</h2><p>You hold ${E.count(G.own, me())} centres and have ${mine().length} units. Each centre feeds one unit. New units are raised in your own home centres.</p>${chart()}`;
   const line = u => {
     const z = base(u.l), o = G.orders[z];

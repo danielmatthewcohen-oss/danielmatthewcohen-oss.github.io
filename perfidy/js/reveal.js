@@ -47,10 +47,11 @@ function read(t) {
 
 /* ---------- the scenes ---------- */
 // weight: which moments are shown when there are too many
-const WEIGHT = { betray: 100, driven: 90, false: 85, drive: 80, taken: 75, kept: 70, nohelp: 60, broke: 58, bounce: 50, hold: 45, enter: 40, others: 30, rout: 20 };
+const WEIGHT = { betray: 100, driven: 90, false: 85, drive: 80, taken: 75, kept: 70, nohelp: 60, broke: 58, bounce: 50, hold: 45, enter: 40, others: 30, rout: 20, gain: 12 };
+const NOBODY = '-'; // stands for you in a game that is only watched
 
 function scenes(G) {
-  const t = read(G.turn), me = G.me, own = G.wasOwn || G.own, out = [];
+  const t = read(G.turn), me = G.me || NOBODY, own = G.wasOwn || G.own, out = [];
   const { units, orders, ok, by, at, goal, helpers, force, stand, blockers, into } = t;
   const autumn = G.turn.s === 'F', turnNo = (G.turn.y - 1901) * 2 + (autumn ? 1 : 0);
 
@@ -104,6 +105,8 @@ function scenes(G) {
       add('enter', g, i, { face: null, lead: `You move into ${the(g)}${from ? `, which is ${P[from].adj}` : ''}.`, end: autumn ? `${nm(g)} is yours.` : 'Stand there when autumn ends, and it is yours.' });
     } else if (!mine && ok[i] && own[g] === me && !(by[there] === i)) {
       add('taken', g, i, { face: u.p, mood: .6, lead: `${sh(u.p)} walks into ${the(g)}.`, end: autumn ? `Nobody was there to stop it. ${nm(g)} is lost.` : 'It is lost if they still stand there when autumn ends.' });
+    } else if (!G.me && ok[i] && N[g].sc && own[g] && own[g] !== u.p && by[there] !== i) {
+      add('gain', g, i, { face: u.p, mood: .6, lead: `${sh(u.p)} walks into ${the(g)}.`, end: autumn ? `Nobody was there to stop it. It was ${P[own[g]].adj} until now.` : `It is ${P[own[g]].adj}, and nobody was there to stop it.` });
     }
   });
 
@@ -141,6 +144,7 @@ function scenes(G) {
     if (e.to === me && treaty) add('betray', z, i, { face: e.by, mood: -1, count: strength(t, i, z), lead: both(e) ? `You and ${sh(e.by)} both broke your treaty.` : `${sh(e.by)} breaks its treaty with you.`, end: what, why: e.why || '', door: e.r === 'door' ? e.z : null, letter: letter(d, e.by, turnNo) });
     else if (e.to === me) add('broke', z, i, { face: e.by, mood: -.7, count: strength(t, i, z), lead: `${Talk.LEAD[e.by].call} had promised to stay out of ${the(d.z)}.`, end: what });
     else if (e.by === me && treaty) add('false', z, i, { face: e.to, mood: -1, count: strength(t, i, z), lead: `You break your treaty with ${sh(e.to)}.`, end: what, why: e.lie ? 'The paper says you were struck first.' : '' });
+    else if (!G.me && treaty) add('betray', z, i, { face: e.by, mood: -1, count: strength(t, i, z), lead: both(e) ? `${sh(e.by)} and ${sh(e.to)} both break their treaty.` : `${sh(e.by)} breaks its treaty with ${sh(e.to)}.`, end: what, why: e.why || '', door: e.r === 'door' ? e.z : null, letter: { ...letter(d, e.by, turnNo), to: e.to } });
     else if (e.by !== me && treaty) add('others', z, i, { face: e.by, mood: -.4, count: strength(t, i, z), lead: `${sh(e.by)} breaks its treaty with ${sh(e.to)}.`, end: what });
   }
   return out.sort((a, b) => b.w - a.w);
@@ -204,7 +208,7 @@ function beats(G, o = {}) {
   const all = scenes(G);
   for (const s of all) {
     if (picked.length >= T.max || places.has(s.z) || mains.has(s.main)) continue;
-    if (s.w < WEIGHT.enter && (++foreign > (o.quick ? 1 : 2) || (o.quick && picked.length))) continue;
+    if (G.me && s.w < WEIGHT.enter && (++foreign > (o.quick ? 1 : 2) || (o.quick && picked.length))) continue;
     picked.push(s); places.add(s.z); mains.add(s.main);
   }
   const order = arrange(picked, t);
@@ -232,20 +236,28 @@ function beats(G, o = {}) {
 // What is left once every retreat has been made: beaten units go, centres change colour, and home has its say
 function last(G, o = {}) {
   if (G.phase === 'retreat') return [];
-  const T = TIME[o.quick ? 'quick' : 'full'], out = [], me = G.me;
+  const T = TIME[o.quick ? 'quick' : 'full'], out = [], me = G.me || NOBODY;
   const gone = G.news.filter(e => e.k === 'retreat' || e.k === 'lost'), took = G.turn.s === 'F' ? G.news.filter(e => e.k === 'take') : [];
   if (gone.length || took.length) {
     const won = took.filter(e => e.to === me).map(e => nm(e.sc)), lost = took.filter(e => e.from === me).map(e => nm(e.sc));
     const say = [won.length ? `You gain ${list(won)}.` : '', lost.length ? `You lose ${list(lost)}.` : ''].filter(Boolean).join(' ');
-    out.push({ k: 'after', ms: T.after + (say && !o.quick ? 900 : 0), lead: say || (took.length ? 'The centres change hands.' : 'The beaten units fall back.'), end: '', took, gone });
+    out.push({ k: 'after', ms: T.after + (say && !o.quick ? 900 : 0), lead: say || !G.me && gains(took) || (took.length ? 'The centres change hands.' : 'The beaten units fall back.'), end: '', took, gone });
   }
   for (const h of (G.paper && G.paper.home) || []) out.push({ k: 'home', ms: T.home, who: h.who, from: h.from, to: h.to, lead: h.x, end: '' });
   return out;
 }
 
+// Who took the most this year, if you are only watching
+function gains(took) {
+  const by = {};
+  took.forEach(e => (by[e.to] = by[e.to] || []).push(nm(e.sc)));
+  const top = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
+  return top ? `${sh(top)} gains ${list(by[top])}.` : '';
+}
+
 // The caption while everybody else moves: the biggest thing that gets no scene of its own
 function elsewhere(all, picked) {
-  const s = all.find(s => (s.k === 'others' || s.k === 'rout') && !picked.includes(s) && !picked.some(p => p.z === s.z));
+  const s = all.find(s => ['others', 'rout', 'gain'].includes(s.k) && !picked.includes(s) && !picked.some(p => p.z === s.z));
   return s ? { lead: `Elsewhere: ${s.lead}`, end: s.end } : { lead: 'Elsewhere in Europe, the armies move.', end: '' };
 }
 

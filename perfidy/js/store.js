@@ -1,28 +1,39 @@
 // Saving. In this browser always; on claude.ai also in your private storage, so another device can carry on.
 //   perfidy-save-v1     { ts: when it was saved, g: the game or null }
 //   perfidy-record-v1   finished games, the newest first
-//   perfidy-prefs-v1    choices about the page itself, kept on this device only: { quick: show the short version of the opening }
+//   perfidy-watch-v1    the game you only watch, kept on this device only
+//   perfidy-prefs-v1    choices about the page itself, kept on this device only: { quick: show the short version of the opening,
+//                       watching: the watched game was open last, levels, watchLast, speed: how you watch }
 (function (root) {
 'use strict';
-const KEY = 'perfidy-save-v1', REC = 'perfidy-record-v1', PREFS = 'perfidy-prefs-v1', MOST = 60;
+const KEY = 'perfidy-save-v1', REC = 'perfidy-record-v1', PREFS = 'perfidy-prefs-v1', SEEN = 'perfidy-watch-v1', MOST = 60;
 
 // The browser may refuse to store anything (a private window, for instance). Then the game goes on unsaved.
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const set = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) { } };
 
-let cur = get(KEY), rec = get(REC) || [], prefs = get(PREFS) || {};
+let cur = get(KEY), rec = get(REC) || [], prefs = get(PREFS) || {}, seen = get(SEEN);
 let cloud = null;                              // writes everything to your private storage, once that is known to work
 let timer = 0, busy = false, again = false;    // one write at a time, and not more than one every 2.5 seconds
 
+// A game that is only watched never takes the place of your own
+function save(g) {
+  const only = !!g && !g.me && !!g.lv;
+  if (!!prefs.watching !== only) Store.choose('watching', only);
+  if (only) { seen = g; set(SEEN, g); } else keep(g);
+}
 function keep(g) { cur = { ts: Date.now(), g }; set(KEY, cur); queue(); }
 
 const Store = {
   get game() { return cur && cur.g; },
+  // your own game as it was last saved, not as a calculation that was broken off may have left it
+  get own() { const s = get(KEY); return s && s.ts >= Store.ts ? s.g : Store.game; },
+  get watched() { return seen; },
   get ts() { return cur ? cur.ts : 0; },
   get record() { return rec; },
   get prefs() { return prefs; },
   choose(k, v) { prefs[k] = v; set(PREFS, prefs); },
-  save: keep,
+  save,
   clear() { keep(null); },
   log(r) {
     if (rec.some(x => x.id === r.id)) return;

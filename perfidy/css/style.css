@@ -286,3 +286,27 @@ body.playing #dock { height: 132px; align-content: center; }
 }
 @media (max-width: 899px) and (min-height: 900px) { body.guided[data-view="read"] #map, body.guided[data-view="asks"] #map { height: 38dvh; } }
 #foot .bad { color: #a01226; font-weight: 600; }
+
+/* The strategy guide */
+.advice details { margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 0 14px; }
+.advice details[open] { padding-bottom: 10px; }
+.advice summary { font: 700 20px/1.25 var(--serif); min-height: 48px; padding: 10px 0; }
+.advice summary small { display: block; font: 400 14.5px/1.35 "Libre Franklin", sans-serif; color: var(--dim); margin-left: 19px; }
+.advice li { margin: 7px 0; max-width: 66ch; }
+.plan { border-left: 8px solid var(--c); padding: 2px 0 2px 12px; margin: 14px 0; }
+.plan h4 { font-size: 19px; }
+.plan p { margin: 4px 0; }
+
+/* Watching */
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 7px 22px; margin: 10px 0; }
+.levels > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; border-left: 8px solid var(--c); padding-left: 9px; }
+.levels b { font: 700 18px var(--serif); }
+.levels .seg { flex-wrap: nowrap; }
+.levels .seg button { padding: 8px 9px; font-size: 14.5px; }
+.deals small.bad { color: #a01226; font-weight: 600; }
+.ranks { border-collapse: collapse; width: 100%; max-width: 620px; margin-top: 8px; font-size: 15.5px; }
+.ranks th { text-align: left; font-weight: 600; font-size: 14px; color: var(--dim); }
+.ranks th, .ranks td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ranks td:nth-child(2) { border-left: 8px solid var(--c); padding-left: 9px; }
+.ranks small { display: block; color: var(--dim); }
+.lead small b { font: inherit; font-weight: 700; }

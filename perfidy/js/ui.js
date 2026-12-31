@@ -18,12 +18,12 @@ function draw() {
   if (!G) return;
   document.body.dataset.view = view();
   document.body.classList.toggle('playing', !!U.play);
-  document.body.classList.toggle('post', U.tab === 'letters' && stage() === 'orders' && !U.play); // wide screens put the letters side by side
-  document.body.style.setProperty('--me', P[me()].col);
+  document.body.classList.toggle('post', !!G.me && U.tab === 'letters' && stage() === 'orders' && !U.play); // wide screens put the letters side by side
+  document.body.style.setProperty('--me', G.me ? P[me()].col : '#4a4145');
   seen(); // the letters on the page count as read
   secretary(); // first, because the map lights up what the card points at
   topBar(); tabs(); panel(); map(); promiseLine(); foot();
-  if (!U.play && stage() === 'orders') follow();
+  if (!U.play && stage() === 'orders' && G.me) follow();
 }
 // Only the map: another letter is being looked at
 function lit() { map(); follow(); }
@@ -55,12 +55,12 @@ function topBar() {
 
 function tabs() {
   const dot = { letters: stage() === 'orders' && (waiting() || POWERS.some(p => p !== me() && unread(p))) };
-  $('#tabs').innerHTML = TABS.map(([k, label]) => btn('tab', label + (dot[k] ? '<i class="dot"></i>' : ''), k, U.tab === k ? 'on' : '', U.play ? 'disabled' : '')).join('');
+  $('#tabs').innerHTML = TABS.map(([k, label]) => btn('tab', (watching() && k === 'letters' ? 'Leaders' : label) + (dot[k] ? '<i class="dot"></i>' : ''), k, U.tab === k ? 'on' : '', U.play ? 'disabled' : '')).join('');
 }
 
 function panel() {
   const el = $('#panel'), key = U.play ? 'story' : U.tab + (U.who || ''), scroll = el.scrollTop, same = el.dataset.k === key;
-  el.innerHTML = U.play ? storyHtml() : { letters: lettersTab, orders: ordersTab, paper: paperTab }[U.tab]();
+  el.innerHTML = U.play ? storyHtml() : { letters: watching() ? Watch.page : lettersTab, orders: ordersTab, paper: paperTab }[U.tab]();
   el.scrollTop = same ? scroll : 0;
   if (!same && U.tab === 'letters' && U.who) bottom();
   el.dataset.k = key;
@@ -74,6 +74,7 @@ function storyPanel() { const el = $('#panel'); el.innerHTML = storyHtml(); el.s
 function foot() {
   const f = $('#foot');
   if (!G) { f.innerHTML = ''; return; }
+  if (watching()) { const act = f.contains(document.activeElement) && document.activeElement.dataset.act; f.innerHTML = Watch.foot(); const b = act && f.querySelector(`[data-act="${act}"]`); if (b) b.focus({ preventScroll: true }); return; }
   if (U.play) {
     f.innerHTML = U.play === 'seals' ? '<p class="busy">The orders are being opened…</p>' : `<p class="dim">Tap the map to go on</p><div class="row">${btn('more', 'Next')}${btn('skip', 'Skip to the end')}</div>`;
     return;
@@ -136,7 +137,7 @@ function welcome() {
   Object.assign(O, { me: 'F', level: 'easy', last: 1907, home: true });
   modal(`${hero(ABOUT)}<p>You are the new foreign minister of France: a safe corner to learn in, against gentle rivals, to the end of 1907.</p>
     <p class="dim">Your secretary explains everything in the first year.</p>
-    <div class="row last">${btn('start', 'Take office in Paris', '', 'main big')}${btn('expert', 'I know Diplomacy')}${btn('new', 'Choose another country')}${btn('rules', 'How to play')}</div>`, 'wide');
+    <div class="row last">${btn('start', 'Take office in Paris', '', 'main big')}${btn('expert', 'I know Diplomacy')}${btn('new', 'Choose another country')}${btn('watchnew', 'Watch the computer play')}${btn('rules', 'How to play')}${btn('advice', 'Strategy guide')}</div>`, 'wide');
 }
 
 function setup() {
@@ -149,7 +150,7 @@ function setup() {
       ${choice('home', 'Home politics', [[true, 'On'], [false, 'Off']])}
     </div>
     ${shelf()}
-    <div class="row last">${btn('start', `Take office in ${P[O.me].city}`, '', 'main big')}${G ? btn('close', 'Back to the game') : btn('rules', 'How to play')}</div>`, 'wide');
+    <div class="row last">${btn('start', `Take office in ${P[O.me].city}`, '', 'main big')}${btn('watchnew', 'Watch the computer play')}${G ? btn('close', 'Back to the game') : btn('rules', 'How to play') + btn('advice', 'Strategy guide')}</div>`, 'wide');
 }
 const RULES = '<h2>How to play</h2><div class="rules">' + [
   '<p><b>Aim.</b> Europe has 34 supply centres, marked with a star. Hold 18 and you win at once. Otherwise whoever has the most when the last year ends is first: 1907 in a short game, 1912 in a full one. If two countries are level, the one that broke fewer treaties is ahead. Each centre feeds one army or fleet.</p>',
@@ -171,11 +172,12 @@ const RULES = '<h2>How to play</h2><div class="rules">' + [
 const either = (act, options, now) => `<div class="seg">${options.map(([v, label]) => btn(act, label, v, v === now ? 'on' : '', `aria-pressed="${v === now}"`)).join('')}</div>`;
 const ON_OFF = [['on', 'On'], ['off', 'Off']];
 function menu() {
+  const w = watching(), own = w && Store.own;
   modal(`<h2>Menu</h2>
-    <div class="stack">${btn('close', 'Back to the game', '', 'main')}${btn('rules', 'How to play')}${btn('new', 'New game')}</div>
-    <h3>When the orders are opened</h3>${either('pace', [['full', 'Show it in full'], ['short', 'Keep it short']], quick() ? 'short' : 'full')}
+    <div class="stack">${btn('close', w ? 'Back to watching' : 'Back to the game', '', 'main')}${own ? btn('mine', 'Back to my own game') : ''}${btn('rules', 'How to play')}${btn('advice', 'Strategy guide')}${btn('new', w ? 'Play a new game myself' : 'New game')}${btn('watchnew', w ? 'Watch another game' : 'Watch the computer play')}</div>
+    <h3>When the orders are opened</h3>${w ? either('speed', Watch.SPEEDS, Watch.speed()) : either('pace', [['full', 'Show it in full'], ['short', 'Keep it short']], quick() ? 'short' : 'full')}
     <h3>Sound</h3>${either('sound', ON_OFF, Sound.on() ? 'on' : 'off')}
-    <h3>Explain things as I play</h3>${either('guide', ON_OFF, Guide.on() ? 'on' : 'off')}
+    ${w ? '' : `<h3>Explain things as I play</h3>${either('guide', ON_OFF, Guide.on() ? 'on' : 'off')}`}
     <p class="dim">Your game is saved as you play. The rivals never see your orders before they are opened.</p>
     <p class="dim">An unofficial game in the tradition of Diplomacy, the 1959 board game by Allan B. Calhamer. Not connected with its publishers. The leaders are invented.</p>`);
 }
@@ -187,7 +189,9 @@ const ACT = {
   tab: v => { Object.assign(U, { tab: v, pick: null, note: '', read: false }); if (v === 'letters') U.who = null; draw(); },
   menu,
   rules: () => modal(RULES + `<div class="row">${btn(G ? 'close' : 'new', G ? 'Back to the game' : 'Choose a country', '', 'main')}</div>`),
-  close: () => { if (G) shut(); else setup(); }, 
+  advice: () => modal(Advice(G && G.me) + `<div class="row last">${btn('close', G ? 'Back to the game' : 'Back', '', 'main')}</div>`, 'wide'),
+  adviceto: v => { const x = document.getElementById(v); if (x) { x.open = true; x.scrollIntoView({ block: 'start' }); x.firstElementChild.focus({ preventScroll: true }); } },
+  close: () => { if (G) shut(); else if (Store.record.length) setup(); else welcome(); },
   pace: v => { Store.choose('quick', v === 'short'); menu(); },
   every: () => sheet(`<h2>Every order, ${SE[G.turn.s].toLowerCase()} ${G.turn.y}</h2>${allOrders()}`), years: () => sheet(`<h2>Centres by year</h2>${chart()}`),
   over, turn: turnCard,
@@ -207,13 +211,14 @@ const ACT = {
     setup();
     $('#veil .box').scrollTop = at;
   },
-  start: () => {
-    Reveal.stop(); Reveal.away(); run++;
-    G = Game.create({ me: O.me, level: O.level, last: O.last, goal: 18, home: O.home }); // 18 centres win at once, in either length
-    ctx = null;
-    Object.assign(U, { busy: '', wait: null, play: null, words: '' });
-    shut(); Board.clear(); season();
-  },
+  start: () => begin(Game.create({ me: O.me, level: O.level, last: O.last, goal: 18, home: O.home })), // 18 centres win at once, in either length
+
+  /* watching */
+  watchnew: Watch.sheet, lv: Watch.choose.one, lvall: Watch.choose.all, lvlast: Watch.choose.last, lvspeed: Watch.choose.speed,
+  watch: () => begin(Watch.fresh()), watchold: () => load(Store.watched),
+  speed: v => { Store.choose('speed', v); menu(); },
+  step: Watch.step, run: Watch.run,
+  mine: () => { const g = Store.own; if (g && g.me) { load(g); save(); } else setup(); },
 
   /* at home */
   people: () => modal(peopleSheet()), answer: toAsks, promise,
@@ -264,7 +269,7 @@ const ACT = {
   build: v => raise(...v.split(' ')),
   unbuild: i => { G.wk.build.splice(+i, 1); save(); draw(); },
 };
-const WHILE_BUSY = ['sound', 'expert', 'guide', 'menu', 'close', 'rules', 'pace', 'new', 'opt', 'start', 'zoom', 'look', 'tab', 'who']; // these work while the computer is thinking
+const WHILE_BUSY = ['advice', 'adviceto', 'watchnew', 'lv', 'lvall', 'lvlast', 'lvspeed', 'watch', 'watchold', 'speed', 'run', 'mine', 'sound', 'expert', 'guide', 'menu', 'close', 'rules', 'pace', 'new', 'opt', 'start', 'zoom', 'look', 'tab', 'who']; // these work while the computer is thinking
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) { if (e.target.id === 'veil' && G && G.phase !== 'over') shut(); return; }
@@ -296,19 +301,25 @@ $('#panel').addEventListener('scroll', () => {
 });
 // while the orders are being shown, a tap anywhere on the map goes on to the next scene
 $('#table').addEventListener('click', e => { if (U.play === 'scenes' && !e.target.closest('button')) Reveal.next(); });
+function begin(g) {
+  Reveal.stop(); Reveal.away(); Watch.stop(); run++;
+  G = g; ctx = null;
+  Object.assign(U, { busy: '', wait: null, play: null, words: '' });
+  shut(); Board.clear(); season();
+}
 function load(g) {
   Game.adopt(g); // a game from an earlier version is brought up to date
-  if (g.stage === 'result' && g.phase !== 'retreat' && g.paper && !g.paper.you) g.paper.you = Talk.you(g); // its paper did not say this yet
-  Reveal.stop(); Reveal.away(); run++;
+  if (g.stage === 'result' && g.me && g.phase !== 'retreat' && g.paper && !g.paper.you) g.paper.you = Talk.you(g); // its paper did not say this yet
+  Reveal.stop(); Reveal.away(); Watch.stop(); run++;
   G = g; ctx = null;
   Object.assign(U, { busy: '', wait: null, who: null, play: null, cap: null, story: [], read: false, lie: null, at: null, later: false, refused: null, tab: G.stage === 'result' ? 'paper' : G.stage === 'winter' ? 'orders' : 'letters' });
   shut(); look(); resume();
 }
 function start(d) {
   Board.mount($('#map'), tapped); bar();
-  const g = d && d.g ? JSON.parse(d.g) : Store.game;
-  if (g && g.me) load(g); else { Board.paint({}); Board.units([]); if (Store.record.length) setup(); else welcome(); }
-  Store.connect(() => { if (Store.game) load(Store.game); }); // a newer copy from another device
+  const g = d && d.g ? JSON.parse(d.g) : Store.prefs.watching && Store.watched || Store.game;
+  if (g && (g.me || g.lv)) load(g); else { Board.paint({}); Board.units([]); if (Store.record.length) setup(); else welcome(); }
+  Store.connect(() => { if (Store.game && !watching()) load(Store.game); }); // a newer copy from another device
   Envoy.ready().then(there => { U.talk = !!there; if (G && U.tab === 'letters' && U.who && !U.busy) draw(); });
   const h = self.claude && self.claude.hot;
   if (h && h.snapshot) h.snapshot(() => ({ g: G ? JSON.stringify(G) : null }));

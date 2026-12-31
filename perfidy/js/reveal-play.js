@@ -104,7 +104,7 @@ const isMine = j => run.read.units[j].p === run.G.me;
 // Closed while the leaders are still thinking. Gives back a function that opens them, but not before they have been seen.
 function envelopes(quick) {
   away();
-  const el = document.createElement('div'), powers = POWERS.filter(p => p !== G.me && E.alive(G, p)).concat(G.me);
+  const el = document.createElement('div'), powers = POWERS.filter(p => p !== G.me && E.alive(G, p)).concat(G.me || []);
   el.id = 'seals'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = powers.map((p, n) => `<div class="env" style="--c:${P[p].col};--n:${n}"><b></b><i></i><i></i><span>${p === G.me ? 'You' : sh(p)}</span></div>`).join('');
   host().append(el);

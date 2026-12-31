@@ -149,7 +149,7 @@ const tune = (G, ctx) => { // the numbers score() reads, refreshed whenever frie
 function context(G, level) {
   const M = mood(G), at = mapAt(G.units), by = {}, reach = {}, reachBy = {}; POWERS.forEach(p => { by[p] = G.units.filter(u => u.p === p); reachBy[p] = {}; });
   for (const u of G.units) for (const x of REACH[u.t][u.l]) { reach[x] = (reach[x] || 0) + 1; reachBy[u.p][x] = (reachBy[u.p][x] || 0) + 1; }
-  const ctx = { M, at, by, reach, reachBy, pot: {}, potF: {}, hos: [], co: {}, buf: [], slot: null, L: LEVEL[level || G.level] || LEVEL.normal, H: {}, F: {}, S: {} };
+  const ctx = { M, at, by, reach, reachBy, pot: {}, potF: {}, hos: [], co: {}, buf: [], slot: null, L: LEVEL[level || G.level] || LEVEL.normal, lv: G.lv && Object.fromEntries(POWERS.map(p => [p, LEVEL[G.lv[p]] || LEVEL.normal])), H: {}, F: {}, S: {} };
   POWERS.forEach((p, i) => { ctx.pot[p] = loyalWorth(G, ctx, p); ctx.potF[p] = worth(G, M, p, false); });
   { const k = {}; ctx.slot = G.units.map(u => k[u.p] = (k[u.p] === undefined ? 0 : k[u.p] + 1)); } tune(G, ctx); return ctx;
 }
@@ -161,11 +161,11 @@ const helped = (G, ctx, p) => { const f = {}; for (const d of G.deals) if (d.k =
 
 // Step 1: a shared picture of what each side is likely to do if everyone keeps their word
 function* expectations(G, ctx) {
-  const L = ctx.L; const act = POWERS.filter(p => ctx.by[p].length);
-  for (const p of act) { const fx = promised(G, p, false), wt = { ...fx, ...helped(G, ctx, p) }, seen = new Set(), c = ctx.H[p] = []; for (let i = 0; i < L.K * 2 && c.length < L.K; i++) { const o = draft(G, ctx, p, ctx.pot[p], true, 1 + (i % 4) * .8, i % 2 ? wt : fx), k = JSON.stringify(o); if (!seen.has(k)) { seen.add(k); c.push(o); } } }
+  const rounds = ctx.lv ? Math.max(...POWERS.map(p => ctx.lv[p].it)) : ctx.L.it; const act = POWERS.filter(p => ctx.by[p].length);
+  for (const p of act) { const fx = promised(G, p, false), wt = { ...fx, ...helped(G, ctx, p) }, seen = new Set(), c = ctx.H[p] = [], K = lvl(ctx, p).K; for (let i = 0; i < K * 2 && c.length < K; i++) { const o = draft(G, ctx, p, ctx.pot[p], true, 1 + (i % 4) * .8, i % 2 ? wt : fx), k = JSON.stringify(o); if (!seen.has(k)) { seen.add(k); c.push(o); } } }
   const reg = {}, avg = {}; act.forEach(p => { reg[p] = new Float64Array(ctx.H[p].length); avg[p] = new Float64Array(ctx.H[p].length); }); const s = new Float64Array(7);
   const draw = p => { const r = reg[p]; let t = 0; for (const x of r) if (x > 0) t += x; if (!t) return Math.floor(rnd(G) * r.length); let z = rnd(G) * t; for (let i = 0; i < r.length; i++) if (r[i] > 0 && (z -= r[i]) <= 0) return i; return 0; };
-  for (let it = 0; it < L.it; it++) {
+  for (let it = 0; it < rounds; it++) {
     const now = {}, set = {}; act.forEach(p => { now[p] = draw(p); set[p] = ctx.H[p][now[p]]; avg[p][now[p]] += it + 1; });
     for (const p of act) { const u = []; for (const c of ctx.H[p]) { set[p] = c; u.push(util(ctx, p, score(ctx, set, s))); } set[p] = ctx.H[p][now[p]]; const b = u[now[p]]; for (let i = 0; i < u.length; i++) reg[p][i] = Math.max(0, reg[p][i] * .95 + u[i] - b); }
     if (it % 4 === 3) yield;
@@ -173,8 +173,9 @@ function* expectations(G, ctx) {
   act.forEach(p => { const t = avg[p].reduce((a, b) => a + b, 0) || 1; ctx.S[p] = Array.from(avg[p], x => x / t); }); ctx.act = act;
 }
 const sampleFrom = (G, w, c) => { let r = rnd(G); for (let i = 0; i < c.length; i++) if ((r -= w[i]) <= 0) return c[i]; return c[c.length - 1]; };
-function freeSet(G, ctx, p) { return ctx.F[p] || (ctx.F[p] = Array.from({ length: Math.ceil(ctx.L.K * .7) }, (_, i) => draft(G, ctx, p, ctx.potF[p], false, 1 + (i % 3) * .8, null))); }
+function freeSet(G, ctx, p) { return ctx.F[p] || (ctx.F[p] = Array.from({ length: Math.ceil(lvl(ctx, p).K * .7) }, (_, i) => draft(G, ctx, p, ctx.potF[p], false, 1 + (i % 3) * .8, null))); }
 // What p imagines the others doing, given how far it trusts each of them
+// How good p is: the level of the game, or its own in a game that is only watched (G.lv)
 const lvl = (ctx, p) => (ctx.lv && ctx.lv[p]) || ctx.L;
 function imagine(G, ctx, p) {
   const out = []; for (let i = 0; i < lvl(ctx, p).S; i++) { const set = {}; for (const q of ctx.act) { if (q === p) continue; const t = G.rel[p][q].t / 100, bound = dealsOf(G, p, q).length > 0; set[q] = !bound || rnd(G) < .35 + .65 * t ? sampleFrom(G, ctx.S[q], ctx.H[q]) : freeSet(G, ctx, q)[Math.floor(rnd(G) * freeSet(G, ctx, q).length)]; } out.push(set); } return out;
@@ -217,7 +218,7 @@ function price(G, ctx, p, orders) {
     const { any, open } = known[p + q] || (known[p + q] = { any: !!quarrel(G, ctx, p, q), open: openTo(G, ctx, p, q) });
     const why = any || into.some(z => open.includes(z));
     if (lied) { c += help || why ? TUNE.falseWhy : TUNE.false; continue; }
-    const word = help ? (1.5 + 4 * loy) * TUNE.help : (1.8 + 10.5 * loy + Math.max(0, G.rel[p][q].w) * .05) * (why ? TUNE.reason[G.level] || TUNE.reason.normal : TUNE.noReason);
+    const word = help ? (1.5 + 4 * loy) * TUNE.help : (1.8 + 10.5 * loy + Math.max(0, G.rel[p][q].w) * .05) * (why ? TUNE.reason[(G.lv && G.lv[p]) || G.level] || TUNE.reason.normal : TUNE.noReason);
     const end = G.last && G.year === G.last && G.season === 'F' ? TUNE.lastAutumn : 1;
     c += word * end * (ctx.M.cnt[p] >= 14 ? .25 : 1); // within sight of victory nobody counts the cost
   }
@@ -240,7 +241,7 @@ function decide(G, ctx, p, opt = {}) {
 }
 // Orders for every computer government. A generator, so the page stays alive while they think.
 function* planAll(G, me, given) {
-  const ctx = context(G); if (root.TEST_LV) ctx.lv = root.TEST_LV; yield* expectations(G, ctx); ctx.top = {}; ctx.act.forEach(p => { let b = 0; ctx.S[p].forEach((x, i) => { if (x > ctx.S[p][b]) b = i; }); ctx.top[p] = ctx.H[p][b]; });
+  const ctx = context(G); yield* expectations(G, ctx); ctx.top = {}; ctx.act.forEach(p => { let b = 0; ctx.S[p].forEach((x, i) => { if (x > ctx.S[p][b]) b = i; }); ctx.top[p] = ctx.H[p][b]; });
   const plan = {}; for (const p of ctx.act) { if (p === me) continue; if (given && given[p]) { plan[p] = given[p]; continue; } const d = decide(G, ctx, p); plan[p] = d.o; ctx.top[p] = d.o; yield p; }
   return { plan, ctx };
 }

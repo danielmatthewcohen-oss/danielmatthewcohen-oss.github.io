@@ -157,7 +157,7 @@ let open = null; // { id, key, since }: the card that is up. The key tells one l
 const LESSONS = ['bounce', 'two'], READ = 1500; // under a scene of the opening; one that was tapped away sooner comes again another time
 
 function card() {
-  if (!G || load().off || G.phase === 'over') { open = null; return null; }
+  if (!G || !G.me || load().off || G.phase === 'over') { open = null; return null; }
   if (open) {
     const c = CARDS.find(x => x.id === open.id), other = c.key && c.key() !== open.key;
     const seen = !LESSONS.includes(c.id) || performance.now() - open.since > READ;
@@ -178,10 +178,10 @@ function html() {
 self.Guide = {
   card, html, places,
   learned() { if (open) learn(open.id); open = null; },
-  first: () => !load().off && !knows('unit') && !!G && age() === 0,
+  first: () => !load().off && !knows('unit') && !!G && !!G.me && age() === 0,
   beforeHome: () => !load().off && !knows('home') && !!G && age() === 0, // the people at home have not been introduced
   holding: () => !!open && LESSONS.includes(open.id), // a scene that teaches something waits for a tap, in any season
-  slow: () => !load().off && !knows('bounce') && !!G && !!G.turn && G.turn.y === 1901 && G.turn.s === 'S', // each scene waits for a tap
+  slow: () => !load().off && !knows('bounce') && !!G && !!G.me && !!G.turn && G.turn.y === 1901 && G.turn.s === 'S', // each scene waits for a tap
   expert() { mem = { known: basics() }; store(); },            // "I know Diplomacy"
   on: () => !load().off,
   turn(on) { mem = on ? { known: {} } : { ...load(), off: true }; open = null; store(); },

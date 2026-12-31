@@ -26,6 +26,7 @@ function create(o) {
   const G = {
     v: 2, ...E.newGame(), id: o.id || Date.now().toString(36), me: o.me || null,
     level: o.level || 'normal', home: o.home !== false, goal: o.goal || 18, last: o.last || 0,
+    lv: o.lv,          // only in a game that is watched: a level for each country
     seed: o.seed || (Math.random() * 2 ** 31 | 0), nid: 0, phase: 'orders',
     deals: [], rel: {}, temper: {}, rep: {}, chat: {}, orders: {}, news: [], hist: [], files: {},
     ...later()

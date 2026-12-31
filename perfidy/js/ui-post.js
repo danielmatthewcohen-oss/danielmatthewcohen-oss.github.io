@@ -68,6 +68,7 @@ const markRead = p => G.chat[p].forEach(m => delete m.nu);
 function written(p) { if (U.who === p) markRead(p); save(); draw(); bottom(); }
 // Places the letter you are looking at is about, for the map
 function letterPlaces() {
+  if (watching()) return [];
   if (U.pick) return U.pick.z;
   const p = U.tab === 'letters' && stage() === 'orders' ? U.who || lookingAt() : null, offer = p && offerOf(p);
   return offer ? Dip.terms(G, offer.cl, p).zs : [];

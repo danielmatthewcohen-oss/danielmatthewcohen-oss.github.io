@@ -69,6 +69,7 @@ function ending() {
 }
 
 function over() {
+  if (watching()) { Watch.over(); return; }
   const e = G.end, m = me(), n = E.count(G.own, m), rank = Game.place(G, m), t = Talk.title(G);
   Store.log({ id: G.id, at: Date.now(), me: m, how: e.how, won: e.who === m && e.how === 'solo', n, rank, y: e.y, level: G.level, title: t.title });
   const mood = e.how === 'out' || e.how === 'home' ? -1 : rank <= 2 ? 1 : 0;
